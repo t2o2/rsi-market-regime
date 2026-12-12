@@ -49,12 +49,14 @@ def cash():
     return Market(Series.CASH, Fred("DTB3", download=lambda _: fixture("DTB3.csv")), calendar="SIFMAUS", lag=1)
 
 
-def test_default_universe_drops_bitcoin_and_reads_gold_from_the_export():
+def test_the_default_universe_is_six_labelled_inputs_plus_cash():
     universe = markets(gold_export=GOLD_FIXTURE)
     assert {market.series for market in universe} == {
         Series.EQUITY, Series.YIELD, Series.USD, Series.GOLD,
         Series.OIL, Series.COMMOD, Series.CASH,
     }
+    # The retired bitcoin feeds stay in the storage vocabulary so an older store
+    # still loads, but no market may list one as a primary or a cross-check.
     retired = {Series.BTC, Series.YAHOO_BTC, Series.COINBASE}
     ingested = {market.series for market in universe}
     ingested |= {ref.series for market in universe for ref in market.references}
@@ -210,41 +212,39 @@ def test_earlier_gold_futures_rows_stay_readable_after_the_spot_switch(tmp_path)
     assert not rows[Series.GOLD]
 
 
-def test_retired_bitcoin_series_stay_readable_in_existing_stores(tmp_path):
+def test_a_store_written_by_an_earlier_universe_still_loads_and_is_never_deleted(tmp_path):
+    """The retired bitcoin rows are vocabulary, not data this universe handles.
+
+    An `observations.csv` from an earlier universe holds `BTC_PriceUSD`,
+    `CBBTCUSD` and `BTC-USD` rows. `CsvStore` parses the series column into the
+    `Series` enum, so dropping those members would make the whole store
+    unreadable; keeping them must not make anything fetch, rewrite or delete
+    them either.
+    """
     store = CsvStore(tmp_path)
-    stamp = datetime(2026, 12, 11, 22, tzinfo=UTC).isoformat()
+    stamp = datetime(2020, 1, 2, 22, tzinfo=UTC).isoformat()
     store.path.write_text(
         "series,observation_date,value,source,retrieved_at\n"
-        f"{Series.BTC},2026-12-10,91000.5,coinmetrics:PriceUSD,{stamp}\n"
-        f"{Series.YAHOO_BTC},2026-12-10,91100,yahoo,{stamp}\n"
-        f"{Series.COINBASE},2026-12-10,91050,fred,{stamp}\n",
+        f"{Series.BTC},2019-12-31,7193.6,coinmetrics:PriceUSD,{stamp}\n"
+        f"{Series.YAHOO_BTC},2019-12-31,7194,yahoo,{stamp}\n"
+        f"{Series.COINBASE},2019-12-31,7195,fred,{stamp}\n",
         encoding="utf-8",
     )
-    rows = store.snapshot(date(2026, 12, 11))
-    assert rows[Series.BTC][date(2026, 12, 10)].value == Decimal("91000.5")
-    assert rows[Series.YAHOO_BTC][date(2026, 12, 10)].value == Decimal("91100")
-    assert rows[Series.COINBASE][date(2026, 12, 10)].value == Decimal("91050")
+    rows = store.snapshot(END)
+    assert rows[Series.BTC][date(2019, 12, 31)].value == Decimal("7193.6")
+    assert rows[Series.YAHOO_BTC][date(2019, 12, 31)].value == Decimal("7194")
+    assert rows[Series.COINBASE][date(2019, 12, 31)].value == Decimal("7195")
+
+    assert ingest(store, [equity(), cash()], START, END, update=True).count == 7
+    kept = store.snapshot(END)
+    assert kept[Series.BTC][date(2019, 12, 31)].value == Decimal("7193.6")
+    assert max(kept[Series.BTC]) == date(2019, 12, 31), "nothing writes a retired series"
+    assert sorted(kept[Series.CASH]) == sessions("SIFMAUS", START, END - timedelta(days=1))
 
 
 def test_utc_calendar_returns_every_date():
     start, end = date(2024, 1, 5), date(2024, 1, 8)
     assert sessions("UTC", start, end) == [start, date(2024, 1, 6), date(2024, 1, 7), end]
-
-
-def test_update_keeps_retired_rows_and_adds_no_bitcoin(tmp_path):
-    store = CsvStore(tmp_path)
-    stamp = datetime(2020, 1, 2, 22, tzinfo=UTC).isoformat()
-    store.path.write_text(
-        "series,observation_date,value,source,retrieved_at\n"
-        f"{Series.BTC},2019-12-31,7193.6,coinmetrics:PriceUSD,{stamp}\n",
-        encoding="utf-8",
-    )
-    outcome = ingest(store, [equity(), cash()], START, END, update=True)
-    assert outcome.count == 7
-    rows = store.snapshot(END)
-    assert rows[Series.BTC][date(2019, 12, 31)].value == Decimal("7193.6")
-    assert max(rows[Series.BTC]) == date(2019, 12, 31)
-    assert sorted(rows[Series.CASH]) == sessions("SIFMAUS", START, END - timedelta(days=1))
 
 
 def test_bond_calendar_and_cutoff():

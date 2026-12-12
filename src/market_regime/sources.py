@@ -39,7 +39,10 @@ class Series(StrEnum):
     WTI = "DCOILWTICO"
     WTI_FUTURES = "CL=F"
     GSG = "GSG"
-    # Retired inputs. Keep existing CSVs readable; the current job does not fetch these series.
+    # Retired inputs. Keep existing CSVs readable; the current job does not fetch
+    # these series. The three bitcoin feeds were stored by an earlier universe:
+    # v1 has six labelled markets and no crypto, so they are storage vocabulary
+    # only and no market may list one as a primary or a cross-check.
     GOLD_ADJUSTED = "GOLD_ADJUSTED"
     BTC = "BTC_PriceUSD"
     COINBASE = "CBBTCUSD"

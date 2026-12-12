@@ -6,8 +6,7 @@ in the README rather than tuned:
 - ``RV21_t`` is the annualised root-mean-square of the trailing window's log
   returns, ``sqrt(annualisation * mean(r^2))``. Realised volatility is defined
   without de-meaning, so a drift in the window does not shrink the estimate.
-- ``annualisation`` is 252 for the daily equity-style calendars and 365 for the
-  seven-day ``BTC`` calendar, whose ``window`` is 30 calendar days.
+- ``annualisation`` is 252, the daily calendar the six labelled markets share.
 
 Everything here is a function of the trailing window only. The first output
 date requires a full window of returns, so nothing is back-filled.

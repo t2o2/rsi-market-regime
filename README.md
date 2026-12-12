@@ -21,7 +21,7 @@ uv run market-regime-ingest update --data-dir data/raw/v03
 MARKET_REGIME_LIVE=1 uv run pytest -q -k live_ingestion
 ```
 
-The universe is six labelled inputs plus the cash rate; Bitcoin is not ingested. Every input is read over one shared window, and that window starts on the latest first date among them: January 1, 2000, which every input can now cover. The job derives the default `--start` from the universe, and it rejects a `--start` before that date instead of returning a shorter window for some inputs. The job targets the most recent NYSE session whose 19:00 New York cutoff has passed. Use `--as-of YYYY-MM-DD` to target an earlier completed session. Use a separate `--data-dir` for a different `--start` window, or to keep a store from an earlier universe separate; an update adds and revises rows but never deletes them.
+The universe is six labelled inputs plus the cash rate, with no crypto. Every input is read over one shared window, and that window starts on the latest first date among them: January 1, 2000, which every input can now cover. The job derives the default `--start` from the universe, and it rejects a `--start` before that date instead of returning a shorter window for some inputs. The job targets the most recent NYSE session whose 19:00 New York cutoff has passed. Use `--as-of YYYY-MM-DD` to target an earlier completed session. Use a separate `--data-dir` for a different `--start` window, or to keep a store from an earlier universe separate; an update adds and revises rows but never deletes them.
 
 For an equity or market holiday, the job uses NYSE or SIFMA dates according to the series. The Treasury yield and cash feeds are read through the calendar day before the run. Brent uses a conservative three-NYSE-session publication allowance. The broad-dollar reference follows the Federal Reserve's weekly H.10 release. [Federal Reserve H.10 release](https://www.federalreserve.gov/releases/h10/default.htm)
 
@@ -68,15 +68,17 @@ market-regime-classify --data-dir data/raw/v04 --markets US_EQ --as-of 2020-03-0
 
 It writes `labels.csv` with one row per (date, market) in the spec's field order. `close` is the reference series value on that row's `as_of_date`, which is spec §3's `close` field; `UST10Y` has none, because its input is a derived daily return rather than a price. Beyond the format, the module is a library: `market_regime.regime.label_market` takes an observation vector and returns records.
 
+**Runs stop at the research cutoff.** `--as-of` defaults to the earlier of the last completed NYSE session and 2020-12-31, so an ordinary run cannot label or summarise the sealed verification block (2021-01-04 to 2026-12-11; scope spec §4, evaluation-loop spec §2.1 and §2.5). A later `--as-of` is refused with both dates named unless `--include-sealed` is passed, which is for the daily production job and the verifier: the run then writes records for the sealed sessions, but its printed statistics and latest-record line still stop at 2020-12-31. Both boundaries live in `market_regime.segments`, so a loader that must cut off the same dates imports them rather than repeating the literals.
+
 ### Method
 
-**Observation vector.** Each market is summarised daily by `x_t = [r_t, ln RV21_t]`. `r_t` is the daily log return. `RV21_t` is the annualised realised volatility of the trailing window, `sqrt(annualisation * mean(r^2))` — realised volatility is defined without de-meaning, so drift inside the window does not shrink it. `annualisation` is 252 for the six daily calendars and 365 for a seven-day calendar, and `window` is 21 sessions (30 for `BTC`). The first observation needs a full window of returns, so nothing is back-filled.
+**Observation vector.** Each market is summarised daily by `x_t = [r_t, ln RV21_t]`. `r_t` is the daily log return. `RV21_t` is the annualised realised volatility of the trailing window, `sqrt(annualisation * mean(r^2))` — realised volatility is defined without de-meaning, so drift inside the window does not shrink it. `annualisation` is 252, the daily calendar the six labelled markets share, and `window` is 21 sessions. The first observation needs a full window of returns, so nothing is back-filled.
 
 **Model.** A separate 3-state Gaussian HMM per market, fitted to `x_t` with full-covariance emissions. Fitting is EM from ten fixed seeds; the run with the highest likelihood wins, so a refit on the same data gives the same model. EM stops when every seed's relative log-likelihood gain falls below `1e-5`, or after 100 iterations, whichever comes first — the cap bounds the slow likelihood creep of a near-degenerate state and keeps refits deterministic. Emissions are fitted in standardised units for conditioning and converted back; EM for a Gaussian HMM is equivariant under an invertible affine map, so that changes the arithmetic, not the fitted model.
 
 **Why EM is hand-written rather than `hmmlearn`.** It is not for want of the package: `hmmlearn` installs here and was measured, and ten fixed-seed fits at the widest walk-forward window take 0.87s against 1.44s for this implementation — about 1.7× faster. It is not used because `hmmlearn`'s `predict_proba` returns the smoothed posterior, which the spec forbids, so the filtered forward pass would still be hand-written; the fitted parameters and the filter would then come from two different implementations of the same model, and a silent disagreement between them is exactly the class of bug this file cannot afford. Batching all ten starts into one pass is also what keeps the gap small: a library API pays the recursion once per start. Measured cost of a refit on this machine: 0.94s, 1.44s and 2.58s at 1,500, 3,500 and 6,756 observations, so a full-history run of 263 refits per market takes about 20 minutes for all six in parallel.
 
-**Walk-forward.** The model is refitted on the first session of every month on an expanding window that ends at that session. The first fit needs 5 years of history (3 for `BTC`), which is what sets each market's "Evaluation from" date. Within a month the parameters are fixed, and each day's state is the *filtered* probability `p_t(s)` from data up to `t`. Smoothed probabilities are never computed: the classifier does not expose them, because using them would look ahead.
+**Walk-forward.** The model is refitted on the first session of every month on an expanding window that ends at that session. The first fit needs 5 years of history, which is what sets each market's "Evaluation from" date. Within a month the parameters are fixed, and each day's state is the *filtered* probability `p_t(s)` from data up to `t`. Smoothed probabilities are never computed: the classifier does not expose them, because using them would look ahead.
 
 **State naming.** Per refit, the state with the highest mean `ln RV21` is `TURBULENT`; of the other two, the higher mean `r` is `BULL`. The rule reads only fitted parameters, so it holds across refits without carrying state identities forward.
 
@@ -84,7 +86,7 @@ It writes `labels.csv` with one row per (date, market) in the spec's field order
 
 **Return expectation.** Two walk-forward estimates, both from data up to `t`:
 
-- `exp_ret_1m` is model-implied, `sum_{k=1..h} (p_t . A^k) . mu_r`, with `h` = 21 sessions (30 for `BTC`). Because the sum runs from `A^1`, day one already carries one transition. `ret_1m_p10` / `ret_1m_p90` are the 10th and 90th percentiles of 10,000 simulated paths from the same fitted model. The path seed is derived from the market and the date, so a published band never moves.
+- `exp_ret_1m` is model-implied, `sum_{k=1..h} (p_t . A^k) . mu_r`, with `h` = 21 sessions. Because the sum runs from `A^1`, day one already carries one transition. `ret_1m_p10` / `ret_1m_p90` are the 10th and 90th percentiles of 10,000 simulated paths from the same fitted model. The path seed is derived from the market and the date, so a published band never moves.
 - `hist_ret_1m_label` is the mean realised forward 1-month return over past dates carrying the same published label, counting only windows that had fully elapsed by `t`; `hist_n_label` is that count. A label with no elapsed window yet gets an empty estimate and a count of 0 rather than a borrowed number.
 
 **Missing or stale data.** A market whose store has a hole, a stale tail or an unparseable value is withheld and reported on stderr, the other markets still publish, and the command exits non-zero. Nothing is defaulted or forward-filled. Sparse feeds are the exception the spec carves out: Brent has no UK-holiday print, so a sparse market may skip sessions, but a gap longer than 10 expected sessions or a tail more than 3 sessions behind fails it. The session rules live in one table in `markets.py`, shared with the ingestion job, so the two cannot drift.
@@ -93,13 +95,12 @@ It writes `labels.csv` with one row per (date, market) in the spec's field order
 
 ### What it does not do
 
-- **`BTC` is not labelled.** The spec's universe is seven markets; MARK-2 retired the Bitcoin series and ingests six. The `BTC` spec is defined in `regime.py` (30-session window, 365 annualisation, 30-session horizon, 3-year warm-up) and the code path is exercised by tests, but there is no data to label until ingestion returns. The command says so on every run.
 - **`headline_estimator` and `forecast_validated` are not set.** Both come from the latest MARK-4 report, so MARK-5 fills them in; guessing them here would be a silent default.
 - **No threshold is tuned.** The numbers below are behaviour on the ingested history, not a fitted choice.
 
 ### Behaviour on the stored history
 
-Statistics below cover sessions through **2020-12-31 only**. The verification block from 2021-01-04 to 2026-12-11 is sealed (`docs/specs/self-improvement-metrics-and-evaluation-loop.md` §2.5), so its outcomes stay out of this file; a run still labels those sessions, and MARK-4 scores them in the verification store.
+Statistics below cover sessions through **2020-12-31 only**. The verification block from 2021-01-04 to 2026-12-11 is sealed (`docs/specs/self-improvement-metrics-and-evaluation-loop.md` §2.5), so its outcomes stay out of this file; only `--include-sealed` labels those sessions at all, and its printed statistics still stop at the cutoff. MARK-4 scores the sealed block in the verification store.
 
 Run on `data/raw/v04` through 2020-12-31, model `mr-v0.1.0+287177b33b97`, 191 monthly refits per market:
 
