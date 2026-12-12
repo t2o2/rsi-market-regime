@@ -383,7 +383,9 @@ def build_scorecard(
     created_at: datetime | None = None,
 ) -> dict:
     primary, detail = primary_result(scores, policy)
-    n_trials = len(policy.headline_candidates) + 1  # both estimators plus the selection
+    # Eval loop §3 epoch 0: "Count both trials", so N is the two registered
+    # estimators. The selection is implied by comparing them, not a third trial.
+    n_trials = len(policy.headline_candidates)
     primary["n_trials"] = n_trials
     primary["z_star"] = round(stats.deflated_hurdle(n_trials, sigma_z=1.0), 6)
     primary["delta_min"] = max(

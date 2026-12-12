@@ -145,14 +145,20 @@ def test_one_run_writes_a_valid_scorecard_the_daily_artifact_and_the_report(tmp_
 def test_the_primary_test_and_decision_are_recorded(tmp_path):
     document = run_fixture(tmp_path).scorecard
     primary = document["primary"]
-    assert primary["n_trials"] == 3
-    # N = 3 trials (two estimators plus the selection) puts the hurdle at 2.50.
-    assert primary["z_star"] == pytest.approx(2.4978, abs=0.01)
+    # Eval loop §3 epoch 0 counts both registered estimators as trials, so
+    # N = 2 and the deflated hurdle is 2.16.
+    assert primary["n_trials"] == 2
+    assert primary["z_star"] == pytest.approx(2.1646, abs=0.01)
     assert primary["sample"].startswith("month-end")
     assert primary["origins"] > 0
     assert set(primary["per_market"]) == {"US_EQ", "GOLD"}
     for entry in primary["per_market"].values():
         assert entry["origins"] > 0
+    # The primary is scored on the test segment only. The fixture shrinks the
+    # policy to its synthetic history, so the assertion is against that policy;
+    # the production dates are pinned in the policy and scoring tests.
+    for window in document["data"]["market_windows"]:
+        assert window["origin_start"] >= fixture_policy().test.start.isoformat(), window
     assert document["pbo"]["status"] == "NOT_ESTIMABLE"
     assert document["decision"] in {
         "ACCEPT",
@@ -265,3 +271,10 @@ def test_the_cli_refuses_a_sealed_store_with_a_non_zero_exit(tmp_path, capsys):
 def test_the_cli_validates_a_written_scorecard(tmp_path):
     output = run_fixture(tmp_path)
     assert cli.main(["validate", "--scorecard", str(output.scorecard_path)]) == 0
+
+
+def test_the_cli_exit_code_follows_the_withheld_markets():
+    # D4: a withheld market must exit non-zero even though the scorecard was
+    # written and the other markets published.
+    assert cli.run_exit_code([]) == 0
+    assert cli.run_exit_code(["GOLD"]) == 1

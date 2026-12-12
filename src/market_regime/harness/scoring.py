@@ -9,6 +9,12 @@ purged before each cut. That is the next-close execution convention: the record
 published after ``t`` is actionable at the ``t+1`` close, and the return it
 claims is measured from there.
 
+**Realised volatility.** ``realised_window_volatility`` is the annualised RMS of
+the daily returns *inside* each origin's target window, the same definition the
+classifier uses for RV21 (no de-meaning). C3 compares its mean across states;
+the standard deviation of the monthly returns themselves would mix mean changes
+into a volatility test.
+
 **Spread.** The only published band is the HMM simulation's 10-90 percentile, so
 the candidate's Gaussian spread is ``(p90 - p10) / 2.5631`` even when the
 headline estimate is the historical one (eval loop §1.1).
@@ -17,11 +23,11 @@ headline estimate is the historical one (eval loop §1.1).
 elapsed by ``t``, with a floor on the sample size so an early, nearly empty
 benchmark cannot produce a wildly narrow band and a fake RFS.
 
-The headline estimator is chosen per market on the selection segment only: by
-default pre-2015 outcomes whose windows had matured before 2015-01-01. The
-alternative rule (test RFS) is computed and reported as a diagnostic but never
-sets the headline, because the two specs disagree and MARK-7 did not reconcile
-them.
+The headline estimator is chosen per market on the training segment only, from
+outcomes whose windows matured by 2014-12-31, and then frozen (eval loop §3
+epoch 0, scope v0.6 Q9). The judgment-window RFS of both estimators is computed
+and reported as a diagnostic but never sets the headline: choosing there would
+select on the data the verdict is measured against.
 """
 
 from __future__ import annotations
@@ -52,6 +58,7 @@ class MarketScore:
     market: str
     horizon: int
     lag: int
+    annualisation: float
     dates: tuple[date, ...]
     labels: np.ndarray
     p_bull: np.ndarray
@@ -151,6 +158,7 @@ def score_market(labels: MarketLabels, policy: Policy) -> MarketScore:
         market=labels.market,
         horizon=horizon,
         lag=policy.target_lag,
+        annualisation=policy.market_spec(labels.market).annualisation,
         dates=dates,
         labels=_column(records, "label", str),
         p_bull=_column(records, "p_bull"),
@@ -218,13 +226,8 @@ def choose_headline(score: MarketScore, policy: Policy) -> tuple[str, dict]:
     if not available:
         detail["fallback"] = "no estimator had a scored selection sample; kept the model estimate"
         chosen = MODEL
-    elif policy.headline_selection == "pre_2015":
-        chosen = max(available, key=available.get)
     else:
-        test_available = {name: value for name, value in test_rfs.items() if value is not None}
-        chosen = max(test_available, key=test_available.get) if test_available else max(
-            available, key=available.get
-        )
+        chosen = max(available, key=available.get)
     detail["chosen"] = chosen
     other = [name for name in policy.headline_candidates if name != chosen]
     detail["alternative"] = other[0] if other else None
@@ -318,8 +321,33 @@ def daily_hash(rows: list[dict]) -> str:
 
 def monthly_mask(score: MarketScore) -> np.ndarray:
     """Non-overlapping month-end origins with a matured window (scope §4 rules)."""
-    return (
+    eligible = (
         samples.month_end_mask(score.dates)
         & samples.matured_mask(len(score.dates), horizon=score.horizon, lag=score.lag)
         & np.isfinite(score.y)
     )
+    kept = samples.non_overlapping(np.flatnonzero(eligible), spacing=score.horizon)
+    mask = np.zeros(len(score.dates), dtype=bool)
+    mask[kept] = True
+    return mask
+
+
+def realised_window_volatility(score: MarketScore) -> np.ndarray:
+    """Annualised RMS of the daily returns inside each origin's target window.
+
+    ``y_t`` sums ``returns[t+lag+1 .. t+lag+horizon]``, so that is the window
+    whose volatility is realised. NaN where the window has not matured.
+    """
+    returns = np.asarray(score.returns, dtype=float)
+    length = len(score.dates)
+    result = np.full(length, np.nan)
+    first = score.lag + 1
+    stop = score.lag + score.horizon + 1
+    for index in range(length):
+        if index + stop > length:
+            continue
+        window = returns[index + first : index + stop]
+        if len(window) != score.horizon or not np.all(np.isfinite(window)):
+            continue
+        result[index] = float(np.sqrt(score.annualisation * np.mean(window**2)))
+    return result

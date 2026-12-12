@@ -292,7 +292,7 @@ def _truncated_run(
 
 
 def _truncation_job(arguments) -> dict:
-    directory, cutoff, policy, market, seed_set, pairs, spec = arguments
+    directory, cutoff, policy, market, seed_set, pairs, spec, expected_hash = arguments
     spec = spec or policy.market_spec(market)
     snapshot = market_view(Path(directory), spec, cutoff)
     full = label_from_snapshot(snapshot, policy, market, seed_set=seed_set, spec=spec)
@@ -303,6 +303,9 @@ def _truncation_job(arguments) -> dict:
             "status": "UNAVAILABLE",
             "reason": full.reason,
             "pairs": [],
+            "full_hash": None,
+            "expected_hash": expected_hash,
+            "identical": False,
         }
     by_date = {record.as_of_date: record for record in full.records}
     comparisons: list[dict] = []
@@ -323,7 +326,17 @@ def _truncation_job(arguments) -> dict:
                 else ("the truncated run published no record" if actual is None else "field mismatch"),
             }
         )
-    return {"market": market, "seed_set": seed_set, "status": "SCORED", "pairs": comparisons}
+    return {
+        "market": market,
+        "seed_set": seed_set,
+        "status": "SCORED",
+        "pairs": comparisons,
+        # This worker relabelled the market's whole history independently; the
+        # hash is D3's second full recompute for every market, not just one.
+        "full_hash": full.artifact_hash,
+        "expected_hash": expected_hash,
+        "identical": expected_hash is not None and full.artifact_hash == expected_hash,
+    }
 
 
 def run_truncation_checks(
@@ -360,6 +373,7 @@ def run_truncation_checks(
                     PRIMARY,
                     tuple(days),
                     specs.get(market),
+                    labels.artifact_hash,
                 )
             )
     if not jobs:
@@ -386,7 +400,11 @@ def run_truncation_checks(
 def _log_truncation(log, report: dict) -> None:
     pairs = report.get("pairs", [])
     matches = sum(1 for pair in pairs if pair["matches"])
-    log(f"  truncation {report['market']}: {matches}/{len(pairs)} records reproduced")
+    identical = "identical" if report.get("identical") else "DIFFERS"
+    log(
+        f"  truncation {report['market']}: {matches}/{len(pairs)} records reproduced, "
+        f"full replay {identical}"
+    )
 
 
 def run_withholding_drill(

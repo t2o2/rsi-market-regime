@@ -109,3 +109,9 @@ def test_common_axis_rejects_duplicate_dates():
     days = (date(2020, 1, 2), date(2020, 1, 2))
     with pytest.raises(DataError):
         samples.common_axis({"A": days}, {"A": np.array([1.0, 2.0])})
+
+
+def test_non_overlapping_drops_an_origin_that_would_overlap():
+    # 21-session spacing: index 20 overlaps 0, index 21 does not.
+    assert list(samples.non_overlapping([0, 20, 21, 42, 60], spacing=21)) == [0, 21, 42]
+    assert list(samples.non_overlapping([], spacing=21)) == []

@@ -77,6 +77,23 @@ def month_end_mask(dates: Sequence[date]) -> np.ndarray:
     return mask
 
 
+def non_overlapping(indices: Sequence[int], *, spacing: int) -> np.ndarray:
+    """Greedily keep the earliest origin of any pair closer than ``spacing``.
+
+    Scope §4 requires non-overlapping month-end samples. With the v0.6 target a
+    window runs from ``i + lag`` through ``i + lag + horizon``, so two origins
+    overlap unless they are at least ``horizon`` sessions apart. Month ends are
+    normally 21-23 sessions apart, but a short February can be 20, and that is
+    the case this drops.
+    """
+    kept: list[int] = []
+    for index in indices:
+        if kept and index - kept[-1] < spacing:
+            continue
+        kept.append(int(index))
+    return np.array(kept, dtype=int)
+
+
 def within(dates: Sequence[date], start: date, end: date) -> np.ndarray:
     """Inclusive segment membership."""
     if start > end:

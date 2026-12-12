@@ -9,6 +9,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 
 import numpy as np
+import pytest
 
 from market_regime.harness import criteria, samples, scoring
 from market_regime.harness.policy import Policy
@@ -29,9 +30,11 @@ def policy():
         Policy(),
         markets=("US_EQ",),
         evaluation_from=date(2005, 1, 3),
-        test_start=date(2006, 1, 3),
-        holdout_start=date(2015, 1, 1),
+        training_start=date(2005, 1, 3),
+        training_end=date(2014, 12, 31),
         selection_end=date(2014, 12, 31),
+        test_start=date(2015, 1, 2),
+        holdout_start=date(2015, 1, 2),
     )
 
 
@@ -75,6 +78,7 @@ def build_score(
         market=market,
         horizon=horizon,
         lag=1,
+        annualisation=252.0,
         dates=tuple(days),
         labels=labels,
         p_bull=np.where(labels == LABELS[0], 0.9, 0.05),
@@ -369,3 +373,124 @@ def test_the_summary_is_incomplete_when_nothing_fails_but_evidence_is_missing():
     summary = criteria.summarise([criteria.metric("B1", status=criteria.PASS)])
     assert summary["verdict"] == criteria.PASS
     assert summary["sections"]["D"]["status"] == criteria.PASS
+
+
+def test_five_of_six_above_zero_passes_c1_even_with_one_failing_market():
+    # Scope §4 C1's rule is aggregate: above zero for US_EQ and at least four of
+    # the six. One market below zero only clears its own forecast_validated.
+    policy_ = replace(
+        Policy(),
+        markets=("US_EQ", "UST10Y", "USD", "GOLD", "OIL", "COMMOD"),
+        evaluation_from=date(2005, 1, 3),
+        training_start=date(2005, 1, 3),
+        training_end=date(2014, 12, 31),
+        selection_end=date(2014, 12, 31),
+        test_start=date(2015, 1, 2),
+        holdout_start=date(2015, 1, 2),
+    )
+    scores = {}
+    for position, market in enumerate(policy_.markets):
+        score = build_score(count=4100, market=market)
+        # Five markets forecast the realised target; COMMOD forecasts garbage.
+        score.m_model = (
+            np.where(np.isfinite(score.y), score.y, np.nan)
+            if market != "COMMOD"
+            else np.where(np.isfinite(score.y), -score.y, np.nan)
+        )
+        score.m_hist = score.m_model
+        scores[market] = score
+    cash = {day: 2.0 for day in next(iter(scores.values())).dates}
+    records = criteria.forecast_metrics(scores, policy_, cash)
+
+    per_market = [record for record in records if record["id"] == "C1"]
+    assert len(per_market) == 6
+    assert all(record["gate"] is False for record in per_market)
+    assert [record["status"] for record in per_market if record["market"] == "COMMOD"] == [criteria.FAIL]
+    aggregate = find(records, "C1/aggregate")[0]
+    assert aggregate["gate"] is True
+    assert aggregate["status"] == criteria.PASS
+    # With only the C1 records in play, the section is not failed by the one
+    # market that is below zero.
+    summary = criteria.summarise(per_market + [aggregate])
+    assert summary["sections"]["C"]["status"] == criteria.PASS
+
+
+def test_c3_is_a_hand_computable_realised_volatility_ratio():
+    # Alternating +/-1% daily returns inside every BULL window and +/-2% inside
+    # every TURBULENT one: the annualised RMS is exact, so the ratio is 2.
+    count = 100
+    # Returns are +/-1% for the first 50 sessions and +/-2% for the last 50. An
+    # origin's window spans [i+2, i+22], so only origins whose window lies
+    # wholly inside one block get that block's label; the straddling ones are
+    # BEAR and take no part in the ratio.
+    labels = np.array(
+        [LABELS[0]] * 28 + [LABELS[1]] * 20 + [LABELS[2]] * (count - 48)
+    )
+    returns = np.where(np.arange(count) < 50, 0.01, 0.02) * np.where(
+        np.arange(count) % 2 == 0, 1.0, -1.0
+    )
+    score = build_score(count=count, labels=labels, returns=returns)
+    realised = scoring.realised_window_volatility(score)
+    assert realised[0] == pytest.approx(0.01 * np.sqrt(252))
+    assert realised[60] == pytest.approx(0.02 * np.sqrt(252))
+
+    mask = scoring.samples.matured_mask(
+        count, horizon=score.horizon, lag=score.lag
+    )
+    ratio, turbulent, bull = criteria.c3_separation(score, mask)
+    assert (turbulent, bull) == (30, 28)
+    assert ratio == pytest.approx(2.0)
+
+
+def test_d3_uses_every_markets_full_recompute_from_the_truncation_job():
+    policy_ = policy()
+    truncation = [
+        {
+            "market": market,
+            "status": "SCORED",
+            "pairs": [],
+            "identical": True,
+            "full_hash": "same",
+            "expected_hash": "same",
+        }
+        for market in ("US_EQ", "GOLD", "OIL")
+    ]
+    records = criteria.operations_metrics(
+        policy_,
+        determinism=[],
+        truncation=truncation,
+        withholding={"US_EQ": {"status": criteria.PASS, "reason": None}},
+        scored_markets=["US_EQ", "GOLD", "OIL"],
+    )
+    d3 = find(records, "D3")[0]
+    assert d3["status"] == criteria.PASS
+    assert d3["n"] == 3
+    assert d3["detail"]["markets_recomputed"] == ["GOLD", "OIL", "US_EQ"]
+    assert "GOLD, OIL, US_EQ" in d3["window"]
+
+    broken = [dict(entry) for entry in truncation]
+    broken[1]["identical"] = False
+    broken[1]["full_hash"] = "different"
+    records = criteria.operations_metrics(
+        policy_,
+        determinism=[],
+        truncation=broken,
+        withholding={},
+        scored_markets=["US_EQ", "GOLD", "OIL"],
+    )
+    assert find(records, "D3")[0]["status"] == criteria.FAIL
+
+
+def test_d3_falls_back_to_the_seeded_repeat_without_a_truncation_replay():
+    records = criteria.operations_metrics(
+        policy(),
+        determinism=[
+            {"market": "US_EQ", "seed_set": "primary", "identical": True, "first_hash": "a", "repeat_hash": "a"}
+        ],
+        truncation=[],
+        withholding={},
+        scored_markets=["US_EQ"],
+    )
+    d3 = find(records, "D3")[0]
+    assert d3["status"] == criteria.PASS
+    assert "seeded repeat" in d3["detail"]["runs"][0]["source"]

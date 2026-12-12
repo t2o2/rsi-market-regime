@@ -19,6 +19,7 @@ import argparse
 import sys
 from datetime import date
 from pathlib import Path
+from typing import Sequence
 
 from . import runner
 from .data import DataError, provision
@@ -147,8 +148,12 @@ def main(argv: list[str] | None = None) -> int:
             f"{len(output.withheld)} market(s) withheld: {', '.join(output.withheld)}",
             file=sys.stderr,
         )
-        return 1
-    return 0
+    return run_exit_code(output.withheld)
+
+
+def run_exit_code(withheld: Sequence[str]) -> int:
+    """A withheld market is a loud failure that still writes the scorecard (D4)."""
+    return 1 if withheld else 0
 
 
 if __name__ == "__main__":

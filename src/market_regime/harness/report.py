@@ -70,6 +70,7 @@ def criteria_rows(records: Sequence[Mapping]) -> list[list[str]]:
                 window,
                 shown,
                 threshold_text(record),
+                "yes" if record.get("gate", True) else "no",
                 STATUS_GLYPH[record["status"]],
                 (record.get("reason") or "").replace("|", "/"),
             ]
@@ -124,14 +125,14 @@ def render(document: Mapping) -> str:
         f"Scored windows are `horizon + {policy.get('target_lag', 1)}` sessions long, measured "
         "from the origin's next close, so each segment purges its last 22 sessions."
     )
+    # Eval loop §2.1 names two scoring segments; `selection` and `holdout` are
+    # aliases of them, so listing all four would double-count the same dates.
     labels = {
-        "training": "warm-up (unscored fits)",
-        "selection": "development (estimator selection)",
-        "test": "test (development + judgment)",
-        "holdout": "judgment (hold-out)",
+        "training": "training (development, estimator selection)",
+        "test": "test (judgment window)",
     }
     segment_rows = []
-    for key in ("training", "selection", "test", "holdout"):
+    for key in ("training", "test"):
         segment = segments.get(key)
         if segment:
             segment_rows.append([labels[key], segment["start"], segment["end"]])
@@ -187,7 +188,7 @@ def render(document: Mapping) -> str:
         lines.append("")
         lines.append(
             table(
-                ["ID", "Market", "Window", "Value", "Threshold", "Status", "Note"],
+                ["ID", "Market", "Window", "Value", "Threshold", "Gates", "Status", "Note"],
                 criteria_rows(records),
             )
         )
@@ -363,7 +364,10 @@ def _estimator_section(document: Mapping) -> list[str]:
     table_data = document.get("headline_estimators") or {}
     if not table_data:
         return []
-    lines = ["**Headline estimator selection** (pre-2015 selection sample by default)"]
+    lines = [
+        "**Headline estimator selection** (training-segment RFS, frozen before any "
+        "test scoring)"
+    ]
     lines.append("")
     rows = []
     for market, detail in table_data.items():
@@ -383,11 +387,11 @@ def _estimator_section(document: Mapping) -> list[str]:
             [
                 "Market",
                 "Chosen",
-                "RFS model (selection)",
-                "RFS historical (selection)",
+                "RFS model (training)",
+                "RFS historical (training)",
                 "RFS model (test)",
                 "RFS historical (test)",
-                "Selection origins",
+                "Training origins",
             ],
             rows,
         )

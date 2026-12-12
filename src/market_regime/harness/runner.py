@@ -69,8 +69,16 @@ def run(
     cash = data.cash_rates(snapshot)
 
     say(f"labelling {len(effective.markets)} market(s) with {workers} worker(s)")
+    # With the truncation check on, its jobs relabel every market in full, which
+    # is D3's second recompute; the seeded repeat is only the fallback.
+    repeat_market = lookahead_pairs == 0
     results, determinism = label_module.run_labels(
-        snapshot, effective, workers=workers, determinism=True, specs=specs, log=say
+        snapshot,
+        effective,
+        workers=workers,
+        determinism=repeat_market,
+        specs=specs,
+        log=say,
     )
     scores: dict[str, scoring.MarketScore] = {}
     robustness: dict[str, scoring.MarketScore] = {}

@@ -13,7 +13,7 @@ from datetime import date, timedelta
 import numpy as np
 import pytest
 
-from market_regime.harness import samples, scoring
+from market_regime.harness import samples, scorecard, scoring
 from market_regime.harness.labels import MarketLabels
 from market_regime.harness.policy import Policy
 from market_regime.regime import Record
@@ -32,7 +32,7 @@ def business_days(start, count):
     return days
 
 
-def oracle_panel(count=2900, seed=3, switch=0.02, corrupt_after=None):
+def oracle_panel(count=4180, seed=3, switch=0.02, corrupt_after=None):
     """A two-regime return path with a classifier that knows the true parameters."""
     rng = np.random.default_rng(seed)
     days = business_days(date(2005, 1, 3), count)
@@ -105,9 +105,11 @@ def oracle_policy(**overrides):
     base = dict(
         markets=("US_EQ",),
         evaluation_from=date(2005, 1, 3),
+        training_start=date(2005, 1, 3),
+        training_end=date(2014, 12, 31),
         selection_end=date(2014, 12, 31),
-        holdout_start=date(2015, 1, 1),
-        test_start=date(2006, 1, 3),
+        test_start=date(2015, 1, 2),
+        holdout_start=date(2015, 1, 2),
         cutoff=date(2020, 12, 31),
         sealed_start=date(2021, 1, 4),
     )
@@ -157,16 +159,16 @@ def test_a_forecaster_that_knows_the_truth_beats_the_benchmark():
     assert np.nanmean(score.crps(scoring.MODEL)) < np.nanmean(score.benchmark_crps())
 
 
-def test_headline_selection_ignores_outcomes_after_the_selection_cut():
-    labels, _, _ = oracle_panel(corrupt_after=date(2015, 1, 1))
-    pre_2015 = scoring.score_market(labels, oracle_policy(headline_selection="pre_2015"))
-    on_test = scoring.score_market(labels, oracle_policy(headline_selection="test_rfs"))
-    assert pre_2015.headline == scoring.MODEL
-    assert on_test.headline == scoring.HISTORICAL
-    assert pre_2015.selection["alternative_would_differ"] is True
-    assert on_test.selection["alternative_would_differ"] is False
-    # The selection sample never contains an origin whose window matures after it.
-    assert pre_2015.selection["segment_end"] == "2014-12-31"
+def test_headline_selection_ignores_outcomes_in_the_judgment_window():
+    # The estimator is destroyed from the first test session onward. Selection
+    # must not see it: the headline stays on the training-segment winner, and
+    # the judgment-window diagnostic is the only place the damage shows.
+    labels, _, _ = oracle_panel(corrupt_after=date(2015, 1, 2))
+    score = scoring.score_market(labels, oracle_policy())
+    assert score.headline == scoring.MODEL
+    assert score.selection["alternative_would_differ"] is True
+    assert score.selection["segment_end"] == "2014-12-31"
+    assert score.selection["test_rfs"][scoring.HISTORICAL] > score.selection["test_rfs"][scoring.MODEL]
 
 
 def test_selection_records_the_rule_and_both_rfs_values():
@@ -227,3 +229,18 @@ def test_monthly_mask_is_non_overlapping_and_matured():
     months = {(day.year, day.month) for day in chosen}
     assert len(months) == len(chosen)
     assert score.dates[-1] not in chosen
+
+
+def test_the_test_segment_begins_on_the_first_2015_session():
+    # Eval loop §2.1: test is 2015-01-02 through the cutoff, so no scored origin
+    # may sit inside 2006-2014, the years the estimator was chosen on.
+    labels, _, _ = oracle_panel(count=4200)
+    policy = Policy()
+    score = scoring.score_market(labels, policy)
+    mask = scorecard.segment_mask(score, policy, "test")
+    chosen = [day for day, keep in zip(score.dates, mask) if keep]
+    assert chosen
+    assert min(chosen) >= date(2015, 1, 2)
+    assert max(chosen) <= policy.cutoff
+    selection = scorecard.segment_mask(score, policy, "selection")
+    assert max(day for day, keep in zip(score.dates, selection) if keep) <= date(2014, 12, 31)

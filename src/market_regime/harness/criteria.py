@@ -7,7 +7,7 @@ for each one instead of leaving a blank:
 - ``PASS`` / ``FAIL`` - measured on the permitted data;
 - ``OUT_OF_WINDOW`` - the episode lies inside the sealed verification block, so
   the research role may not score it (A3, the 2025 tariff shock);
-- ``UNAVAILABLE`` - the market is not ingested (``BTC``), a live trial has not
+- ``UNAVAILABLE`` - the market was not scored in this run, a live trial has not
   run (D1), or the sample is too thin to compute the statistic;
 - ``REPORTED`` - a non-gating diagnostic the spec asks to publish.
 
@@ -221,12 +221,7 @@ def episode_metrics(scores: Mapping[str, scoring.MarketScore], policy: Policy) -
         if score is None:
             sealed = policy.is_sealed(episode.start)
             status = OUT_OF_WINDOW if sealed else UNAVAILABLE
-            if episode.market == "BTC":
-                reason = (
-                    "BTC is not in the scored universe: the classifier defines it but "
-                    "MARK-2 retired the series, so there is no data to label"
-                )
-            elif sealed:
+            if sealed:
                 reason = (
                     f"{episode.market} was not scored in this run, and the window is inside "
                     f"the sealed verification block"
@@ -462,15 +457,29 @@ def c2_coverage(score: scoring.MarketScore, mask: np.ndarray) -> tuple[float | N
 
 
 def c3_separation(score: scoring.MarketScore, mask: np.ndarray) -> tuple[float | None, int, int]:
-    turbulent = mask & (score.labels == regime_module.LABELS[regime_module.TURBULENT]) & np.isfinite(score.y)
-    bull = mask & (score.labels == regime_module.LABELS[regime_module.BULL]) & np.isfinite(score.y)
+    """TURBULENT vs BULL mean realised volatility *inside* each target window.
+
+    Scope §4 C3 asks for "realised forward 1-month volatility", so the quantity
+    is the annualised RMS of the daily returns in the window that starts at the
+    origin's next close. Taking the standard deviation of the monthly returns
+    across origins instead would mix changes in the mean into a volatility
+    ratio.
+    """
+    realised = scoring.realised_window_volatility(score)
+    turbulent = (
+        mask
+        & (score.labels == regime_module.LABELS[regime_module.TURBULENT])
+        & np.isfinite(realised)
+    )
+    bull = (
+        mask & (score.labels == regime_module.LABELS[regime_module.BULL]) & np.isfinite(realised)
+    )
     if turbulent.sum() < 10 or bull.sum() < 10:
         return None, int(turbulent.sum()), int(bull.sum())
-    upper = float(np.std(score.y[turbulent], ddof=1))
-    lower = float(np.std(score.y[bull], ddof=1))
+    lower = float(np.mean(realised[bull]))
     if lower <= 0.0:
         return None, int(turbulent.sum()), int(bull.sum())
-    return upper / lower, int(turbulent.sum()), int(bull.sum())
+    return float(np.mean(realised[turbulent])) / lower, int(turbulent.sum()), int(bull.sum())
 
 
 def forecast_metrics(
@@ -512,8 +521,12 @@ def forecast_metrics(
                     unit="r2_os",
                     n=count,
                     status=PASS if passed else FAIL,
+                    gate=False,  # C1/aggregate carries the spec's pass rule
                     reason=None if passed else f"R2_OS {r2:.4f} on {count} month-end origins",
-                    detail={"headline_estimator": score.headline},
+                    detail={
+                        "headline_estimator": score.headline,
+                        "gates_via": "C1/aggregate",
+                    },
                 )
             )
 
@@ -550,14 +563,15 @@ def forecast_metrics(
                 )
             )
 
-        # C3 is structural, so it is gated on the full window and reported on the
-        # hold-out; the hold-out alone leaves too few TURBULENT months to trust.
+        # §4's general rule puts the C1-C4 verdict on the judgment window; only
+        # C4 names the full window explicitly. The full-window ratio is reported
+        # alongside it, never gated.
         for suffix, mask, gated in (
-            ("full window", _full_mask(score, policy), True),
-            ("hold-out", holdout, False),
+            ("judgment", holdout, True),
+            ("full window", _full_mask(score, policy), False),
         ):
             ratio, turbulent_count, bull_count = c3_separation(score, mask)
-            label = "C3" if gated else "C3/holdout"
+            label = "C3" if gated else "C3/full"
             if ratio is None:
                 records.append(
                     metric(
@@ -590,16 +604,18 @@ def forecast_metrics(
                     gate=gated,
                     reason=None
                     if passed or not gated
-                    else f"TURBULENT/BULL volatility {ratio:.2f} on {turbulent_count} vs {bull_count} months",
+                    else f"TURBULENT/BULL realised volatility {ratio:.2f} on {turbulent_count} vs {bull_count} months",
                     detail={
                         "turbulent_months": turbulent_count,
                         "bull_months": bull_count,
+                        "measure": "mean annualised RMS of the daily returns inside each target window",
                     },
                 )
             )
 
-    # C1's aggregate rule keeps the spec's four-of-seven count; BTC is
-    # unavailable rather than dropped, so the shortfall is stated.
+    # C1's pass rule is the spec's aggregate one: above zero for US_EQ and for at
+    # least four of the six markets. A market below zero only clears its own
+    # forecast_validated flag, so the per-market records above never gate.
     required = policy.thresholds.c1_markets
     us_equity_positive = "US_EQ" in c1_positive
     passed = us_equity_positive and len(c1_positive) >= required
@@ -890,7 +906,32 @@ def operations_metrics(
             )
         )
 
-    if not determinism:
+    # D3's evidence is every market's independent full recompute: the
+    # truncation job relabels the whole history in its own worker, so its hash
+    # must equal the primary run's. The seeded repeat is the fallback for a run
+    # with the truncation check disabled.
+    recomputes = [
+        {
+            "market": entry["market"],
+            "identical": bool(entry.get("identical")),
+            "source": "truncation replay (independent worker)",
+            "full_hash": entry.get("full_hash"),
+            "expected_hash": entry.get("expected_hash"),
+        }
+        for entry in truncation
+        if entry.get("status") == "SCORED"
+    ]
+    recomputes.extend(
+        {
+            "market": entry["market"],
+            "identical": bool(entry["identical"]),
+            "source": f"seeded repeat ({entry['seed_set']})",
+            "full_hash": entry.get("repeat_hash"),
+            "expected_hash": entry.get("first_hash"),
+        }
+        for entry in determinism
+    )
+    if not recomputes:
         records.append(
             metric(
                 "D3",
@@ -898,37 +939,33 @@ def operations_metrics(
                 unit="identical_artifacts",
                 threshold=True,
                 status=UNAVAILABLE,
-                reason="the determinism repeat was disabled for this run",
+                reason=(
+                    "neither the truncation replay nor the seeded repeat ran, so no "
+                    "second full recompute exists"
+                ),
             )
         )
     else:
-        identical = [entry for entry in determinism if entry["identical"]]
-        passed = len(identical) == len(determinism)
-        repeated = sorted({entry["market"] for entry in determinism})
+        identical = [entry for entry in recomputes if entry["identical"]]
+        passed = len(identical) == len(recomputes)
+        markets = sorted({entry["market"] for entry in recomputes})
         records.append(
             metric(
                 "D3",
-                window=f"full recompute of {', '.join(repeated)}",
+                window=f"full recompute of {', '.join(markets)}",
                 value=len(identical),
-                threshold=len(determinism),
+                threshold=len(recomputes),
                 unit="identical_artifacts",
-                n=len(determinism),
+                n=len(recomputes),
                 status=PASS if passed else FAIL,
                 reason=None
                 if passed
                 else "; ".join(
-                    f"{entry['market']}/{entry['seed_set']} hashes differ"
-                    for entry in determinism
+                    f"{entry['market']} {entry['source']} hash differs"
+                    for entry in recomputes
                     if not entry["identical"]
                 ),
-                detail={
-                    "runs": determinism,
-                    "markets_repeated": repeated,
-                    "note": (
-                        "the remaining markets share this code path and are not "
-                        "repeated, to keep the scorecard affordable"
-                    ),
-                },
+                detail={"runs": recomputes, "markets_recomputed": markets},
             )
         )
 

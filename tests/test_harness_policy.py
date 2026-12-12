@@ -16,10 +16,14 @@ def test_default_policy_pins_the_specs_dates():
     assert policy.sealed_start == date(2021, 1, 4)
     assert policy.verification_end == date(2026, 12, 11)
     assert policy.evaluation_from == date(2005, 1, 1)
-    assert policy.test.start == date(2006, 1, 3)
+    # Eval loop §2.1: training is the first label through 2014-12-31 and test is
+    # the judgment window, whose first eligible NYSE session is 2015-01-02.
+    assert policy.training.start == date(2005, 1, 1)
+    assert policy.training.end == date(2014, 12, 31)
+    assert policy.test.start == date(2015, 1, 2)
     assert policy.test.end == date(2020, 12, 31)
     assert policy.selection_end == date(2014, 12, 31)
-    assert policy.holdout_start == date(2015, 1, 1)
+    assert policy.holdout_start == date(2015, 1, 2)
     assert policy.cutoff < policy.sealed_start
 
 
@@ -57,7 +61,8 @@ def test_policy_reports_its_digest_and_serialises_cleanly():
     assert len(policy.model_version.split("+")[1]) == 12
     payload = policy.as_dict()
     assert payload["cutoff"] == "2020-12-31"
-    assert payload["segments"]["test"]["start"] == "2006-01-03"
+    assert payload["segments"]["test"]["start"] == "2015-01-02"
+    assert payload["segments"]["training"]["start"] == "2005-01-01"
     assert payload["thresholds"]["c1_markets"] == 4
     assert payload["markets"][0] == "US_EQ"
 
@@ -120,6 +125,12 @@ def test_policy_windows_and_segments_are_internally_consistent():
     assert policy.selection.end == policy.selection_end
     assert policy.holdout.start == policy.holdout_start
     assert policy.holdout.end == policy.cutoff
+    # The judgment window and the test segment are the same dates in v1.
+    assert policy.holdout.start == policy.test.start
+    assert policy.holdout.end == policy.test.end
+    # Selection happens inside training, never on the judgment window.
+    assert policy.selection.start == policy.training.start
+    assert policy.selection.end == policy.training.end
     for segment in (policy.training, policy.test, policy.holdout, policy.selection):
         assert isinstance(segment, Segment)
         assert segment.start <= segment.end

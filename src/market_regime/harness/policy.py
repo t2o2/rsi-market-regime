@@ -36,9 +36,8 @@ from ..sources import DataError
 # can be told apart from new ones even under the same policy digest.
 HARNESS_RELEASE = "mr-harness-v1.0"
 
-# The classifier defines every spec, including `BTC`, but only lists the six
-# markets MARK-2 ingests. The harness needs `BTC`'s horizon and calendar for the
-# A6/C contract even though no data exists to label it.
+# The classifier still defines a `BTC` spec, but v1 labels six markets and no
+# crypto (scope v0.6 §1), so the harness only ever sees `MARKET_BY_NAME`.
 SPECS: dict[str, MarketSpec] = {**MARKET_BY_NAME, BTC.market: BTC}
 
 
@@ -122,12 +121,16 @@ class Policy:
     # First date of the sealed verification block (eval loop §2.5).
     sealed_start: date = date(2021, 1, 4)
     verification_end: date = date(2026, 12, 11)
-    # Full scoring window start (scope §1 "Evaluation from").
+    # Full scoring window start (scope §1 "Evaluation from"). The first
+    # published label is 2005-02-02, so a mask that starts here still begins on
+    # the first label.
     evaluation_from: date = date(2005, 1, 1)
-    training_start: date = date(2000, 1, 3)
-    training_end: date = date(2005, 12, 30)
-    test_start: date = date(2006, 1, 3)
-    holdout_start: date = date(2015, 1, 1)
+    # Eval loop §2.1: training (development) is the first label through
+    # 2014-12-31; test is the judgment window, 2015-01-02 through the cutoff.
+    training_start: date = date(2005, 1, 1)
+    training_end: date = date(2014, 12, 31)
+    test_start: date = date(2015, 1, 2)
+    holdout_start: date = date(2015, 1, 2)
     selection_end: date = date(2014, 12, 31)
 
     # --- universe --------------------------------------------------------
@@ -146,7 +149,9 @@ class Policy:
     target_lag: int = 1
     thresholds: Thresholds = field(default_factory=Thresholds)
     headline_candidates: tuple[str, ...] = ("exp_ret_1m", "hist_ret_1m_label")
-    # "pre_2015" (scope §3) or "test_rfs" (eval loop §3 epoch 0); see notes.
+    # Estimators are chosen by training RFS and frozen before any test scoring
+    # (eval loop §3 epoch 0, scope v0.6 Q9). There is no test-window rule: it
+    # would select on the data the verdict is measured against.
     headline_selection: str = "pre_2015"
     cost_bps: float = 5.0
     btc_cost_bps: float = 20.0
@@ -155,23 +160,24 @@ class Policy:
     bootstrap_mean_block: int = 3
     bootstrap_seed: int = 20_260_101
     lookahead_seed: int = 4_242
-    # D3 repeats a whole market's label history. One market is enough to prove
-    # the code path is deterministic and costs a tenth of the scorecard, so the
-    # policy names the market it repeats rather than repeating all six.
+    # D3's evidence is normally the truncation replay, which relabels every
+    # market in full in a separate worker. These settings are the fallback for a
+    # run with --lookahead-pairs 0: repeat one market, because a full six-market
+    # repeat would double the scorecard for no extra information.
     determinism_repeats: int = 1
     determinism_markets: tuple[str, ...] = ("US_EQ",)
 
     notes: tuple[str, ...] = (
-        "Segments follow scope spec v0.6 §4: development is the first label "
-        "through 2014-12-31, the judgment window is 2015-01-01 through "
-        "2020-12-31, and 2021-01-04 onward is sealed verification.",
+        "Segments follow eval loop §2.1 and scope spec v0.6 §4: training "
+        "(development) is the first label through 2014-12-31, test is the "
+        "judgment window 2015-01-02 through 2020-12-31, and 2021-01-04 onward "
+        "is sealed verification.",
         "Headline estimators are selected by RFS on the development segment and "
         "frozen (scope §3, answered in v0.6 Q9); evaluating the alternative by "
         "judgment-window RFS is reported as a diagnostic but does not set the "
         "headline.",
-        "Training starts at the first ingested date (2000-01-03); the eval "
-        "loop's 1990 start is not covered by the data and is recorded as a "
-        "coverage exclusion.",
+        "Warm-up (each input's first observation in 2000 to the first five-year "
+        "fit) is unscored; the first label is 2005-02-02 for all six markets.",
         "A scorecard run refuses any store holding observations after the "
         "cutoff; a separately provisioned pre-cutoff snapshot is required.",
     )
@@ -190,8 +196,11 @@ class Policy:
             raise DataError("the training segment must end before the test segment starts")
         if self.selection_end >= self.holdout_start:
             raise DataError("estimator selection must end before the hold-out starts")
-        if self.headline_selection not in ("pre_2015", "test_rfs"):
-            raise DataError(f"unknown headline selection rule {self.headline_selection!r}")
+        if self.headline_selection != "pre_2015":
+            raise DataError(
+                "the only headline selection rule is 'pre_2015': choosing on the "
+                "test window would select on the judgment data"
+            )
         if len(self.robustness_seeds) < 2:
             raise DataError("the robustness seed set needs at least two seeds")
         if self.target_lag < 0:
