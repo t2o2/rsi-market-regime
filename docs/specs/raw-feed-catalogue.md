@@ -77,7 +77,7 @@ Chuan asked for a wide range of feeds to use as raw material, plus macro series 
 | Wheat, corn, soybeans                         | Yahoo `ZW=F`, `ZC=F`, `ZS=F` | 2000                        |
 
 
-**Futures roll caveat:** these feeds have the same roll jumps that currently block MARK-2's gold splice. Until a verified splice exists, use them only as ratios (e.g. copper/gold) or as returns with roll dates excluded. Raw levels must not feed returns.
+**Futures roll caveat:** these feeds carry the same roll jumps. MARK-2 solved that for gold by switching to a downloaded spot export (see §1 of the scope spec), not by verifying a futures splice, so the caveat still applies to every other futures feed here: use them only as ratios (e.g. copper/gold) or as returns with roll dates excluded. Raw levels must not feed returns.
 
 ## F. Crypto
 
