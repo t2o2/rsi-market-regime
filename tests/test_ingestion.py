@@ -1,15 +1,17 @@
+import json
 import os
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from market_regime.calendars import last_completed_session, observation_dates
+from market_regime.calendars import last_completed_session, sessions
 from market_regime.cli import main
 from market_regime.ingestion import ingest
-from market_regime.sources import Cboe, DataError, Fred, Series, Stooq, Yahoo
+from market_regime.markets import Market, Reference, expected_dates, markets
+from market_regime.returns import GoldRolls, adjusted_gold, treasury_returns
+from market_regime.sources import CoinMetrics, DataError, Fred, Reading, Series, Yahoo
 from market_regime.storage import CsvStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -21,150 +23,223 @@ def fixture(name):
     return (FIXTURES / name).read_text()
 
 
-def sources():
-    return {
-        Series.EQUITY: Stooq("test-key", download=lambda _: fixture("stooq.csv")),
-        Series.VIX: Cboe(download=lambda _: fixture("cboe.csv")),
-        Series.CREDIT: Fred(Series.CREDIT, download=lambda _: fixture("BAA10Y.csv")),
-        Series.CASH: Fred(Series.CASH, download=lambda _: fixture("DTB3.csv")),
+def reading(value, source="fixture"):
+    return Reading(Decimal(value), source)
+
+
+class Recorded:
+    name = "fixture"
+
+    def __init__(self, data):
+        self.data = data
+
+    def fetch(self, start, end):
+        return {day: value for day, value in self.data.items() if start <= day <= end}
+
+
+def equity():
+    return Market(Series.EQUITY, Yahoo("^GSPC", download=lambda _: fixture("yahoo.json")))
+
+
+def cash():
+    return Market(Series.CASH, Fred("DTB3", download=lambda _: fixture("DTB3.csv")), calendar="SIFMAUS", lag=1)
+
+
+def test_default_window_and_markets():
+    universe = markets()
+    assert {market.series for market in universe} == {
+        Series.EQUITY, Series.YIELD, Series.USD, Series.GOLD,
+        Series.OIL, Series.COMMOD, Series.BTC, Series.CASH,
     }
+    assert expected_dates(universe[0], date(2000, 1, 1), date(2000, 1, 4))[0] == date(2000, 1, 3)
 
 
 def test_backfill_update_and_idempotent_retry(tmp_path):
     store = CsvStore(tmp_path)
-    providers = sources()
-    yahoo = Yahoo(download=lambda _: fixture("yahoo.json"))
-    assert ingest(store, providers, START, END - timedelta(days=1), cross_check=yahoo) == 10
-    assert ingest(store, providers, START, END, update=True, cross_check=yahoo) == 4
+    universe = [equity(), cash()]
+    assert ingest(store, universe, START, END - timedelta(days=1)).count == 5
+    assert ingest(store, universe, START, END, update=True).count == 2
     saved = store.path.read_bytes()
-    assert ingest(store, providers, START, END, update=True, cross_check=yahoo) == 0
+    assert ingest(store, universe, START, END, update=True).count == 0
     assert store.path.read_bytes() == saved
-
     rows = store.snapshot(END)
-    assert {series: len(points) for series, points in rows.items()} == {
-        Series.EQUITY: 4, Series.VIX: 4, Series.CREDIT: 3, Series.CASH: 3,
-    }
-    assert rows[Series.EQUITY][END].value == Decimal("4697.24")
-    assert rows[Series.VIX][END].source == "cboe"
+    assert rows[Series.EQUITY][END].value == Decimal("4697.240234375")
     assert END not in rows[Series.CASH]
+
+
+def test_source_failure_preserves_failed_market_and_writes_healthy_market(tmp_path):
+    store = CsvStore(tmp_path)
+    ingest(store, [equity(), cash()], START, date(2024, 1, 4))
+    prices = store.snapshot(END)[Series.EQUITY]
+    incomplete = Market(Series.EQUITY, Recorded({}))
+    outcome = ingest(store, [incomplete, cash()], START, END, update=True)
+    assert outcome.count == 1
+    assert outcome.failures.keys() == {Series.EQUITY}
+    assert "stale" in outcome.failures[Series.EQUITY]
+    assert store.snapshot(END)[Series.EQUITY] == prices
 
 
 def test_revision_is_visible_only_after_retrieval(tmp_path):
     store = CsvStore(tmp_path)
-    providers = sources()
-    ingest(store, providers, START, END)
-    original = store.snapshot(END)[Series.VIX][END]
-    before_retrieval = original.retrieved_at - timedelta(microseconds=1)
-    providers[Series.VIX] = Cboe(
-        download=lambda _: fixture("cboe.csv").replace("13.350000", "13.360000")
-    )
-    assert ingest(store, providers, START, END, update=True) == 1
-    assert not store.snapshot(END, known_at=before_retrieval)[Series.VIX]
-    assert store.snapshot(END, known_at=original.retrieved_at)[Series.VIX][END] == original
-    assert END not in store.snapshot(END - timedelta(days=1))[Series.VIX]
-    assert store.snapshot(END)[Series.VIX][END].value == Decimal("13.36")
+    ingest(store, [equity()], START, END)
+    first = store.snapshot(END)[Series.EQUITY][END]
+    corrected = Market(Series.EQUITY, Yahoo("^GSPC", download=lambda _: fixture("yahoo.json").replace(
+        "4697.240234375", "4700"
+    )))
+    assert ingest(store, [corrected], START, END, update=True).count == 1
+    assert not store.snapshot(END, known_at=first.retrieved_at - timedelta(microseconds=1))[Series.EQUITY]
+    assert store.snapshot(END, known_at=first.retrieved_at)[Series.EQUITY][END] == first
+    assert END not in store.snapshot(END - timedelta(days=1))[Series.EQUITY]
+    assert store.snapshot(END)[Series.EQUITY][END].value == Decimal("4700")
 
 
-@pytest.mark.parametrize(
-    ("omitted", "message"),
-    [("01/03/2024", "gap.*2024-01-03"), ("01/05/2024", "stale.*2024-01-05")],
-)
-def test_bad_update_keeps_previous_snapshot(tmp_path, omitted, message):
+def test_adjusted_etf_rounding_noise_does_not_create_revisions(tmp_path):
     store = CsvStore(tmp_path)
-    providers = sources()
-    ingest(store, providers, START, END)
-    saved = store.path.read_bytes()
-    providers[Series.VIX] = Cboe(
-        download=lambda _: "\n".join(
-            line for line in fixture("cboe.csv").splitlines() if not line.startswith(omitted)
-        )
-    )
-    with pytest.raises(DataError, match=message):
-        ingest(store, providers, START, END, update=True)
-    assert store.path.read_bytes() == saved
+    days = sessions("NYSE", START, END)
+
+    def etf(value):
+        return Market(Series.IEF, Recorded({day: reading(value, "yahoo:adjusted") for day in days}))
+
+    assert ingest(store, [etf("39.73189926147461")], START, END).count == len(days)
+    assert ingest(store, [etf("39.73186492919922")], START, END, update=True).count == 0
+    assert ingest(store, [etf("39.737")], START, END, update=True).count == len(days)
 
 
-def test_fred_missing_print_on_bond_session_fails(tmp_path):
-    providers = sources()
-    providers[Series.CREDIT] = Fred(
-        Series.CREDIT, download=lambda _: "observation_date,BAA10Y\n2024-01-02,1.5\n"
-        "2024-01-03,.\n2024-01-04,1.4\n"
-    )
-    with pytest.raises(DataError, match="BAA10Y.*gap.*2024-01-03"):
-        ingest(CsvStore(tmp_path), providers, START, END)
+def test_unexpected_gap_and_cross_check_mismatch_fail(tmp_path):
+    prices = equity().primary.fetch(START, END)
+    missing = dict(prices)
+    del missing[date(2024, 1, 3)]
+    outcome = ingest(CsvStore(tmp_path), [Market(Series.EQUITY, Recorded(missing))], START, END)
+    assert "gap" in outcome.failures[Series.EQUITY]
+    mismatched = dict(prices)
+    mismatched[END] = reading("4800")
+    market = Market(Series.EQUITY, Recorded(prices), references=(
+        Reference(Series.SP500, Recorded(mismatched), START, "level", Decimal("0.0015")),
+    ))
+    outcome = ingest(CsvStore(tmp_path), [market], START, END)
+    assert "cross-check" in outcome.failures[Series.EQUITY]
+    assert "2024-01-05" in outcome.failures[Series.EQUITY]
+    assert not (tmp_path / "observations.csv").exists()
 
 
-def test_calendars_account_for_holidays_and_publication_cutoff():
+def test_oil_accepts_reported_no_print_and_preserves_negative_wti(tmp_path):
+    start, end = date(2020, 4, 20), date(2020, 4, 22)
+    oil = {start: reading("17.36"), date(2020, 4, 21): None, end: reading("13.77")}
+    wti = {start: reading("-36.98"), date(2020, 4, 21): reading("8.91"), end: reading("13.64")}
+    futures = {start: reading("-37.63"), end: reading("13.78")}
+    primary = Market(Series.OIL, Recorded(oil), sparse=True, references=(
+        Reference(Series.WTI, Recorded(wti), start, "oil", Decimal("0.45")),
+        Reference(Series.WTI_FUTURES, Recorded(futures), start, "oil", Decimal("0.45"), sparse=True),
+    ))
+    store = CsvStore(tmp_path)
+    result = ingest(store, [primary], start, end)
+    assert not result.failures
+    assert store.snapshot(end)[Series.WTI][start].value == Decimal("-36.98")
+    assert date(2020, 4, 21) not in store.snapshot(end)[Series.OIL]
+    assert any("negative WTI" in note for note in result.notes)
+
+
+def test_previously_stored_print_retracted_by_sparse_feed_fails(tmp_path):
+    days = sessions("NYSE", START, END)
+    rows = dict.fromkeys(days, reading("50"))
+    store = CsvStore(tmp_path)
+    original = Market(Series.OIL, Recorded(rows), sparse=True)
+    assert ingest(store, [original], START, END).count == len(days)
+    rows[END] = None
+    refresh = ingest(store, [original], START, END, update=True)
+    assert "previously stored observation withdrawn" in refresh.failures[Series.OIL]
+    assert refresh.count == 0
+    assert store.snapshot(END)[Series.OIL][END].value == 50
+
+
+def test_btc_timestamp_calendar_and_cutoff():
+    start, end = date(2024, 1, 5), date(2024, 1, 8)
+    provider = CoinMetrics(download=lambda _: fixture("coinmetrics.json"))
+    market = Market(Series.BTC, provider, calendar="UTC", lag=1)
+    assert expected_dates(market, start, end) == [start, date(2024, 1, 6), date(2024, 1, 7)]
+    rows = provider.fetch(start, end - timedelta(days=1))
+    assert set(rows) == set(expected_dates(market, start, end))
+    assert rows[start].value > 0
+    with pytest.raises(DataError, match="midnight UTC"):
+        CoinMetrics(download=lambda _: fixture("coinmetrics.json").replace("T00:", "T01:")).fetch(start, end)
+
+
+def test_bond_calendar_and_cutoff():
     start, end = date(2024, 10, 11), date(2024, 10, 15)
-    calendar = observation_dates(start, end)
-    assert date(2024, 10, 14) in calendar[Series.EQUITY]
-    assert calendar[Series.CASH] == [start]
+    assert date(2024, 10, 14) in sessions("NYSE", start, end)
+    assert expected_dates(cash(), start, end) == [start]
     assert last_completed_session(datetime(2024, 11, 29, 23, 59, tzinfo=UTC)) == date(2024, 11, 27)
-    assert last_completed_session(datetime(2024, 11, 30, tzinfo=UTC)) == date(2024, 11, 29)
 
 
-@pytest.mark.parametrize(
-    ("provider", "payload", "message"),
-    [
-        (Cboe, "Date,Close\n01/02/2024,13.20\n", "schema"),
-        (Cboe, "DATE,OPEN,HIGH,LOW,CLOSE\n01/02/2024,13,14,12,NaN\n", "invalid"),
-        (Cboe, "DATE,OPEN,HIGH,LOW,CLOSE\n" + "01/02/2024,13,14,12,13\n" * 2, "duplicate"),
-        (Yahoo, '{"chart":{"result":[{"timestamp":[]}],"error":null}}', "schema"),
-        (Stooq, "<html>browser verification</html>", "schema"),
-    ],
-)
-def test_bad_provider_payload_fails(provider, payload, message):
-    kwargs = {"key": "test"} if provider is Stooq else {}
-    with pytest.raises(DataError, match=message):
-        provider(download=lambda _: payload, **kwargs).fetch(START, END)
+def test_treasury_returns_use_previous_yield_and_no_future_data():
+    values = {START: reading("5"), START + timedelta(days=1): reading("5"), END: reading("5.1")}
+    returns = treasury_returns(values)
+    same_yield = START + timedelta(days=1)
+    assert returns[same_yield].value == Decimal("0.05") / 252
+    assert returns[END].value < 0
+    assert treasury_returns({day: value for day, value in values.items() if day < END}) == {
+        same_yield: returns[same_yield],
+    }
 
 
-def test_yahoo_cross_check_fails_on_disagreement(tmp_path):
+def test_gold_splices_from_previous_session_contract_closes():
+    prices = {START: reading("100"), END: reading("121")}
+    evidence = GoldRolls(START, END, {END: (Decimal("100"), Decimal("110"))})
+    adjusted = adjusted_gold(prices, evidence)
+    assert adjusted[START].value == 100
+    assert adjusted[END].value == Decimal("110")
+    assert adjusted[END].source == "gold-roll:contract-settlements"
+    assert adjusted_gold({START: prices[START]}, evidence)[START] == adjusted[START]
+    with pytest.raises(DataError, match="does not cover"):
+        adjusted_gold(prices, GoldRolls(START, START, {}))
+
+
+def test_gold_cli_writes_adjusted_history_with_verified_rolls(tmp_path, monkeypatch):
+    price_dates = sessions("NYSE", START, END)
+    prices = {day: reading("100") for day in price_dates[:-1]}
+    prices[END] = reading("121")
+    market = Market(Series.GOLD, Recorded(prices))
+    monkeypatch.setattr("market_regime.cli.markets", lambda _: [market])
+    args = ["--start", START.isoformat(), "--as-of", END.isoformat(), "--data-dir", str(tmp_path)]
+    assert main(["backfill", *args]) == 1
     store = CsvStore(tmp_path)
-    yahoo = Yahoo(download=lambda _: fixture("yahoo.json").replace("4697.240234375", "4800"))
-    with pytest.raises(DataError, match="cross-check.*2024-01-05"):
-        ingest(store, sources(), START, END, cross_check=yahoo)
-    assert not store.path.exists()
+    assert store.snapshot(END)[Series.GOLD][END].value == Decimal("121")
+    assert not store.snapshot(END)[Series.GOLD_ADJUSTED]
+    evidence = tmp_path / "rolls.json"
+    evidence.write_text(json.dumps({
+        "start": START.isoformat(),
+        "through": END.isoformat(),
+        "rolls": [{
+            "date": END.isoformat(),
+            "old_previous_close": "100",
+            "new_previous_close": "110",
+            "evidence": "fixture contract settlements",
+        }],
+    }))
+    assert main(["update", *args, "--gold-rolls", str(evidence)]) == 0
+    assert store.snapshot(END)[Series.GOLD_ADJUSTED][END].value == Decimal("110")
 
 
-def test_stooq_requests_the_sp500_daily_series():
-    def download(url):
-        request = urlsplit(url)
-        assert (request.scheme, request.netloc, request.path) == ("https", "stooq.com", "/q/d/l/")
-        assert parse_qs(request.query) == {
-            "s": ["^spx"], "i": ["d"], "d1": ["20240102"], "d2": ["20240105"],
-            "apikey": ["test-key"],
-        }
-        return fixture("stooq.csv")
-
-    readings = Stooq("test-key", download=download).fetch(START, END)
-    assert readings[END].value == Decimal("4697.24")
-    assert readings[END].source == "stooq"
-
-
-def test_cboe_archive_supplies_a_close_with_its_own_provenance():
-    start, end = date(1999, 12, 30), date(1999, 12, 31)
-    cboe = Cboe(
-        download=lambda _: "DATE,OPEN,HIGH,LOW,CLOSE\n12/30/1999,24.76,24.76,24.76,24.76\n",
-        download_archive=lambda _: (FIXTURES / "cboe-archive.xls").read_bytes(),
-    )
-    readings = cboe.fetch(start, end)
-    assert set(readings) == {start, end}
-    assert readings[start].source == "cboe"
-    assert readings[end].source == "cboe-archive"
-    assert readings[end].value == Decimal("24.64")
+def test_bad_fred_or_yahoo_payload_fails_loudly():
+    with pytest.raises(DataError, match="schema"):
+        Fred("DTB3", download=lambda _: "bad,payload").fetch(START, END)
+    with pytest.raises(DataError, match="schema"):
+        Yahoo("^GSPC", download=lambda _: '{"chart":{"result":[{"timestamp":[]}],"error":null}}').fetch(START, END)
 
 
 @pytest.mark.skipif(os.getenv("MARKET_REGIME_LIVE") != "1", reason="live provider smoke test")
 def test_live_ingestion(tmp_path, capsys):
-    equity_source = "stooq" if os.getenv("STOOQ_API_KEY") else "yahoo"
     end = last_completed_session(datetime.now(UTC))
     args = [
-        "--start", (end - timedelta(days=14)).isoformat(),
+        "--start", (end - timedelta(days=28)).isoformat(),
         "--as-of", end.isoformat(),
-        "--equity-source", equity_source,
         "--data-dir", str(tmp_path),
     ]
-    assert main(["backfill", *args]) == 0
-    assert main(["update", *args]) == 0
-    assert "0 new or revised observations" in capsys.readouterr().out
+    # This smoke test verifies the raw input feeds independently of roll evidence.
+    assert main(["backfill", *args]) == 1
+    assert main(["update", *args]) == 1
+    captured = capsys.readouterr()
+    assert captured.err.splitlines() == [
+        "ingestion failed [GOLD_ADJUSTED]: gold roll evidence required for an adjusted series",
+    ] * 2
+    assert "0 new or revised observations" in captured.out
