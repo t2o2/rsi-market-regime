@@ -10,7 +10,9 @@ label the sealed verification block; reaching past it needs ``--include-sealed``
 (daily production and the verifier). Even then stdout stops at the cutoff:
 statistics and the latest record come from records at or before it, and the
 coverage notes and row count are left out because they would count sealed rows.
-A withheld market keeps its reason, which names no label or return.
+A withheld market keeps its reason, which names no label or return. That reason
+may name a sealed session when the hole is there: a missing print is a fact
+about the feed, not an outcome, and daily production needs it to page.
 
 A market whose data is missing, stale or holed fails on its own and is withheld;
 the other markets still publish and the process exits non-zero (spec §2).
@@ -143,6 +145,10 @@ def main(argv: list[str] | None = None) -> int:
             published.append(label_market(spec, built, closes, config=config, notes=notes))
         except DataError as exc:
             failures.append((name, str(exc)))
+            # Kept even when the run reaches past the cutoff: a hole or a stale
+            # tail is a data fact, not a label, return or statistic. The reason
+            # may therefore name a sealed session, which daily production needs
+            # in order to fail loudly.
             print(f"{name}: withheld, {exc}", file=sys.stderr)
 
     print(f"as of {as_of}, model {config.model_version}, {len(published)} market(s) published")
