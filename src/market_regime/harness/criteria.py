@@ -6,7 +6,7 @@ for each one instead of leaving a blank:
 
 - ``PASS`` / ``FAIL`` - measured on the permitted data;
 - ``OUT_OF_WINDOW`` - the episode lies inside the sealed verification block, so
-  the research role may not score it (A3, A6, the 2025 tariff shock);
+  the research role may not score it (A3, the 2025 tariff shock);
 - ``UNAVAILABLE`` - the market is not ingested (``BTC``), a live trial has not
   run (D1), or the sample is too thin to compute the statistic;
 - ``REPORTED`` - a non-gating diagnostic the spec asks to publish.
@@ -106,7 +106,6 @@ def gating_episodes() -> tuple[Episode, ...]:
         Episode("A4", "calm 2017", "US_EQ", date(2017, 1, 1), date(2017, 12, 31), ("BULL",), "calm_share"),
         Episode("A5", "2008 collapse", "OIL", date(2008, 7, 14), date(2008, 12, 31), ("BEAR", "TURBULENT"), "episode_share"),
         Episode("A5", "COVID", "OIL", date(2020, 3, 6), date(2020, 4, 30), ("BEAR", "TURBULENT"), "episode_share"),
-        Episode("A6", "2022 crypto winter", "BTC", date(2022, 5, 1), date(2022, 12, 31), ("BEAR", "TURBULENT"), "episode_share"),
     )
 
 
@@ -418,6 +417,7 @@ def _holdout_mask(score: scoring.MarketScore, policy: Policy) -> np.ndarray:
     return scoring.monthly_mask(score) & samples.purged_origins(
         score.dates,
         horizon=score.horizon,
+        lag=score.lag,
         start=policy.holdout.start,
         end=policy.holdout.end,
     )
@@ -427,6 +427,7 @@ def _full_mask(score: scoring.MarketScore, policy: Policy) -> np.ndarray:
     return scoring.monthly_mask(score) & samples.purged_origins(
         score.dates,
         horizon=score.horizon,
+        lag=score.lag,
         start=policy.full.start,
         end=policy.full.end,
     )
@@ -602,7 +603,7 @@ def forecast_metrics(
     required = policy.thresholds.c1_markets
     us_equity_positive = "US_EQ" in c1_positive
     passed = us_equity_positive and len(c1_positive) >= required
-    missing = [market for market in ("BTC",) if market not in scores]
+    unscored = [market for market in policy.markets if market not in scores]
     records.append(
         metric(
             "C1/aggregate",
@@ -618,13 +619,13 @@ def forecast_metrics(
             if passed
             else (
                 f"{len(c1_positive)} of {len(scores)} scored markets beat the expanding mean"
-                + (f"; {', '.join(missing)} could not be scored" if missing else "")
+                + (f"; {', '.join(unscored)} could not be scored" if unscored else "")
             ),
             detail={
                 "positive": sorted(c1_positive),
                 "required": required,
                 "us_equity_positive": us_equity_positive,
-                "unavailable_markets": missing,
+                "unavailable_markets": unscored,
             },
         )
     )

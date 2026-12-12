@@ -54,7 +54,7 @@ def build_score(
         returns = np.full(count, 0.0003)
     returns = np.asarray(returns, dtype=float)
     if y is None:
-        y = samples.forward_returns(returns, horizon)
+        y = samples.forward_returns(returns, horizon, lag=1)
     if labels is None:
         labels = np.where(np.arange(count) % 250 < 125, LABELS[0], LABELS[1])
     labels = np.asarray(labels)
@@ -70,10 +70,11 @@ def build_score(
         p90 = m_headline + 1.2815515655446004 * spread
     benchmark_mu, benchmark_sigma = __import__(
         "market_regime.harness.stats", fromlist=["stats"]
-    ).expanding_moments(y, horizon=horizon, minimum=20)
+    ).expanding_moments(y, horizon=horizon, lag=1, minimum=20)
     return scoring.MarketScore(
         market=market,
         horizon=horizon,
+        lag=1,
         dates=tuple(days),
         labels=labels,
         p_bull=np.where(labels == LABELS[0], 0.9, 0.05),
@@ -146,13 +147,11 @@ def test_a_sealed_episode_is_out_of_window_rather_than_scored():
 
 def test_an_ingested_market_that_is_missing_is_unavailable_with_a_reason():
     records = criteria.episode_metrics({"US_EQ": build_score()}, policy())
-    a6 = find(records, "A6")[0]
-    assert a6["status"] == criteria.OUT_OF_WINDOW  # its 2022 window is sealed too
     a5 = find(records, "A5")
     assert a5 and all(record["status"] == criteria.UNAVAILABLE for record in a5)
     assert "not scored in this run" in a5[0]["reason"]
-    btc = criteria.episode_metrics({}, policy())
-    assert "not in the scored universe" in find(btc, "A6")[0]["reason"]
+    # v1's universe is six markets, so there is no crypto episode to report at all.
+    assert not find(records, "A6")
 
 
 def test_reported_episodes_never_gate():
@@ -305,7 +304,9 @@ def test_the_c1_aggregate_keeps_the_four_of_seven_rule():
     assert aggregate["threshold"] == 4
     assert aggregate["status"] == criteria.FAIL
     assert aggregate["detail"]["us_equity_positive"] is True
-    assert aggregate["detail"]["unavailable_markets"] == ["BTC"]
+    assert aggregate["detail"]["unavailable_markets"] == [
+        market for market in policy().markets if market != "US_EQ"
+    ]
 
 
 def test_operations_records_state_what_could_not_be_evidenced():

@@ -129,24 +129,24 @@ def rfs_score(candidate: np.ndarray, benchmark: np.ndarray) -> float:
 
 
 def expanding_moments(
-    values: np.ndarray, *, horizon: int, minimum: int
+    values: np.ndarray, *, horizon: int, minimum: int, lag: int = 0
 ) -> tuple[np.ndarray, np.ndarray]:
     """The no-regime benchmark: mean and sd of windows that had elapsed by each date.
 
-    At index ``i`` only origins ``s <= i - horizon`` count, because the window
-    starting at ``s`` ends at ``s + horizon`` and is knowable at ``i``. Both
-    outputs are NaN until ``minimum`` windows have elapsed.
+    At index ``i`` only origins ``s <= i - horizon - lag`` count, because the
+    window starting at ``s`` ends at ``s + horizon + lag`` and is knowable at
+    ``i``. Both outputs are NaN until ``minimum`` windows have elapsed.
     """
     values = np.asarray(values, dtype=float)
-    if horizon < 1 or minimum < 2:
-        raise ValueError("horizon must be >= 1 and minimum >= 2")
+    if horizon < 1 or minimum < 2 or lag < 0:
+        raise ValueError("horizon must be >= 1, minimum >= 2 and lag >= 0")
     length = len(values)
     mean = np.full(length, np.nan)
     deviation = np.full(length, np.nan)
     cumulative = np.concatenate([[0.0], np.cumsum(values)])
     squares = np.concatenate([[0.0], np.cumsum(values * values)])
     for index in range(length):
-        count = index - horizon + 1
+        count = index - horizon - lag + 1
         if count < minimum or count < 2:
             continue
         total = cumulative[count]

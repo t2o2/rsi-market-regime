@@ -114,14 +114,15 @@ def render(document: Mapping) -> str:
         f"`{document.get('harness_sha', '')[:16]}`."
     )
     lines.append(
-        f"- **Cutoff** {policy.get('cutoff')}: nothing dated after it is read. The sealed "
-        f"verification block {policy.get('sealed_start')} to {policy.get('verification_end')} "
-        "is excluded by construction, so the scope spec's \"2015 to present\" hold-out is "
-        "scored here as a **partial hold-out** ending at the cutoff."
+        f"- **Cutoff** {policy.get('cutoff')}: nothing dated after it is read. Development "
+        "runs from the first label to 2014-12-31, the judgment window to the cutoff, and the "
+        f"sealed verification block {policy.get('sealed_start')} to "
+        f"{policy.get('verification_end')} is excluded by construction."
     )
     lines.append(
-        f"- **Markets** {', '.join(policy.get('markets', []))}. "
-        f"{'`BTC` is not ingested, so A6 and the BTC columns are reported as unavailable rather than dropped.' if 'BTC' not in policy.get('markets', []) else ''}"
+        f"- **Markets** {', '.join(policy.get('markets', []))}; the v1 universe has six. "
+        f"Scored windows are `horizon + {policy.get('target_lag', 1)}` sessions long, measured "
+        "from the origin's next close, so each segment purges its last 22 sessions."
     )
     segment_rows = []
     for key in ("training", "test", "holdout", "selection"):
@@ -192,8 +193,8 @@ def render(document: Mapping) -> str:
     lines.append(
         "The primary objective is Regime Forecast Skill: `1 - sum(CRPS_candidate) / "
         "sum(CRPS_benchmark)`, with the no-regime expanding-mean forecast as the benchmark "
-        "and the spread implied by the published 10-90 band (eval loop §1.1). It is scored on "
-        "the test segment."
+        "and the spread implied by the published 10-90 band (eval loop §1.1). It is scored "
+        "here on the judgment window, with the development segment reported for comparison."
     )
     lines.append("")
     rfs_rows = []
@@ -393,9 +394,10 @@ def _estimator_section(document: Mapping) -> list[str]:
     if differing:
         lines.append("")
         lines.append(
-            f"Selecting by test RFS instead would have chosen the other estimator for "
-            f"{', '.join(differing)}. That rule is reported, not applied: the scope spec selects "
-            f"before 2015 and MARK-7 did not reconcile the two specs, so the hold-out stays clean."
+            f"Selecting on the judgment window instead would have chosen the other estimator "
+            f"for {', '.join(differing)}. That comparison is reported, not applied: scope spec "
+            f"v0.6 Q9 freezes the choice on development data so the judgment window scores a "
+            f"frozen baseline exactly once."
         )
     lines.append("")
     return lines

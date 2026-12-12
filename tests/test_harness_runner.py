@@ -124,10 +124,8 @@ def test_one_run_writes_a_valid_scorecard_the_daily_artifact_and_the_report(tmp_
     identifiers = {record["id"] for record in document["criteria"]}
     for expected in ("A1", "A5", "B1", "B4", "B5", "C1", "C2", "C3", "C4", "D1", "D2", "D3", "D4"):
         assert expected in identifiers, expected
-    # BTC is not ingested, so its criterion is reported as unavailable.
-    a6 = [record for record in document["criteria"] if record["id"] == "A6"][0]
-    assert a6["status"] in ("OUT_OF_WINDOW", "UNAVAILABLE")
-    assert a6["market"] == "BTC"
+    # v1 labels six markets and no crypto, so no BTC criterion is emitted.
+    assert not [record for record in document["criteria"] if record["market"] == "BTC"]
     # D2 and D3 run in-process and must pass on a clean fixture.
     d2 = [record for record in document["criteria"] if record["id"] == "D2"][0]
     assert d2["status"] == "PASS"
@@ -187,7 +185,7 @@ def test_the_report_renders_from_the_stored_json_alone(tmp_path):
     assert "Verdict:" in output.report_text
     for identifier in ("A1", "B5", "C1", "C4", "D2"):
         assert identifier in output.report_text
-    assert "partial hold-out" in output.report_text
+    assert "judgment window" in output.report_text
     assert "sealed" in output.report_text
 
 

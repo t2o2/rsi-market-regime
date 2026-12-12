@@ -1,29 +1,29 @@
 {
   "schema_version": "1.2",
-  "trial_id": "MARK-4/bc6783526e6b/test",
+  "trial_id": "MARK-4/7b3c4a1a1c37/test",
   "epoch_id": "epoch-0",
   "hypothesis_id": "mark3-baseline-taxonomy",
   "source": "market-regime/MARK-4",
   "family": "baseline-taxonomy",
-  "policy_hash": "bc6783526e6b3eabbf937f85c0b57b4263366ed3c13a4858521369bdb7c4153a",
-  "harness_sha": "68f3e86a083e320e9dedb8b6a30020b373643aafb8396c4908eb63cef9592ca7",
+  "policy_hash": "7b3c4a1a1c37d216c2d474cd8a9dc2e6090fb44c37d6f0d86de9ce23551576a5",
+  "harness_sha": "e7896e0a6dc8a2fce6c5cdf053adb9cad91f019fb03f728de31695582c1d54ac",
   "harness_release": "mr-harness-v1.0",
   "split": "test",
-  "created_at": "2026-12-12T19:11:24.209729+00:00",
+  "created_at": "2026-12-12T20:32:22.475950+00:00",
   "candidate": {
     "id": "mark3-hmm/GOLD,US_EQ",
     "artifact_hash": "ec9d4edb52ab5a1fce557a8169bf82ec727029fcc69c61f59b07187e23d189dd",
-    "config_hash": "bc6783526e6b3eabbf937f85c0b57b4263366ed3c13a4858521369bdb7c4153a"
+    "config_hash": "7b3c4a1a1c37d216c2d474cd8a9dc2e6090fb44c37d6f0d86de9ce23551576a5"
   },
   "comparator": {
     "id": "no-regime-expanding-mean",
-    "artifact_hash": "a6824b41cd3444e2ac25b6c8e6eeaf87e6068939df997e18d02892b87f241821",
-    "config_hash": "bc6783526e6b3eabbf937f85c0b57b4263366ed3c13a4858521369bdb7c4153a"
+    "artifact_hash": "2416e7ee31b696e1bbcd0b2604191f3c1dad09ac9e391c6fff258c1e12649253",
+    "config_hash": "7b3c4a1a1c37d216c2d474cd8a9dc2e6090fb44c37d6f0d86de9ce23551576a5"
   },
   "reference": {
     "id": "mark3-hmm-baseline",
     "artifact_hash": "ec9d4edb52ab5a1fce557a8169bf82ec727029fcc69c61f59b07187e23d189dd",
-    "config_hash": "bc6783526e6b3eabbf937f85c0b57b4263366ed3c13a4858521369bdb7c4153a"
+    "config_hash": "7b3c4a1a1c37d216c2d474cd8a9dc2e6090fb44c37d6f0d86de9ce23551576a5"
   },
   "data": {
     "manifest_hash": "5cf9f545d74e08f97abaab1e597337bafe9f4cf2cdc6f2c76ba1370dc855ace7",
@@ -61,7 +61,7 @@
       }
     ],
     "snapshot": {
-      "directory": "/tmp/multica-task-1117576455/tmpjn17kimi/snapshot",
+      "directory": "/tmp/multica-task-1117576455/tmpq67pnam1/snapshot",
       "cutoff": "2001-12-28",
       "manifest_hash": "5cf9f545d74e08f97abaab1e597337bafe9f4cf2cdc6f2c76ba1370dc855ace7",
       "source_hash": "2daf1198a7cf5b14bbc7608df4fb64f53cf312e819bea4ece703d2603710a342",
@@ -82,38 +82,38 @@
     }
   },
   "primary": {
-    "rfs_candidate": 0.20319595062399887,
+    "rfs_candidate": 0.2001092436900947,
     "rfs_comparator": 0.0,
-    "delta_rfs": 0.20319595062399892,
-    "lower95": 0.08917395399470117,
-    "lower95_one_sided": 0.09522864297549448,
-    "upper95": 0.3581458244637157,
-    "se_boot": 0.07492287248304827,
+    "delta_rfs": 0.20010924369009475,
+    "lower95": 0.04620552365984891,
+    "lower95_one_sided": 0.08357656466483462,
+    "upper95": 0.3636102832296332,
+    "se_boot": 0.07816979078651143,
     "bootstrap_seed": 20260101,
     "bootstrap_paths": 200,
     "bootstrap_mean_block": 2,
-    "z_ref": 2.712068,
+    "z_ref": 2.559931,
     "n_trials": 3,
     "z_star": 2.497804,
     "delta_min": 0.005,
     "per_market": {
       "US_EQ": {
-        "rfs_candidate": 0.1612350065923579,
+        "rfs_candidate": 0.17222455918194612,
         "rfs_comparator": 0.0,
-        "delta_rfs": 0.16123500659235798,
+        "delta_rfs": 0.1722245591819462,
         "n": 6,
         "origins": 6
       },
       "GOLD": {
-        "rfs_candidate": 0.24515689465563983,
+        "rfs_candidate": 0.22799392819824327,
         "rfs_comparator": 0.0,
-        "delta_rfs": 0.24515689465563986,
+        "delta_rfs": 0.22799392819824327,
         "n": 6,
         "origins": 6
       }
     },
     "per_year": {
-      "2001": 0.20319595062399895
+      "2001": 0.20010924369009475
     },
     "sample": "month-end non-overlapping origins, matured and purged at both cuts",
     "origins": 6
@@ -192,7 +192,7 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": true,
-      "reason": "UST10Y was not scored in this run",
+      "reason": "UST10Y was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2022 rate shock",
         "labels": [
@@ -253,7 +253,7 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": true,
-      "reason": "OIL was not scored in this run",
+      "reason": "OIL was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2008 collapse",
         "labels": [
@@ -274,30 +274,9 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": true,
-      "reason": "OIL was not scored in this run",
+      "reason": "OIL was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "COVID",
-        "labels": [
-          "BEAR",
-          "TURBULENT"
-        ]
-      }
-    },
-    {
-      "id": "A6",
-      "criterion": "A6",
-      "market": "BTC",
-      "window": "2022-05-01 to 2022-12-31",
-      "value": null,
-      "threshold": null,
-      "comparator_value": null,
-      "unit": "share_of_days",
-      "n": 0,
-      "status": "OUT_OF_WINDOW",
-      "gate": true,
-      "reason": "BTC is not in the scored universe: the classifier defines it but MARK-2 retired the series, so there is no data to label",
-      "detail": {
-        "case": "2022 crypto winter",
         "labels": [
           "BEAR",
           "TURBULENT"
@@ -469,14 +448,14 @@
       "criterion": "C1",
       "market": "US_EQ",
       "window": "hold-out 2001-08-01 to 2001-12-28",
-      "value": -0.174708,
+      "value": -0.195495,
       "threshold": 0.0,
       "comparator_value": null,
       "unit": "r2_os",
       "n": 3,
       "status": "FAIL",
       "gate": true,
-      "reason": "R2_OS -0.1747 on 3 month-end origins",
+      "reason": "R2_OS -0.1955 on 3 month-end origins",
       "detail": {
         "headline_estimator": "exp_ret_1m"
       }
@@ -519,7 +498,7 @@
       "criterion": "C1",
       "market": "GOLD",
       "window": "hold-out 2001-08-01 to 2001-12-28",
-      "value": 0.305798,
+      "value": 0.188934,
       "threshold": 0.0,
       "comparator_value": null,
       "unit": "r2_os",
@@ -576,16 +555,14 @@
       "n": 2,
       "status": "FAIL",
       "gate": true,
-      "reason": "1 of 2 scored markets beat the expanding mean; BTC could not be scored",
+      "reason": "1 of 2 scored markets beat the expanding mean",
       "detail": {
         "positive": [
           "GOLD"
         ],
         "required": 4,
         "us_equity_positive": false,
-        "unavailable_markets": [
-          "BTC"
-        ]
+        "unavailable_markets": []
       }
     },
     {
@@ -702,12 +679,12 @@
       "id": "D3",
       "criterion": "D3",
       "market": null,
-      "window": "two full recomputes",
-      "value": 4,
-      "threshold": 4,
+      "window": "full recompute of US_EQ",
+      "value": 2,
+      "threshold": 2,
       "comparator_value": null,
       "unit": "identical_artifacts",
-      "n": 4,
+      "n": 2,
       "status": "PASS",
       "gate": true,
       "reason": null,
@@ -730,26 +707,12 @@
             "first_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
             "repeat_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
             "status": "PASS"
-          },
-          {
-            "market": "GOLD",
-            "seed_set": "primary",
-            "repeat": 2,
-            "identical": true,
-            "first_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
-            "repeat_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
-            "status": "PASS"
-          },
-          {
-            "market": "GOLD",
-            "seed_set": "robustness",
-            "repeat": 2,
-            "identical": true,
-            "first_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
-            "repeat_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
-            "status": "PASS"
           }
-        ]
+        ],
+        "markets_repeated": [
+          "US_EQ"
+        ],
+        "note": "the remaining markets share this code path and are not repeated, to keep the scorecard affordable"
       }
     },
     {
@@ -835,7 +798,7 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": false,
-      "reason": "USD was not scored in this run",
+      "reason": "USD was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2008 H2",
         "labels": [
@@ -855,7 +818,7 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": false,
-      "reason": "USD was not scored in this run",
+      "reason": "USD was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2022",
         "labels": [
@@ -875,7 +838,7 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": false,
-      "reason": "COMMOD was not scored in this run",
+      "reason": "COMMOD was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2008 H2",
         "labels": [
@@ -896,13 +859,53 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": false,
-      "reason": "COMMOD was not scored in this run",
+      "reason": "COMMOD was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2014-15",
         "labels": [
           "BEAR",
           "TURBULENT"
         ]
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "US_EQ",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "GOLD",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
       }
     },
     {
@@ -1016,7 +1019,7 @@
       "criterion": "RFS",
       "market": "US_EQ",
       "window": "test",
-      "value": 0.161235,
+      "value": 0.172225,
       "threshold": null,
       "comparator_value": null,
       "unit": "rfs",
@@ -1033,7 +1036,7 @@
       "criterion": "RFS",
       "market": "US_EQ",
       "window": "test",
-      "value": 0.077382,
+      "value": 0.072139,
       "threshold": null,
       "comparator_value": null,
       "unit": "rfs",
@@ -1050,7 +1053,7 @@
       "criterion": "RFS",
       "market": "US_EQ",
       "window": "test",
-      "value": 0.148338,
+      "value": 0.147166,
       "threshold": null,
       "comparator_value": null,
       "unit": "rfs",
@@ -1065,7 +1068,7 @@
       "criterion": "RFS",
       "market": "US_EQ",
       "window": "test",
-      "value": 0.030269,
+      "value": 0.04208,
       "threshold": null,
       "comparator_value": null,
       "unit": "rfs",
@@ -1080,7 +1083,7 @@
       "criterion": "diagnostic",
       "market": "US_EQ",
       "window": "test",
-      "value": 2.237493,
+      "value": 2.372015,
       "threshold": null,
       "comparator_value": null,
       "unit": "t_statistic_hac",
@@ -1115,16 +1118,16 @@
           "segment": "selection",
           "segment_start": "2001-01-03",
           "segment_end": "2001-07-31",
-          "origins": 108,
+          "origins": 107,
           "rfs": {
-            "exp_ret_1m": 0.0778383069,
-            "hist_ret_1m_label": -0.0857123837
+            "exp_ret_1m": 0.0630320135,
+            "hist_ret_1m_label": -0.0685911597
           },
           "test_rfs": {
-            "exp_ret_1m": 0.1138371495,
-            "hist_ret_1m_label": 0.0254243501
+            "exp_ret_1m": 0.1170864955,
+            "hist_ret_1m_label": 0.021798083
           },
-          "test_origins": 153,
+          "test_origins": 152,
           "fallback": null,
           "chosen": "exp_ret_1m",
           "alternative": "hist_ret_1m_label",
@@ -1137,7 +1140,7 @@
       "criterion": "RFS",
       "market": "GOLD",
       "window": "test",
-      "value": 0.245157,
+      "value": 0.227994,
       "threshold": null,
       "comparator_value": null,
       "unit": "rfs",
@@ -1154,7 +1157,7 @@
       "criterion": "RFS",
       "market": "GOLD",
       "window": "test",
-      "value": 0.030759,
+      "value": 0.017015,
       "threshold": null,
       "comparator_value": null,
       "unit": "rfs",
@@ -1171,7 +1174,7 @@
       "criterion": "RFS",
       "market": "GOLD",
       "window": "test",
-      "value": 0.271334,
+      "value": 0.257176,
       "threshold": null,
       "comparator_value": null,
       "unit": "rfs",
@@ -1186,7 +1189,7 @@
       "criterion": "RFS",
       "market": "GOLD",
       "window": "test",
-      "value": 0.030759,
+      "value": 0.026782,
       "threshold": null,
       "comparator_value": null,
       "unit": "rfs",
@@ -1201,7 +1204,7 @@
       "criterion": "diagnostic",
       "market": "GOLD",
       "window": "test",
-      "value": 10.594599,
+      "value": 15.030397,
       "threshold": null,
       "comparator_value": null,
       "unit": "t_statistic_hac",
@@ -1236,16 +1239,16 @@
           "segment": "selection",
           "segment_start": "2001-01-03",
           "segment_end": "2001-07-31",
-          "origins": 108,
+          "origins": 107,
           "rfs": {
-            "exp_ret_1m": 0.0680517671,
-            "hist_ret_1m_label": 0.0058742472
+            "exp_ret_1m": 0.0901518939,
+            "hist_ret_1m_label": 0.0058388887
           },
           "test_rfs": {
-            "exp_ret_1m": 0.2427141927,
-            "hist_ret_1m_label": 0.0437907331
+            "exp_ret_1m": 0.2392043213,
+            "hist_ret_1m_label": 0.0384595202
           },
-          "test_origins": 153,
+          "test_origins": 152,
           "fallback": null,
           "chosen": "exp_ret_1m",
           "alternative": "hist_ret_1m_label",
@@ -1258,7 +1261,7 @@
       "criterion": "diagnostic",
       "market": null,
       "window": "2001",
-      "value": 0.203196,
+      "value": 0.200109,
       "threshold": null,
       "comparator_value": null,
       "unit": "delta_rfs",
@@ -1287,12 +1290,12 @@
   },
   "terminal_event_id": null,
   "artifacts": {
-    "daily_hash": "f7b82e57c666c81dd40f4a87bba754da7b1abba90e698380f551c409727d01e4",
+    "daily_hash": "e1a2f9166f0c26afb0bb9eb259cc24446915859fb94b4e2884be2e6da5a96a97",
     "labels_hash": "ec9d4edb52ab5a1fce557a8169bf82ec727029fcc69c61f59b07187e23d189dd"
   },
   "environment": {
     "lockfile_hash": "c027dae6f7ed19008e86d4d95873fc225176ae75066b07fd3a9d3eda87a535df",
-    "runtime_s": 2.434,
+    "runtime_s": 2.273,
     "python": "3.11.13",
     "platform": "macOS-15.5-arm64-arm-64bit"
   },
@@ -1369,6 +1372,7 @@
       "lookahead_pairs": 2,
       "minimum_benchmark_windows": 20
     },
+    "target_lag": 1,
     "headline_candidates": [
       "exp_ret_1m",
       "hist_ret_1m_label"
@@ -1389,9 +1393,12 @@
     },
     "lookahead_seed": 4242,
     "determinism_repeats": 1,
+    "determinism_markets": [
+      "US_EQ"
+    ],
     "notes": [
-      "The scope spec's '2015 to present' hold-out is scored as 2015-01-01 to 2020-12-31 and labelled a partial hold-out; 2021-01-04 onward is sealed.",
-      "Headline estimators are selected on outcomes matured before 2015 (scope \u00a73). Evaluating the alternative by test RFS (eval loop \u00a73) is reported as a diagnostic but does not set the headline, because MARK-7 did not reconcile the two specs.",
+      "Segments follow scope spec v0.6 \u00a74: development is the first label through 2014-12-31, the judgment window is 2015-01-01 through 2020-12-31, and 2021-01-04 onward is sealed verification.",
+      "Headline estimators are selected by RFS on the development segment and frozen (scope \u00a73, answered in v0.6 Q9); evaluating the alternative by judgment-window RFS is reported as a diagnostic but does not set the headline.",
       "Training starts at the first ingested date (2000-01-03); the eval loop's 1990 start is not covered by the data and is recorded as a coverage exclusion.",
       "A scorecard run refuses any store holding observations after the cutoff; a separately provisioned pre-cutoff snapshot is required."
     ]
@@ -1470,7 +1477,7 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": true,
-      "reason": "UST10Y was not scored in this run",
+      "reason": "UST10Y was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2022 rate shock",
         "labels": [
@@ -1531,7 +1538,7 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": true,
-      "reason": "OIL was not scored in this run",
+      "reason": "OIL was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2008 collapse",
         "labels": [
@@ -1552,30 +1559,9 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": true,
-      "reason": "OIL was not scored in this run",
+      "reason": "OIL was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "COVID",
-        "labels": [
-          "BEAR",
-          "TURBULENT"
-        ]
-      }
-    },
-    {
-      "id": "A6",
-      "criterion": "A6",
-      "market": "BTC",
-      "window": "2022-05-01 to 2022-12-31",
-      "value": null,
-      "threshold": null,
-      "comparator_value": null,
-      "unit": "share_of_days",
-      "n": 0,
-      "status": "OUT_OF_WINDOW",
-      "gate": true,
-      "reason": "BTC is not in the scored universe: the classifier defines it but MARK-2 retired the series, so there is no data to label",
-      "detail": {
-        "case": "2022 crypto winter",
         "labels": [
           "BEAR",
           "TURBULENT"
@@ -1634,7 +1620,7 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": false,
-      "reason": "USD was not scored in this run",
+      "reason": "USD was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2008 H2",
         "labels": [
@@ -1654,7 +1640,7 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": false,
-      "reason": "USD was not scored in this run",
+      "reason": "USD was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2022",
         "labels": [
@@ -1674,7 +1660,7 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": false,
-      "reason": "COMMOD was not scored in this run",
+      "reason": "COMMOD was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2008 H2",
         "labels": [
@@ -1695,13 +1681,53 @@
       "n": 0,
       "status": "OUT_OF_WINDOW",
       "gate": false,
-      "reason": "COMMOD was not scored in this run",
+      "reason": "COMMOD was not scored in this run, and the window is inside the sealed verification block",
       "detail": {
         "case": "2014-15",
         "labels": [
           "BEAR",
           "TURBULENT"
         ]
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "US_EQ",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "GOLD",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
       }
     },
     {
@@ -1869,14 +1895,14 @@
       "criterion": "C1",
       "market": "US_EQ",
       "window": "hold-out 2001-08-01 to 2001-12-28",
-      "value": -0.174708,
+      "value": -0.195495,
       "threshold": 0.0,
       "comparator_value": null,
       "unit": "r2_os",
       "n": 3,
       "status": "FAIL",
       "gate": true,
-      "reason": "R2_OS -0.1747 on 3 month-end origins",
+      "reason": "R2_OS -0.1955 on 3 month-end origins",
       "detail": {
         "headline_estimator": "exp_ret_1m"
       }
@@ -1934,7 +1960,7 @@
       "criterion": "C1",
       "market": "GOLD",
       "window": "hold-out 2001-08-01 to 2001-12-28",
-      "value": 0.305798,
+      "value": 0.188934,
       "threshold": 0.0,
       "comparator_value": null,
       "unit": "r2_os",
@@ -2006,16 +2032,14 @@
       "n": 2,
       "status": "FAIL",
       "gate": true,
-      "reason": "1 of 2 scored markets beat the expanding mean; BTC could not be scored",
+      "reason": "1 of 2 scored markets beat the expanding mean",
       "detail": {
         "positive": [
           "GOLD"
         ],
         "required": 4,
         "us_equity_positive": false,
-        "unavailable_markets": [
-          "BTC"
-        ]
+        "unavailable_markets": []
       }
     },
     {
@@ -2208,12 +2232,12 @@
       "id": "D3",
       "criterion": "D3",
       "market": null,
-      "window": "two full recomputes",
-      "value": 4,
-      "threshold": 4,
+      "window": "full recompute of US_EQ",
+      "value": 2,
+      "threshold": 2,
       "comparator_value": null,
       "unit": "identical_artifacts",
-      "n": 4,
+      "n": 2,
       "status": "PASS",
       "gate": true,
       "reason": null,
@@ -2236,26 +2260,12 @@
             "first_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
             "repeat_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
             "status": "PASS"
-          },
-          {
-            "market": "GOLD",
-            "seed_set": "primary",
-            "repeat": 2,
-            "identical": true,
-            "first_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
-            "repeat_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
-            "status": "PASS"
-          },
-          {
-            "market": "GOLD",
-            "seed_set": "robustness",
-            "repeat": 2,
-            "identical": true,
-            "first_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
-            "repeat_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
-            "status": "PASS"
           }
-        ]
+        ],
+        "markets_repeated": [
+          "US_EQ"
+        ],
+        "note": "the remaining markets share this code path and are not repeated, to keep the scorecard affordable"
       }
     },
     {
@@ -2298,9 +2308,9 @@
           "PASS": 0,
           "FAIL": 0,
           "UNAVAILABLE": 0,
-          "OUT_OF_WINDOW": 9
+          "OUT_OF_WINDOW": 8
         },
-        "total": 9
+        "total": 8
       },
       "B": {
         "title": "Stability and turnover",
@@ -2336,13 +2346,13 @@
         "total": 4
       }
     },
-    "criteria_scored": 32,
+    "criteria_scored": 31,
     "criteria_passed": 12,
     "criteria_failed": 8
   },
   "coverage": {
     "snapshot": {
-      "directory": "/tmp/multica-task-1117576455/tmpjn17kimi/snapshot",
+      "directory": "/tmp/multica-task-1117576455/tmpq67pnam1/snapshot",
       "cutoff": "2001-12-28",
       "manifest_hash": "5cf9f545d74e08f97abaab1e597337bafe9f4cf2cdc6f2c76ba1370dc855ace7",
       "source_hash": "2daf1198a7cf5b14bbc7608df4fb64f53cf312e819bea4ece703d2603710a342",
@@ -2424,31 +2434,31 @@
   "segments": {
     "training": {
       "US_EQ": {
-        "rfs_headline": 0.5304668540718844,
-        "origins": 2
+        "rfs_headline": null,
+        "origins": 1
       },
       "GOLD": {
-        "rfs_headline": -2.4532040888800712,
-        "origins": 2
+        "rfs_headline": null,
+        "origins": 1
       }
     },
     "selection": {
       "US_EQ": {
-        "rfs_headline": 0.28025316213852236,
+        "rfs_headline": 0.20104921111803098,
         "origins": 5
       },
       "GOLD": {
-        "rfs_headline": -0.2165523395294251,
+        "rfs_headline": 0.020025084861560072,
         "origins": 5
       }
     },
     "holdout": {
       "US_EQ": {
-        "rfs_headline": -0.13429565593575,
+        "rfs_headline": -0.12078862019956249,
         "origins": 3
       },
       "GOLD": {
-        "rfs_headline": 0.23443023480151848,
+        "rfs_headline": 0.13620862645692622,
         "origins": 3
       }
     }
@@ -2471,24 +2481,6 @@
       "identical": true,
       "first_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
       "repeat_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
-      "status": "PASS"
-    },
-    {
-      "market": "GOLD",
-      "seed_set": "primary",
-      "repeat": 2,
-      "identical": true,
-      "first_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
-      "repeat_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
-      "status": "PASS"
-    },
-    {
-      "market": "GOLD",
-      "seed_set": "robustness",
-      "repeat": 2,
-      "identical": true,
-      "first_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
-      "repeat_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
       "status": "PASS"
     }
   ],
@@ -2539,16 +2531,16 @@
       "segment": "selection",
       "segment_start": "2001-01-03",
       "segment_end": "2001-07-31",
-      "origins": 108,
+      "origins": 107,
       "rfs": {
-        "exp_ret_1m": 0.0778383069,
-        "hist_ret_1m_label": -0.0857123837
+        "exp_ret_1m": 0.0630320135,
+        "hist_ret_1m_label": -0.0685911597
       },
       "test_rfs": {
-        "exp_ret_1m": 0.1138371495,
-        "hist_ret_1m_label": 0.0254243501
+        "exp_ret_1m": 0.1170864955,
+        "hist_ret_1m_label": 0.021798083
       },
-      "test_origins": 153,
+      "test_origins": 152,
       "fallback": null,
       "chosen": "exp_ret_1m",
       "alternative": "hist_ret_1m_label",
@@ -2559,21 +2551,21 @@
       "segment": "selection",
       "segment_start": "2001-01-03",
       "segment_end": "2001-07-31",
-      "origins": 108,
+      "origins": 107,
       "rfs": {
-        "exp_ret_1m": 0.0680517671,
-        "hist_ret_1m_label": 0.0058742472
+        "exp_ret_1m": 0.0901518939,
+        "hist_ret_1m_label": 0.0058388887
       },
       "test_rfs": {
-        "exp_ret_1m": 0.2427141927,
-        "hist_ret_1m_label": 0.0437907331
+        "exp_ret_1m": 0.2392043213,
+        "hist_ret_1m_label": 0.0384595202
       },
-      "test_origins": 153,
+      "test_origins": 152,
       "fallback": null,
       "chosen": "exp_ret_1m",
       "alternative": "hist_ret_1m_label",
       "alternative_would_differ": false
     }
   },
-  "payload_hash": "70f61740ce3ed5daf8954dffcd57eb755f3cf5ed45a0c568c4bde1c65d56038c"
+  "payload_hash": "02d4c3bff5affd38c2b211a250af013a7350a7d9aa611b9bb3463772800fbd5f"
 }

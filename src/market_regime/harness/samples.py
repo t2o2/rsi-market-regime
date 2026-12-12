@@ -24,29 +24,39 @@ import numpy as np
 from ..sources import DataError
 
 
-def forward_returns(returns: np.ndarray, horizon: int) -> np.ndarray:
-    """Cumulative log return over the ``horizon`` sessions after each date.
+def forward_returns(returns: np.ndarray, horizon: int, *, lag: int = 0) -> np.ndarray:
+    """Cumulative log return from the ``lag``-th close through the horizon.
 
-    ``result[i]`` sums ``returns[i+1 .. i+horizon]``, so the origin's own return
-    is excluded and the final ``horizon`` dates stay NaN (their window has not
-    matured). Identical arithmetic to the classifier's own forward windows, so a
-    scored target is the return the published estimate was defined against.
+    Scope spec v0.6 §4 fixes the target at "the origin's next close through the
+    close 22 NYSE sessions after the origin", i.e. ``lag=1`` with a 21-session
+    horizon: ``returns[i+2 .. i+22]``. That is next-close execution, which is
+    what makes the target actionable at ``t+1``. ``lag=0`` gives the aligned
+    window (close ``t`` to close ``t+horizon``), kept because the classifier
+    publishes its own historical estimator that way.
+
+    The final ``lag + horizon`` dates stay NaN: their window has not matured.
     """
     values = np.asarray(returns, dtype=float)
     if horizon < 1:
         raise ValueError("horizon must be at least one session")
+    if lag < 0:
+        raise ValueError("lag cannot be negative")
     cumulative = np.concatenate([[0.0], np.cumsum(values)])
     result = np.full(len(values), np.nan)
-    for start in range(len(values) - horizon):
-        result[start] = cumulative[start + horizon + 1] - cumulative[start + 1]
+    for start in range(len(values) - lag - horizon):
+        result[start] = (
+            cumulative[start + lag + horizon + 1] - cumulative[start + lag + 1]
+        )
     return result
 
 
-def matured_mask(length: int, *, horizon: int) -> np.ndarray:
+def matured_mask(length: int, *, horizon: int, lag: int = 0) -> np.ndarray:
     """True where the forward window starting at that index has fully matured."""
     if horizon < 1:
         raise ValueError("horizon must be at least one session")
-    return np.arange(length) + horizon < length
+    if lag < 0:
+        raise ValueError("lag cannot be negative")
+    return np.arange(length) + lag + horizon < length
 
 
 def month_end_mask(dates: Sequence[date]) -> np.ndarray:
@@ -75,7 +85,7 @@ def within(dates: Sequence[date], start: date, end: date) -> np.ndarray:
 
 
 def purged_origins(
-    dates: Sequence[date], *, horizon: int, start: date, end: date
+    dates: Sequence[date], *, horizon: int, start: date, end: date, lag: int = 0
 ) -> np.ndarray:
     """Origins whose whole forward window lies inside ``[start, end]``.
 
@@ -95,7 +105,7 @@ def purged_origins(
     for index, day in enumerate(dates):
         if not start <= day <= end:
             continue
-        target = index + horizon
+        target = index + horizon + lag
         if target >= len(dates):
             continue
         if dates[target] > end:

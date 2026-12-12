@@ -34,10 +34,20 @@ def test_forward_returns_use_only_later_sessions():
     assert forward[0] == pytest.approx(0.02)
 
 
+def test_the_lagged_target_runs_from_the_next_close():
+    # Scope spec v0.6 §4: from the origin's next close through +horizon.
+    returns = np.array([0.10, 0.20, 0.30, 0.40, 0.50, 0.60])
+    forward = samples.forward_returns(returns, horizon=2, lag=1)
+    assert forward[0] == pytest.approx(0.30 + 0.40)
+    assert forward[1] == pytest.approx(0.40 + 0.50)
+    assert np.isnan(forward[3:]).all()
+
+
 def test_matured_mask_matches_the_forward_returns():
-    returns = np.array([0.01, 0.02, 0.03, 0.04, 0.05])
-    mask = samples.matured_mask(5, horizon=2)
-    assert list(mask) == [True, True, True, False, False]
+    mask = samples.matured_mask(6, horizon=2)
+    assert list(mask) == [True, True, True, True, False, False]
+    lagged = samples.matured_mask(6, horizon=2, lag=1)
+    assert list(lagged) == [True, True, True, False, False, False]
 
 
 def test_month_end_mask_takes_the_last_observation_of_each_month():

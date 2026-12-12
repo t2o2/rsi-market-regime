@@ -119,6 +119,14 @@ def test_expanding_moments_use_only_matured_windows():
     assert deviation[5] == pytest.approx(values[:4].std(ddof=1))
 
 
+def test_expanding_moments_respect_the_target_lag():
+    values = np.array([0.01, 0.02, 0.03, 0.04, 0.05, 0.06])
+    mean, _ = stats.expanding_moments(values, horizon=2, lag=1, minimum=2)
+    assert np.isnan(mean[3])
+    assert mean[4] == pytest.approx(values[:2].mean())
+    assert mean[5] == pytest.approx(values[:3].mean())
+
+
 def test_expanding_moments_need_a_minimum_sample_size():
     values = np.array([0.01, -0.02, 0.03, 0.04, 0.05, 0.06, 0.07])
     mean, deviation = stats.expanding_moments(values, horizon=1, minimum=5)

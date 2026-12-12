@@ -20,6 +20,7 @@ from market_regime.regime import Record
 from market_regime.sources import DataError
 
 HORIZON = 21
+LAG = 1  # scope spec v0.6 §4: the target starts at the origin's next close
 
 
 def business_days(start, count):
@@ -45,7 +46,7 @@ def oracle_panel(count=2900, seed=3, switch=0.02, corrupt_after=None):
     states = np.array(states)
     returns = means[states] + deviations[states] * rng.standard_normal(count)
 
-    forward = samples.forward_returns(returns, HORIZON)
+    forward = samples.forward_returns(returns, HORIZON, lag=LAG)
     labels = np.where(states == 0, "BULL", "TURBULENT")
 
     # The classifier's own historical-by-regime estimator: matured windows only.
@@ -53,7 +54,7 @@ def oracle_panel(count=2900, seed=3, switch=0.02, corrupt_after=None):
     counts = {"BULL": 0, "TURBULENT": 0}
     historical = []
     for index in range(count):
-        source = index - HORIZON
+        source = index - HORIZON - LAG
         if source >= 0 and np.isfinite(forward[source]):
             totals[labels[source]] += float(forward[source])
             counts[labels[source]] += 1
@@ -114,11 +115,14 @@ def oracle_policy(**overrides):
     return replace(Policy(), **base)
 
 
-def test_the_target_is_the_forward_return_from_the_record_date():
-    labels, _, forward = oracle_panel(count=400)
-    score = scoring.score_market(labels, oracle_policy())
-    assert np.allclose(score.y[:-HORIZON], forward[:-HORIZON], equal_nan=True)
-    assert np.isnan(score.y[-HORIZON:]).all()
+def test_the_target_runs_from_the_next_close_through_the_horizon():
+    labels, _, _ = oracle_panel(count=400)
+    policy = oracle_policy()
+    score = scoring.score_market(labels, policy)
+    expected = samples.forward_returns(labels.returns, HORIZON, lag=policy.target_lag)
+    assert policy.target_lag == 1
+    assert np.allclose(score.y, expected, equal_nan=True)
+    assert np.isnan(score.y[-(HORIZON + policy.target_lag) :]).all()
 
 
 def test_the_spread_is_the_published_band_over_2_5631():
@@ -133,10 +137,11 @@ def test_the_benchmark_uses_only_matured_windows():
     policy = oracle_policy(thresholds=replace(Policy().thresholds, minimum_benchmark_windows=20))
     score = scoring.score_market(labels, policy)
     index = days.index(date(2006, 6, 1))
-    matured = forward[: index - HORIZON + 1]
+    matured = forward[: index - HORIZON - LAG + 1]
     assert score.benchmark_mu[index] == pytest.approx(matured.mean())
     assert score.benchmark_sigma[index] == pytest.approx(matured.std(ddof=1))
     assert np.isnan(score.benchmark_mu[:20]).all()
+    assert score.lag == LAG
 
 
 def test_a_forecaster_that_knows_the_truth_beats_the_benchmark():

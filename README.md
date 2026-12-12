@@ -124,7 +124,7 @@ The taxonomy separates as intended: on the 2020-12-01 US equities refit, `BULL` 
 
 ### Provision a pre-cutoff snapshot first
 
-The research harness refuses any store holding an observation after the policy cutoff (`2020-12-31`), because the verification block from `2021-01-04` is sealed (eval-loop spec §2.5). A date filter is not isolation: the runner would still have read the sealed rows. Provisioning is a separate, explicit operator step, and it is the only code that touches those rows — to drop them.
+The research harness refuses any store holding an observation after the policy cutoff (`2020-12-31`), because the sealed verification block from `2021-01-04` is scored only by the verifier (eval-loop spec §2.5, scope spec v0.6 §4). A date filter is not isolation: the runner would still have read the sealed rows. Provisioning is a separate, explicit operator step, and it is the only code that touches those rows — to drop them.
 
 ```sh
 uv run market-regime-harness provision --source data/raw/v04 --out data/raw/v04-pre2021
@@ -146,11 +146,11 @@ Every gating criterion carries one of four statuses, so the report never leaves 
 
 ### Method decisions that matter
 
-- **Target.** `y_t` is the log return from the close on `t` to the close `h` sessions later — the same horizon `exp_ret_1m` averages over. The eval-loop spec writes `y_t` from the `t+1` close, which is its *execution* convention; aligning the target to the forecast origin is what makes C1 and C2 score the estimate that was published, and the C4 backtest applies the execution lag separately.
+- **Target.** Scope spec v0.6 §4 fixes `y_t` as the log return from the origin's next close through the close 22 NYSE sessions after it, so a scored window is `horizon + 1` sessions long and each segment purges its last 22 sessions. That is the next-close execution convention: the record published after `t` is actionable at the `t+1` close, and the return it claims is measured from there. `Policy.target_lag` is the one place the lag lives.
 - **Band and spread.** The only published band is the HMM simulation's 10-90 percentile, so `s_t = (p90 - p10) / 2.5631` even when the headline estimate is `hist_ret_1m_label`.
 - **Benchmark.** The no-regime forecast is `N(mu_0(t), sigma_0(t))` from the forward windows that had fully elapsed by `t`, with a floor of 20 windows so an almost empty benchmark cannot manufacture a tiny spread and a fake RFS.
 - **Month-end samples.** The scope spec's 1-month tests use non-overlapping month-end origins, and every segment is purged at both cuts: an origin whose target would mature past the segment end is dropped, so one outcome is never scored on both sides of a boundary.
-- **Headline estimator.** Chosen per market on outcomes that matured before `2015-01-01` (scope spec §3). Selecting by test RFS (eval-loop §3) is computed and reported as a diagnostic but does not set the headline, because MARK-7 did not reconcile the two specs and the hold-out should stay clean. When the two rules disagree, the report says so.
+- **Headline estimator.** Chosen per market by RFS on the development segment (first label through `2014-12-31`) and then frozen, which is what scope spec v0.6 §4 (Q9) settled. Selecting on the judgment window is computed and reported as a diagnostic but does not set the headline, so the judgment window scores a frozen baseline exactly once. When the two rules would disagree, the report says so.
 - **C4.** The signal is the headline expected return minus the 3-month T-bill rate over the same horizon. It is executed at the next close, so the position set from the record at `t` earns the return from `t+2`, and 5 bp is charged per switch (20 bp for `BTC`). A missing estimate or a missing T-bill rate makes the strategy unavailable rather than filled.
 - **C3** is gated on the full window and reported on the hold-out, since the hold-out alone leaves too few `TURBULENT` months to estimate a ratio.
 - **B5** is a second real label replay with a disjoint seed set, not a re-score of the first.

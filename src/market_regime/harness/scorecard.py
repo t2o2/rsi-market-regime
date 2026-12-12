@@ -78,7 +78,7 @@ def segment_mask(score: scoring.MarketScore, policy: Policy, kind: str) -> np.nd
         raise DataError(f"unknown segment {kind!r}")
     start, end = windows[kind]
     return scoring.monthly_mask(score) & samples.purged_origins(
-        score.dates, horizon=score.horizon, start=start, end=end
+        score.dates, horizon=score.horizon, lag=score.lag, start=start, end=end
     )
 
 

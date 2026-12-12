@@ -2,12 +2,12 @@
 
 Three definitions are load-bearing and stated once here:
 
-**Target.** ``y_t`` is the log return from the close on ``t`` to the close ``h``
-sessions later: exactly the horizon the classifier's ``exp_ret_1m`` averages
-over. The eval-loop spec writes ``y_t`` as starting from the ``t+1`` close, which
-is its *execution* convention for C4; scoring the forecast against a target it
-was not defined for would silently shift every score by one session. The C4
-backtest below applies the execution lag separately.
+**Target.** Scope spec v0.6 §4 fixes ``y_t`` at the log return from the origin's
+next close through the close ``h + 1`` sessions after it, so a scored window is
+``horizon + target_lag`` sessions long and the last 22 sessions of a segment are
+purged before each cut. That is the next-close execution convention: the record
+published after ``t`` is actionable at the ``t+1`` close, and the return it
+claims is measured from there.
 
 **Spread.** The only published band is the HMM simulation's 10-90 percentile, so
 the candidate's Gaussian spread is ``(p90 - p10) / 2.5631`` even when the
@@ -51,6 +51,7 @@ class MarketScore:
 
     market: str
     horizon: int
+    lag: int
     dates: tuple[date, ...]
     labels: np.ndarray
     p_bull: np.ndarray
@@ -149,6 +150,7 @@ def score_market(labels: MarketLabels, policy: Policy) -> MarketScore:
     score = MarketScore(
         market=labels.market,
         horizon=horizon,
+        lag=policy.target_lag,
         dates=dates,
         labels=_column(records, "label", str),
         p_bull=_column(records, "p_bull"),
@@ -160,7 +162,7 @@ def score_market(labels: MarketLabels, policy: Policy) -> MarketScore:
         m_hist=_column(records, "hist_ret_1m_label"),
         p10=_column(records, "ret_1m_p10"),
         p90=_column(records, "ret_1m_p90"),
-        y=samples.forward_returns(labels.returns, horizon),
+        y=samples.forward_returns(labels.returns, horizon, lag=policy.target_lag),
         returns=np.asarray(labels.returns, dtype=float),
         benchmark_mu=np.empty(0),
         benchmark_sigma=np.empty(0),
@@ -170,6 +172,7 @@ def score_market(labels: MarketLabels, policy: Policy) -> MarketScore:
     score.benchmark_mu, score.benchmark_sigma = stats.expanding_moments(
         score.y,
         horizon=horizon,
+        lag=policy.target_lag,
         minimum=policy.thresholds.minimum_benchmark_windows,
     )
     score.headline, score.selection = choose_headline(score, policy)
@@ -181,11 +184,16 @@ def choose_headline(score: MarketScore, policy: Policy) -> tuple[str, dict]:
     selection_mask = samples.purged_origins(
         score.dates,
         horizon=score.horizon,
+        lag=score.lag,
         start=policy.evaluation_from,
         end=policy.selection_end,
     )
     test_mask = samples.purged_origins(
-        score.dates, horizon=score.horizon, start=policy.test.start, end=policy.test.end
+        score.dates,
+        horizon=score.horizon,
+        lag=score.lag,
+        start=policy.test.start,
+        end=policy.test.end,
     )
     rfs = {
         estimator: score.rfs(selection_mask, estimator)
@@ -312,6 +320,6 @@ def monthly_mask(score: MarketScore) -> np.ndarray:
     """Non-overlapping month-end origins with a matured window (scope §4 rules)."""
     return (
         samples.month_end_mask(score.dates)
-        & samples.matured_mask(len(score.dates), horizon=score.horizon)
+        & samples.matured_mask(len(score.dates), horizon=score.horizon, lag=score.lag)
         & np.isfinite(score.y)
     )

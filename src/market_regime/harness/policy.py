@@ -11,10 +11,9 @@ Two rules are enforced rather than documented:
 - **The sealed block is unreadable.** ``require_readable`` refuses any date after
   ``cutoff``. The loader calls it on every observation it reads, so a scorecard
   run cannot see 2021+ outcomes even by accident.
-- **The hold-out is a partial one.** ``holdout`` runs from 2015 to the cutoff.
-  The scope spec's hold-out is "2015 to present", but present-day outcomes are
-  sealed, so the report labels this segment "partial hold-out" everywhere and
-  never extrapolates it to the sealed block.
+- **The judgment window is complete, the sealed block is not.** ``holdout``
+  runs from 2015-01-01 to the cutoff, which is exactly scope spec v0.6 §4's
+  judgment window. The sealed block begins the next session and is never read.
 
 The defaults are the v1 scope spec (§4) and the evaluation-loop spec (§2.1-§2.4),
 with the two documented deviations in ``notes``.
@@ -142,6 +141,9 @@ class Policy:
     robustness_seeds: tuple[int, ...] = (11, 12, 13, 14, 15, 16, 17, 18, 19, 20)
 
     # --- scoring ---------------------------------------------------------
+    # Scope spec v0.6 §4: the target runs from the origin's next close through
+    # the close 22 sessions after it, so a scored window is lag + horizon long.
+    target_lag: int = 1
     thresholds: Thresholds = field(default_factory=Thresholds)
     headline_candidates: tuple[str, ...] = ("exp_ret_1m", "hist_ret_1m_label")
     # "pre_2015" (scope §3) or "test_rfs" (eval loop §3 epoch 0); see notes.
@@ -160,12 +162,13 @@ class Policy:
     determinism_markets: tuple[str, ...] = ("US_EQ",)
 
     notes: tuple[str, ...] = (
-        "The scope spec's '2015 to present' hold-out is scored as 2015-01-01 to "
-        "2020-12-31 and labelled a partial hold-out; 2021-01-04 onward is sealed.",
-        "Headline estimators are selected on outcomes matured before 2015 "
-        "(scope §3). Evaluating the alternative by test RFS (eval loop §3) is "
-        "reported as a diagnostic but does not set the headline, because MARK-7 "
-        "did not reconcile the two specs.",
+        "Segments follow scope spec v0.6 §4: development is the first label "
+        "through 2014-12-31, the judgment window is 2015-01-01 through "
+        "2020-12-31, and 2021-01-04 onward is sealed verification.",
+        "Headline estimators are selected by RFS on the development segment and "
+        "frozen (scope §3, answered in v0.6 Q9); evaluating the alternative by "
+        "judgment-window RFS is reported as a diagnostic but does not set the "
+        "headline.",
         "Training starts at the first ingested date (2000-01-03); the eval "
         "loop's 1990 start is not covered by the data and is recorded as a "
         "coverage exclusion.",
@@ -191,6 +194,8 @@ class Policy:
             raise DataError(f"unknown headline selection rule {self.headline_selection!r}")
         if len(self.robustness_seeds) < 2:
             raise DataError("the robustness seed set needs at least two seeds")
+        if self.target_lag < 0:
+            raise DataError("the target lag cannot be negative")
         if set(self.robustness_seeds) & set(self.model.seeds):
             raise DataError("the robustness seed set must differ from the primary seeds")
 
@@ -297,6 +302,7 @@ class Policy:
             "model_release": self.model_release,
             "robustness_seeds": list(self.robustness_seeds),
             "thresholds": self.thresholds.as_dict(),
+            "target_lag": self.target_lag,
             "headline_candidates": list(self.headline_candidates),
             "headline_selection": self.headline_selection,
             "costs_bps": {
