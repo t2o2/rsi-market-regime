@@ -2,9 +2,11 @@
 
 > Imported from Multica doc `91dccd05-74db-4983-bbb3-d31d99f9612e` (revision 5) on 2026-12-12. This file is now the source of truth.
 
-**Status:** draft for review · **Owner:** Chuan Bai · **Project:** Market Regime v1 · **Version:** 0.4 (2026-12-12)
+**Status:** draft for review · **Owner:** Chuan Bai · **Project:** Market Regime v1 · **Version:** 0.5 (2026-12-12)
 
 Each later issue builds on this spec: data (MARK-2), classifier (MARK-3), backtest (MARK-4), signal output (MARK-5) and dashboard (MARK-6).
+
+**What changed in 0.5.** MARK-11 adds US equity sectors and style, size and equal-weight sleeves to v1. Their 1-month total-return estimates are conditioned on the published `US_EQ` regime. The seven labelled markets and three states carry forward.
 
 **What changed in 0.4.** Chuan removed Europe and Japan from v1. European and Japanese equities (Euro Stoxx 50, STOXX 600, DAX, CAC 40, FTSE 100, SMI, Nikkei 225, TOPIX) and their government curves (Bund, euro-area 10y, JGB) are dropped from the raw feed library. The ECB EUR-cross feed goes with them; the USD majors (EURUSD, USDJPY and others) stay as FX inputs from Yahoo. Open question 7 is answered: there are no European or Japanese labels, so v1 keeps seven markets.
 
@@ -26,7 +28,7 @@ Each later issue builds on this spec: data (MARK-2), classifier (MARK-3), backte
 
 Remaining placeholders are marked **ASSUMPTION** and collected in §6.
 
-**Product premise.** For each of seven markets, the signal publishes a daily regime label with a confidence. It also gives the **expected return over the next month** with an uncertainty band. It is an internal decision aid, not trade advice or position sizing.
+**Product premise.** For each of seven markets, the signal publishes a daily regime label with a confidence and the expected return over the next month with an uncertainty band. It also shows how US equity sector and style sleeves are expected to perform relative to broad US equities under each `US_EQ` regime. The signal supports internal investment research.
 
 ## 1. Markets and assets
 
@@ -65,7 +67,7 @@ Remaining placeholders are marked **ASSUMPTION** and collected in §6.
 
 ### 1.1 Raw feed library (inputs, not labelled)
 
-Besides the seven labelled markets, the data layer ingests a wide library of free feeds as raw material. The full list, with sources, IDs, verified history and ingestion rules, is in the [Raw Feed Catalogue](mention://doc/49e8b598-220b-41b7-bf94-a2305968770b). MARK-9 ingests it.
+Besides the seven labelled markets, the data layer ingests a wide library of free feeds as raw material. MARK-9 ingests the feeds listed in the [Raw Feed Catalogue](raw-feed-catalogue.md).
 
 
 | Group            | Examples                                                                                                                           |
@@ -80,7 +82,7 @@ Besides the seven labelled markets, the data layer ingests a wide library of fre
 
 **Rules:**
 
-- Library feeds get **no label and no return expectation** in v1.
+- Library feeds get no label. The ETFs designated as sleeves in §1.2 get the return estimates in §3.
 - Each feed is stored point-in-time in its quote currency. For NYSE run date *t*, a feature uses the latest observation published before the run, so Asia-Pacific closes on *t* qualify.
 - Each feed has a staleness limit. A feed past its limit fails loudly, and whatever depends on it is withheld for *t*. The labelled markets still publish.
 - **Uses (ASSUMPTION):**
@@ -89,10 +91,17 @@ Besides the seven labelled markets, the data layer ingests a wide library of fre
 - Library feeds are **not** HMM inputs in v1, because extra dimensions destabilise the 3-state fits (test B5).
 - **Gaps:** there is no free non-US volatility index (e.g. VHSI). Commodity futures carry the same roll jumps as gold, so they are used only as ratios, or with roll dates excluded, until MARK-2's splice is verified.
 
+### 1.2 US equity sleeves
+
+- **Sectors:** the eleven Select Sector SPDR ETFs. The original nine are `XLB`, `XLE`, `XLF`, `XLI`, `XLK`, `XLP`, `XLU`, `XLV` and `XLY` (first Yahoo prints in December 1998). `XLRE` starts in October 2015 and `XLC` in June 2018.
+- **Style and size:** keep `IWD` (value) and `IWF` (growth) as a matched Russell 1000 pair, `IWM` (small cap) as the Russell 2000 ETF with distributions, and `RSP` (equal weight) to isolate a weighting choice within the S&P 500. `^RUT` stays a raw price-index feed for context.
+- **Return benchmark:** SPY adjusted close represents the total-return leg of `US_EQ` for sleeve comparisons. Using the `^GSPC` price index for excess returns would credit sleeves for dividends missing from the benchmark. The `US_EQ` label still comes from the `^GSPC` classifier. SPY is a benchmark feed.
+- **Eligibility:** start each ETF on the later of its own first verified print and 2000-01-01. Sleeve eligibility depends on actual point-in-time ETF and benchmark availability. Use the fund as it traded, including changes to its sector mandate. Before launch and until the observed regime cell has enough matured outcomes, the estimate stays blank (§3). Keep launch dates and any future delistings in the versioned universe manifest. The historical test describes this designated ETF family and has limited scope for claims about the full historical fund universe. Verified dates and source rules are in the [Raw Feed Catalogue, §A.1](raw-feed-catalogue.md#a1-us-equity-sleeves-and-return-benchmark).
+
 **Out of scope for v1:**
 
 - intraday data and alerts
-- single stocks and sectors
+- single stocks
 - **labels** for non-US equities, individual FX pairs and altcoins. They are ingested as library inputs (§1.1) but not labelled
 - European and Japanese feeds of any kind: equities, government curves and volatility. Removed by Chuan in v0.4 "for now"; they can be added back to the catalogue later. Global aggregates (MSCI World, ACWI) stay, although Europe and Japan are a large share of them
 - a cross-asset composite regime
@@ -156,6 +165,7 @@ A separate **3-state Gaussian hidden Markov model (HMM)** is fitted to each mark
 | User                | Decision                                                                                                                       | What they need most                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
 | Chuan / PMs         | Tilt allocation across the seven markets toward those with better regime-conditional expected returns; cut risk in `TURBULENT` | Per-market label, confidence, **expected 1-month return with a band**, history chart |
+| Chuan / PMs         | Compare US equity sleeves under the current `US_EQ` regime | Ranked 1-month expected excess returns, bands, sample counts and validation status |
 | Systematic research | Regime and expected return as conditioning features                                                                            | Machine-readable, point-in-time, immutable history                                   |
 
 
@@ -169,6 +179,27 @@ The horizon is `h` = 1 month: 21 NYSE trading days, or 30 calendar days for `BTC
 The two estimators can disagree. HMM state means tend to make `TURBULENT` look negative, while realised returns *after* crashes are often strongly positive (rebounds). MARK-4 picks the headline estimator per market using pre-2015 data only, then judges it on the 2015+ hold-out (§4 C1).
 
 A market whose headline estimate fails C1 still publishes. Its record sets `forecast_validated = false`, and the dashboard shows the estimate greyed out (**ASSUMPTION**).
+
+### Sleeve return expectation
+
+Condition each sleeve on the published `US_EQ` label on the origin date, including ambiguous dates. The v0.5 estimator is the historical mean within each of the three `US_EQ` states.
+
+- **Target:** for an origin `s`, measure the 21 NYSE close-to-close intervals from the close on `s+1` through the close on `s+22`, where offsets count NYSE sessions. This makes the forecast horizon consistent with next-close execution and the MARK-8 target. For each sleeve and SPY use simple USD total returns, `A[s+22]/A[s+1] − 1`, where `A` is adjusted close. Excess is the sleeve return minus the SPY return on those identical endpoints, in decimal return units.
+- **Maturity:** at the 19:00 ET run for `t`, use origins with an archived or point-in-time replayed label and valid paired ETF/SPY windows whose end close and underlying data were available by the run. The origin must be on or after the sleeve's eligibility date. Carry forward the label as published on that origin even if the HMM was later refit. Exclude windows with a missing expected price or unresolved corporate action on either path. Use real observations only.
+- **Cell:** on the same paired sample, calculate the arithmetic mean and empirical p10/p90 separately for absolute and excess returns. Use linear interpolation at zero-indexed sorted position `(n−1)q`, for `q = 0.10, 0.90`. The sample size `n` counts all eligible daily origins, so windows can overlap. Also count disjoint windows by taking the earliest origin first, then the next whose entry is at or after the last selected exit. **ASSUMPTION** Publish numeric estimates at `n ≥ 30` and at least 5 disjoint windows within the cell. The disjoint floor limits how quickly a cluster of overlapping returns makes a cell publishable. The band describes historical outcomes.
+- **Matrix:** produce one cell for each sleeve and each of `BULL`, `BEAR` and `TURBULENT` using data available by the same `t`. The current estimate is the cell for today's published `US_EQ` label.
+
+**Second-market screen.** MARK-11 compared the baseline with a mean in the joint `US_EQ × OIL` cell for `XLE` and in `US_EQ × UST10Y` for `XLF` and `XLU`. The replay used the MARK-3 monthly HMMs and persistence rule from their 2000 warm-up, with Yahoo `^GSPC`, FRED Brent spot and Treasury returns derived from FRED `DGS10`. **ASSUMPTION** The latest available secondary label used a one-calendar-day Treasury lag and a three-NYSE-session Brent lag, counting from the first NYSE session on or after the Brent observation. Labels more than three NYSE sessions past effective availability were stale. Both predictions used the 30-window and 5-disjoint-window floors. The comparison used the §4 month-end calendar on 2008–2014, matching both predictions on dates with joint-cell support and completed targets by 2014-12-31.
+
+**ASSUMPTION** The admission rule required at least 18 matched origins, coverage of at least half the baseline origins, a matched excess-return squared-error reduction of at least 2%, and lower error in at least three calendar years with three or more matched observations each.
+
+| Sleeve and second market | Matched of baseline origins | Matched squared-error change vs `US_EQ` only | Years with lower error |
+| --- | ---: | ---: | ---: |
+| `XLE` with `OIL` | 57 of 62 | +3.22% | 2 |
+| `XLF` with `UST10Y` | 56 of 62 | +0.41% | 2 |
+| `XLU` with `UST10Y` | 56 of 62 | +0.85% | 1 |
+
+All three comparisons increased error. Several joint cells contributed zero matched score dates. Keep `US_EQ` as the only conditioning market and use the historical estimator for v0.5. This diagnostic replay used bounded historical downloads and modelled release lags. Archived market and vendor vintages would be needed to certify availability.
 
 ### Output form (MARK-5)
 
@@ -197,6 +228,23 @@ A market whose headline estimate fails C1 still publishes. Its record sets `fore
 | `published_at`                             | timestamp (UTC)     | When the record was written                              |
 
 
+**Sleeve files.** Write `latest_sleeves.json` (an array of cells for one date) and `sleeve_history.parquet` / `sleeve_history.csv` next to the market files. The unique key in a release is `(as_of_date, sleeve, conditioning_regime)`. Sort by date, sleeve ticker and regime order `BULL`, `BEAR`, `TURBULENT`. Use JSON null / Parquet null / an empty CSV field for missing numbers. Each coherent release carries one row per planned cell, including unavailable cells. Publish sleeve files as a coherent same-date update with the `US_EQ` record.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `as_of_date`, `published_at` | date, UTC timestamp | NYSE session and publication timestamp |
+| `sleeve`, `sleeve_group` | enum, enum | §1.2 ticker and `SECTOR`, `STYLE`, `SIZE` or `EQUAL_WEIGHT` |
+| `conditioning_market`, `conditioning_regime`, `current_regime` | enum, enum, enum | `US_EQ`, matrix column and today's published `US_EQ` label, respectively. Regimes use the §2 enum |
+| `benchmark`, `horizon_days`, `estimator` | enum, int, enum | `SPY`, `21`, `HISTORICAL_BY_REGIME` |
+| `exp_ret_1m`, `ret_1m_p10`, `ret_1m_p90` | nullable float | Absolute mean and empirical band |
+| `exp_excess_1m`, `excess_1m_p10`, `excess_1m_p90` | nullable float | Excess mean and empirical band |
+| `n`, `n_disjoint` | nullable int | Counts for the cell. Use zero before inception and null when the input failure prevents a reliable count |
+| `estimate_status` | enum | `AVAILABLE`, `PRE_INCEPTION`, `INACTIVE`, `INSUFFICIENT_HISTORY` or `INPUT_UNAVAILABLE`. Only `AVAILABLE` has numeric estimates and bands. Use `INACTIVE` from the first session after a documented cessation of trading |
+| `forecast_validated`, `validation_status`, `scorecard_id` | bool, enum, nullable string | Sleeve-wide result from C5 repeated across cells. Status is `PASS`, `FAIL`, `INSUFFICIENT_EVIDENCE` or `NOT_SCORED`. Use true only for `PASS` |
+| `model_version`, `sleeve_method_version`, `input_snapshot_id` | strings | `US_EQ` classifier version, frozen sleeve policy version and input snapshot identifier |
+
+Use only a matching MARK-4 scorecard already available at publication, including the classifier, benchmark, eligibility and sleeve policy versions. Use `NOT_SCORED` and null `scorecard_id` until one is available. Preserve previously published rows when that status later changes. For a missing same-date `US_EQ` label, withhold the day's sleeve view. For a missing or stale sleeve input, mark its cells `INPUT_UNAVAILABLE`. A SPY failure makes all sleeve estimates unavailable. Log the failed feed and exit non-zero while publishing healthy market and sleeve records when available. The dashboard checks dates before showing a latest view.
+
 **Cadence and latency:** the job runs once per NYSE trading day and publishes by **19:00 New York time**. There is no intraday alerting.
 
 **Dashboard (MARK-6):**
@@ -204,6 +252,8 @@ A market whose headline estimate fails C1 still publishes. Its record sets `fore
 - a seven-row table of today's label, confidence and expected 1-month return with its band
 - per-market price history shaded by label
 - the latest scorecard from MARK-4
+- today's `US_EQ` regime and the sleeve table sorted by descending expected excess return, then ticker for ties. Show expected absolute and excess returns, both bands, sample size and validation status. Grey out unvalidated estimates, place unavailable rows at the bottom with their reason and show the as-of date
+- a sleeve-by-regime matrix with the three regime columns and today's column highlighted. Show each cell's expected excess, band and count, with an absolute-return view and explicit blanks for unavailable cells
 
 ## 4. Success criteria (v1 acceptance tests, scored by MARK-4)
 
@@ -253,6 +303,26 @@ Reported but not gating: `GOLD` in 2008-10 and 2013-04, `USD` in 2008-H2 and 202
 
 Return predictability at a 1-month horizon is weak in most markets, so C1 is the test most likely to fail. A failure there is a finding, not a reason to tune until it passes. C3 is expected to pass easily.
 
+#### C5–C7. Sleeve forecast skill and tilt
+
+**Split and schedule.** Select and freeze the sleeve method, input manifest, thresholds, costs and scoring rules using data available before 2015-01-01. The sleeve judgment window is 2015-01-01 through 2020-12-31. Both forecast origin and the entire target must be inside the scoring segment. Under the fixed method, matured outcomes can update later expanding estimates, but judgment results cannot change the rules. §2.5 of the [evaluation loop spec](self-improvement-metrics-and-evaluation-loop.md#25-sealed-verification) controls the independent sealed verification window (2021-01-04 through 2026-12-11). Research loaders, reports and logs cut off at 2020-12-31. The existing market-level C1 and C4 wording still needs the MARK-7 reconciliation with that protocol (§6).
+
+Set the common origin calendar before filtering for sleeve availability. Take the earliest true NYSE month-end in the segment with a complete 21-session target from the next close. Then accept the earliest subsequent month-end whose next close is at or after the previous accepted target's exit. Repeat to the end of the segment. A shared exit and entry price is allowed. Report the calendar, including skipped dates and reasons for exclusions. The coverage denominator counts scheduled origins at which the ETF was eligible to trade and `US_EQ` had begun publishing, before filtering for cell support and missing data.
+
+The following thresholds are **ASSUMPTION** and are fixed for the judgment run. The pre-2015 screen had 63 scheduled origins and each of the 13 then-launched sleeves had estimates and targets on 62. Use coverage floors to distinguish weak evidence from weak forecast performance. The judgment calendar and XLC's first print allow at most 21 XLC origins, so C5 will record insufficient evidence for XLC in this window.
+
+| ID | Metric | Pass |
+| --- | --- | --- |
+| C5 | Per-sleeve `R²_OS = 1 − SSE_conditional / SSE_expanding` for excess returns. The baseline pools all matured paired windows from labelled origins across the three regimes. Use the same return target, date eligibility and scored origins for both estimates | Excess `R²_OS ≥ 0.01` with at least 24 paired scores and 50% coverage of eligible origins for that sleeve. Calculate absolute-return `R²_OS` on the same dates as a diagnostic |
+| C6 | On each origin with at least 6 eligible sleeves, compute Spearman rank IC on predicted vs realised excess returns, using average ranks for ties. Eligible sleeves have both a numeric current-regime estimate and a realised target. Report counts and IC by origin and equal-weight the defined ICs | Mean IC ≥ 0.05 with at least 24 defined origins. A constant vector has undefined IC |
+| C7 | Annualised net return and peak-to-trough drawdown of a long-only top/bottom tilt vs equal weight, using the execution rules below | At least 24 executed rebalances with an active tilt, annualised net return ≥ equal weight + 0.50 percentage points, and max drawdown magnitude ≤ equal weight + 2 percentage points |
+
+**C5 status.** A finite excess score clearing the threshold and coverage floors sets `PASS` and `forecast_validated = true` for that sleeve. A finite score below threshold with sufficient coverage sets `FAIL`. Low coverage or a zero baseline denominator sets `INSUFFICIENT_EVIDENCE`. Report coverage, the score and both SSEs, and empirical band coverage for absolute and excess as diagnostics. C6 and C7 apply to the universe and are reported separately from the sleeve flag. Report insufficient evidence when a cross-sectional or economic gate lacks the required sample.
+
+**C7 execution.** At each scheduled origin form the investable set from sleeves with an available point estimate and eligible inputs at that run. Use that same set in both portfolios and retain sleeves regardless of eventual C5 status. Start each sleeve at weight `1/m` for `m` eligible sleeves. If `m ≥ 6` and at least two distinct excess forecasts exist, sort descending by excess with ticker as the tie-breaker. Add `1/(2m)` to each of the top two and subtract it from each of the bottom two. Otherwise hold equal weight in both portfolios, or cash in both if the set is empty. Cash earns zero in this comparison. Trade at the next NYSE close, then let weights drift through the next scheduled trade. Liquidate both portfolios at the last scheduled target's exit. Charge each portfolio 10 bp per dollar bought or sold, including entry and liquidation, using drifted pre-trade holdings and post-cost target weights with self-financing trades. Mark daily wealth with simple ETF total returns and compute drawdown from the running peak including starting wealth. Annualise compounded net growth by elapsed NYSE sessions at 252 sessions per year. If an already selected sleeve cannot be traded or marked with valid data, surface a data error and withhold the affected strategy score. Realised target availability may not be used to reconstruct past weights.
+
+**Interpretation.** Predictability at a 1-month horizon is weak and many sleeves may fail. Treat a negative or inconclusive result as a finding and retain it in the scorecard. Keep the specification frozen on the judgment window. Correlated ETFs, overlapping economic exposure and sector reconstitutions limit generalisation. Report comparisons within sector and style groups as diagnostics where coverage permits. [Campbell and Thompson, out-of-sample return forecasting](https://www.nber.org/papers/w11468).
+
 ### D. Operations
 
 
@@ -272,7 +342,7 @@ All coverage below was checked by direct download on 2026-12-12.
 | Source                                               | Series used                                                                                 | Access                                                               | Notes and risks                                                                                                                                                                                       |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **FRED**                                             | `DGS10`, `DTB3`, `DCOILBRENTEU`, `DCOILWTICO`; cross-checks `DTWEXBGS`, `CBBTCUSD`, `SP500` | Free CSV and API, stable                                             | Public-domain US-government series. `SP500` covers only 10 years. FRED **no longer carries LBMA gold**                                                                                                |
-| **Yahoo Finance** (`yfinance` or the chart endpoint) | `^GSPC`, `DX-Y.NYB`, `GC=F`, `^SPGSCI`; cross-checks `GLD`, `IEF`, `GSG`, `BTC-USD`         | Free, unofficial                                                     | Can break or change without notice. Yahoo's terms are for personal use, so using it here is an **ASSUMPTION** that is acceptable for internal research. Front-month futures (`GC=F`) carry roll jumps |
+| **Yahoo Finance** (`yfinance` or the chart endpoint) | `^GSPC`, `DX-Y.NYB`, `GC=F`, `^SPGSCI`; §1.2 ETFs and SPY; cross-checks `GLD`, `IEF`, `GSG`, `BTC-USD` | Free, unofficial | Can break or change without notice. Yahoo's terms are for personal use, so using it here is an **ASSUMPTION** that is acceptable for internal research. Front-month futures (`GC=F`) carry roll jumps |
 | **Coin Metrics community API**                       | BTC `PriceUSD` (daily from 2010-07-18)                                                      | Free, no key, about 10 requests per 6 s                              | Daily reference rate in UTC; MARK-2 must confirm the timestamp convention                                                                                                                             |
 | ~~Stooq~~                                            | none                                                                                        | **Not usable.** CSV downloads now return a JavaScript bot-check page | Was the v0.1 primary for `^GSPC`; dropped                                                                                                                                                             |
 | ~~Cboe, Tiingo~~                                     | none                                                                                        | n/a                                                                  | VIX is no longer an input, and Tiingo is paid                                                                                                                                                         |
@@ -293,3 +363,19 @@ All coverage below was checked by direct download on 2026-12-12.
 5. **Hosting:** files go to the repo's `output/` directory on the job machine for now. Should they live somewhere shared instead?
 6. **Unvalidated forecasts:** where C1 fails for a market, should the forecast be published greyed out (`forecast_validated = false`, the default here) or suppressed?
 7. ~~**Global labels:** should Europe and Japan get their own label?~~ **Answered in v0.4:** no. Europe and Japan are removed from v1 entirely.
+8. **Sleeve display (MARK-11).** **ASSUMPTION** Should numeric but unvalidated sleeve estimates stay visible in grey, as in §3, or be suppressed for PMs? They remain in the scorecard for research.
+9. **Existing evaluation policy (MARK-7).** Confirm the market-level C1/C4 split reconciliation with MARK-8. The sleeve policy in C5–C7 already freezes selection before 2015 and stops judgment at the end of 2020.
+10. **Existing crypto coverage.** The seven-market scope still lists `BTC`. MARK-9 explicitly excludes crypto and the classifier defaults to six runnable markets. Confirm that reconciliation separately. Sleeve evaluation depends on `US_EQ`.
+
+## Handoff
+
+These additions can be filed as follow-ups under the corresponding implementation issues. The owner of each is the Engineer.
+
+| Issue | Proposed follow-up | Depends on | Build and verify |
+| --- | --- | --- | --- |
+| MARK-9 | Ingest point-in-time sleeve and SPY total returns | MARK-11 and MARK-2 adapters | Register the ETFs, per-ticker start dates, distribution and adjustment checks, dated vintages and staleness rules from Catalogue §A.1. Test direct first-print dates, XLF's distribution, idempotence, and a missing or stale ETF that leaves the core market feed available |
+| MARK-4 | Score sleeve forecasts, rank IC and net tilt | MARK-11, MARK-9 sleeve inputs and MARK-3 labels | Build the shared walk-forward estimator and C5–C7 scorer. Record coverage, validation and lineage in the scorecard. Test that boundary-crossing targets are purged, overlapping windows count once on the score calendar, 29/30 windows and 4/5 disjoint windows gate independently, ties and degenerate scores are handled, and portfolio entry, drift and cost match hand-calculated returns |
+| MARK-5 | Publish daily sleeve forecasts and regime matrix cells | MARK-11, MARK-9 sleeve inputs and MARK-4 estimator/scorecard contract | Emit §3 files and schema with point-in-time versions and isolated input failures. Test pre-inception and weak support, separate bands on paired samples, and immutability on a later scorecard or source correction. Truncated replay must reproduce all same-date analytical fields, including all three cells, using only the vintages and scorecard then available |
+| MARK-6 | Display ranked sleeves and the regime matrix | MARK-11 and MARK-5 sleeve files | Render the current label, ranked table, matrix and MARK-4 validation status. Test tie sorting, unavailable cells, grey styling for unvalidated values and stale-date suppression |
+
+Include a fixture in which a historically eligible fund is subsequently discontinued, a label is later revised, and an action is published after the simulated run. The replay must keep the historical eligibility and published label and ignore the unavailable action. Exercise leakage and short sample cases with recorded or isolated fixtures. §6 lists the outstanding decisions for Chuan.
