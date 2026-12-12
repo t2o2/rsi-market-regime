@@ -136,4 +136,8 @@ The output directory is gitignored. Three rules decide what a run writes:
 
 ### Schedule
 
-`scripts/daily-signal.sh` runs the update and then the publisher, and exits non-zero if either failed without stopping the publisher. `scripts/com.gyld.market-regime.signal.plist` is a launchd template for one run a day at 19:05 New York; it is not installed by the repository, and the install line is in its header comment. A session only becomes eligible once its 19:00 New York cutoff has passed, the same rule ingestion uses, so a run started at 19:00 publishes a few minutes later — the open question noted in the output spec.
+`scripts/daily-signal.sh` runs the update and then the publisher, and exits non-zero if either failed without stopping the publisher. `DATA_DIR`, `OUT_DIR` and `LOG` point it at a store, a publication directory and a log file.
+
+The **Daily regime signal** autopilot in this project runs it every day at 20:30 New York (`30 20 * * *`, `America/New_York`, autopilot `3a576770-7250-4f6e-a39c-35f610bd7c4b`, mode `run_only`). On this machine it reads `data/raw/v04`, writes `output/` and appends `output/daily-signal.log`, all in Chuan's checkout; `output/` is gitignored there, so his working tree stays clean.
+
+Nothing depends on hitting a time. A session only becomes eligible once its 19:00 New York cutoff has passed, the rule ingestion uses, and that is a correctness rule rather than a deadline. A day or a week of missed runs is picked up by the next one: the publisher recomputes every label and appends the sessions it has not published, each dated to its own session, and says so in `latest.json`'s notes (`US_EQ: catch-up published 5 sessions, …`). A run on a weekend or holiday adds no rows.

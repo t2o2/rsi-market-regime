@@ -226,8 +226,13 @@ def read_history(path: Path) -> list[Record]:
     return records
 
 
-def merge_history(computed: list[Record], existing: list[Record]) -> tuple[list[Record], int]:
+def merge_history(
+    computed: list[Record], existing: list[Record]
+) -> tuple[list[Record], list[Record]]:
     """Append the rows that are new; refuse to move a row already published.
+
+    Returns the merged history and, separately, the rows this run appended, so the
+    publisher can say how much of a gap it just filled.
 
     A row is identified by ``(as_of_date, market, model_version)``. ``published_at``
     is not part of the comparison: a recompute naturally stamps a new time, and it
@@ -254,7 +259,7 @@ def merge_history(computed: list[Record], existing: list[Record]) -> tuple[list[
     # Deterministic order, so a rerun is a byte-for-byte no-op and a diff shows
     # only what really moved.
     merged = sorted(existing + added, key=key)
-    return merged, len(added)
+    return merged, added
 
 
 # --- files ---------------------------------------------------------------
@@ -352,6 +357,27 @@ def run_notes(
     return notes
 
 
+def catch_up_notes(added: list[Record]) -> list[str]:
+    """Say so when a run filled a gap instead of publishing one new session.
+
+    The publisher always recomputes the whole history, so a day or a week of
+    missed runs costs nothing but a larger append. That is worth reporting: a
+    reader of ``latest.json`` should be able to tell that five sessions appeared
+    at once, and on which dates.
+    """
+    sessions: dict[str, list[date]] = {}
+    for record in added:
+        sessions.setdefault(record.market, []).append(record.as_of_date)
+    notes: list[str] = []
+    for market, days in sorted(sessions.items()):
+        if len(days) > 1:
+            days = sorted(days)
+            notes.append(
+                f"{market}: catch-up published {len(days)} sessions, {days[0]} to {days[-1]}"
+            )
+    return notes
+
+
 def publish(
     store: CsvStore,
     directory: Path,
@@ -381,9 +407,8 @@ def publish(
     # session, which for a sparse feed such as Brent can trail the run's session
     # (spec §1: a date with no print is not filled).
     latest = [max(rows, key=lambda record: record.as_of_date) for rows in computed if rows]
-    merged, added = merge_history(
-        [record for rows in computed for record in rows], read_history(directory / HISTORY_CSV)
-    )
+    existing = read_history(directory / HISTORY_CSV)
+    merged, added = merge_history([record for rows in computed for record in rows], existing)
     # Publish the history's own rows, not the freshly stamped copies: a rerun must
     # not re-date a row that was already published, and latest.json would then
     # disagree with history.csv about the same row's published_at.
@@ -395,8 +420,8 @@ def publish(
         model_version=version,
         records=records,
         withheld=withheld,
-        notes=run_notes(specs, labelled, withheld),
-        added=added,
+        notes=run_notes(specs, labelled, withheld) + catch_up_notes(added if existing else []),
+        added=len(added),
     )
     if write:
         write_history(merged, directory)

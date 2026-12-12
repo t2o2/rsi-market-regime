@@ -19,7 +19,7 @@ uv run market-regime-signal --data-dir data/raw/v04 --out-dir output
 | `history.csv` | Every row ever published, in publish order, one row per `(as_of_date, market, model_version)` |
 | `history.parquet` | The same rows with typed columns (dates, timestamps, booleans) |
 
-The output directory is gitignored (`/output/`). `history.csv` is the authoritative copy: it is read back on every run to enforce the append-only rules below, and `history.parquet` is regenerated from the merged rows each time. If the two ever disagree because of a tool that rewrote one of them, the next run restores the parquet from the CSV.
+The output directory is gitignored (`/output/`). This deployment writes it to `/Users/chuanbai/code/market-regime/output` on Chuan's checkout, with the run log beside it as `output/daily-signal.log`. `history.csv` is the authoritative copy: it is read back on every run to enforce the append-only rules below, and `history.parquet` is regenerated from the merged rows each time. If the two ever disagree because of a tool that rewrote one of them, the next run restores the parquet from the CSV.
 
 Files are written through a temporary file in the same directory and an atomic `os.replace`, in the order `history.csv`, `history.parquet`, `latest.json`. A reader therefore never sees a `latest.json` whose rows are not yet in the history. A crash mid-run can leave the pair of history files from different runs, which is why `latest.json` goes last and why a rerun is always safe.
 
@@ -88,13 +88,21 @@ A row is identified by `(as_of_date, market, model_version)`. Consequences:
 
 ## Cadence
 
-The job runs once per NYSE trading day. A session is eligible only after its **19:00 New York** cutoff, the same rule ingestion uses (`calendars.PUBLICATION_CUTOFF`), because the inputs for date *t* are not final before it. `--as-of` selects an earlier completed session; a later one is refused.
+Nothing here is deadline-driven. Chuan's ruling on 2026-12-12: the job runs locally, does not have to hit §3's "publishes by 19:00 New York time" exactly, and must pick up whatever it missed.
 
-`scripts/daily-signal.sh` runs the update step and then the publisher, and exits non-zero if either failed without stopping the publisher — a market withheld for bad data must not stop the healthy markets from publishing. The publisher then re-checks coverage against the store, so an ingested feed that is stale or holed still withholds its market rather than publishing the cached print: the staleness allowance is `regime.STALE_SESSIONS`, which MARK-3 fixed and reviewed.
+**Eligibility, not a deadline.** A session becomes publishable only after its **19:00 New York** cutoff (`calendars.PUBLICATION_CUTOFF`), the same rule ingestion uses, because the inputs for date *t* are not final before it. That is a correctness rule: a run at 02:00 publishes the previous session, and a run the next morning publishes that day's. `--as-of` selects an earlier completed session; a later one is still refused, because publishing an unfinished session would be a look-ahead.
 
-`scripts/com.gyld.market-regime.signal.plist` is a launchd job template for one run a day. It fires every day, not only on NYSE sessions; on a weekend or holiday the newest session is already published, so the run adds no rows and rewrites the same files. That is the idempotency rule doing its job, and it is why the schedule does not need a trading-calendar check.
+**Schedule.** The **Daily regime signal** autopilot (`3a576770-7250-4f6e-a39c-35f610bd7c4b`, mode `run_only`) runs `scripts/daily-signal.sh` every day at **20:30 New York** (`30 20 * * *`, `America/New_York`). It starts an Engineer run with a fixed prompt, creates no issue, and leaves the result in the files and the log. Running every calendar day is deliberate: on a weekend or holiday the newest session is already published, so the run adds no rows, and a daily slot costs nothing while guaranteeing a run soon after any gap.
 
-> **Open question for Chuan.** §3 says the job "publishes by 19:00 New York time", but the 19:00 rule is also the moment the session's inputs become final, so a run started at 19:00 cannot finish by 19:00. Two ways out: treat 19:00 as the data cutoff and accept publication a few minutes later (what this implementation does, and what the plist schedules), or move the cutoff earlier — say 17:00, well after the 16:00 equity close — so the run can finish before 19:00. The second touches MARK-2's reviewed ingestion rule, so it is not changed here.
+**Where the files land.** The run reads `/Users/chuanbai/code/market-regime/data/raw/v04`, writes `/Users/chuanbai/code/market-regime/output`, and appends `output/daily-signal.log`. That checkout is where the data actually is; `output/` is gitignored there, so writing it leaves Chuan's working tree clean.
+
+**Missed runs cost an append and nothing else.** Both steps re-read the whole window, so the run after a gap publishes every session that was skipped: ingestion re-reads the store's full history, and the publisher recomputes every label and appends the rows that are not published yet, each dated to its own session and stamped with the time it became public. The run reports the pick-up in `latest.json`'s `notes`:
+
+> `US_EQ: catch-up published 5 sessions, 2026-12-08 to 2026-12-12`
+
+There is no queue to drain and no state to repair: the store and the published history *are* the state, so a missed run, a crashed run or a run skipped because the machine was asleep all resolve on the next one. The autopilot's failure mode is a skipped run (runtime offline, admission refused), which is exactly the case this handles.
+
+**The wrapper.** `scripts/daily-signal.sh` runs the update step and then the publisher, and exits non-zero if either failed without stopping the publisher — a market withheld for bad data must not stop the healthy markets from publishing. The publisher then re-checks coverage against the store, so a feed that is stale or holed still withholds its market rather than publishing the cached print: the staleness allowance is `regime.STALE_SESSIONS`, which MARK-3 fixed and reviewed. `DATA_DIR`, `OUT_DIR` and `LOG` point it elsewhere; the same script works from a terminal or a local cron if the daemon is ever down.
 
 ## What this contract does not cover
 

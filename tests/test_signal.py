@@ -325,6 +325,39 @@ def test_later_sessions_never_rewrite_published_rows(market, tmp_path):
         assert second[row["as_of_date"]] == row, row["as_of_date"]
 
 
+def test_a_missed_week_is_caught_up_on_the_next_run(market, tmp_path):
+    """A day or a week of missed runs costs nothing but a larger append.
+
+    The publisher recomputes the whole history each time, so the run after a gap
+    publishes every session that was skipped, each dated to its own session and
+    stamped with the time it actually became public.
+    """
+    store, as_of = market
+    out = tmp_path / "out"
+    days = sorted(prices_of(store))
+    first = sessions("NYSE", days[-14], days[-8])[-1]
+    publish(store, out, as_of=first)
+    published = {row["as_of_date"] for row in history_rows(out)}
+    missed = [day for day in sessions("NYSE", first, as_of) if day > first and day.isoformat() not in published]
+    assert len(missed) > 1, "the gap must span several sessions"
+
+    run = publish(store, out, as_of=as_of)
+    rows = {(row["as_of_date"], row["market"]): row for row in history_rows(out)}
+    for day in missed:
+        row = rows[(day.isoformat(), "US_EQ")]
+        assert row["published_at"] == run.published_at.isoformat(), day
+    # The gap is reported, not silent.
+    note = " ".join(note for note in run.notes if "catch-up" in note)
+    assert "US_EQ" in note and str(missed[0]) in note and str(missed[-1]) in note
+    assert latest(out)["records"][0]["as_of_date"] == as_of.isoformat()
+
+
+def test_a_first_backfill_is_not_reported_as_a_catch_up(market, tmp_path):
+    store, as_of = market
+    run = publish(store, tmp_path / "out", as_of=as_of)
+    assert not [note for note in run.notes if "catch-up" in note]
+
+
 def test_a_late_revision_cannot_rewrite_a_published_row(market, tmp_path):
     """A corrected input under a fixed model version is a loud stop, not an edit."""
     store, as_of = market
@@ -400,12 +433,12 @@ def test_a_full_history_merges_and_round_trips(tmp_path):
     ]
     assert len(rows) == 24_000
     merged, added = signal.merge_history(rows, [])
-    assert (len(merged), added) == (24_000, 24_000)
+    assert (len(merged), len(added)) == (24_000, 24_000)
     signal.write_history(merged, tmp_path)
     assert signal.read_history(tmp_path / signal.HISTORY_CSV) == merged
     # A rerun over the same rows is a no-op at the row level.
     again, added_again = signal.merge_history(rows, merged)
-    assert added_again == 0 and again == merged
+    assert added_again == [] and again == merged
 
 
 def test_history_schema_drift_fails_loudly(market, tmp_path):
