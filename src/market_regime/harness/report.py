@@ -228,8 +228,9 @@ def render(document: Mapping) -> str:
     lines.append(
         f"- Standard error {number(primary.get('se_boot'))}; `z` {number(primary.get('z_ref'))} "
         f"against the deflated hurdle {number(primary.get('z_star'))} for "
-        f"N = {primary.get('n_trials')} trials (both registered estimators plus the selection "
-        f"step). Minimum effect delta_min = {number(primary.get('delta_min'))}."
+        f"N = {primary.get('n_trials')} trials (the two registered estimators, which is what "
+        f"eval-loop §3 epoch 0 counts). Minimum effect delta_min = "
+        f"{number(primary.get('delta_min'))}."
     )
     lines.append(
         f"- Decision for this trial: **{document.get('decision')}** "
