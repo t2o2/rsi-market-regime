@@ -21,8 +21,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from pathlib import Path
 
 import numpy as np
 
@@ -339,6 +341,154 @@ def _check_coverage(
     return notes
 
 
+def prefix_digest(values: np.ndarray) -> str:
+    """A hash of a training prefix, so a cached model can prove it is the right one."""
+    return hashlib.sha256(np.ascontiguousarray(values, dtype=np.float64).tobytes()).hexdigest()
+
+
+@dataclass
+class ModelCache:
+    """Fitted monthly models, kept beside the publication they produced.
+
+    Refitting every month of every market is what made a nightly run take over an
+    hour; a cached model costs a hash comparison instead. A hit needs the fit date
+    *and* a byte-identical training prefix, so a cached model is the model a fresh
+    fit would produce — a revised input misses the cache and refits, which is how
+    a correction still reaches the labels.
+    """
+
+    directory: Path
+
+    def _path(self, market: str) -> Path:
+        return self.directory / f"{market}.npz"
+
+    def load(self, market: str) -> dict[date, tuple[str, hmm.GaussianHMM]]:
+        path = self._path(market)
+        if not path.exists():
+            return {}
+        cached: dict[date, tuple[str, hmm.GaussianHMM]] = {}
+        with np.load(path, allow_pickle=False) as data:
+            for position, ordinal in enumerate(data["fit_dates"]):
+                cached[date.fromordinal(int(ordinal))] = (
+                    str(data["digests"][position]),
+                    hmm.GaussianHMM(
+                        weights=data["weights"][position],
+                        transition=data["transition"][position],
+                        means=data["means"][position],
+                        covariances=data["covariances"][position],
+                        log_likelihood=float(data["log_likelihood"][position]),
+                    ),
+                )
+        return cached
+
+    def save(self, market: str, models: dict[date, tuple[str, hmm.GaussianHMM]]) -> None:
+        """Add these months to the market's cache, keeping the ones already there.
+
+        Upsert, not replace: a run adds the months that are new and must not throw
+        away the ones it reused.
+        """
+        if not models:
+            return
+        merged = self.load(market) | models
+        days = sorted(merged)
+        self.directory.mkdir(parents=True, exist_ok=True)
+        destination = self._path(market)
+        # numpy appends .npz to a name that lacks it, so the suffix is part of the name.
+        temporary = destination.with_name(f".{destination.name}.tmp.npz")
+        np.savez(
+            temporary,
+            fit_dates=np.array([day.toordinal() for day in days], dtype=np.int64),
+            digests=np.array([merged[day][0] for day in days]),
+            weights=np.stack([merged[day][1].weights for day in days]),
+            transition=np.stack([merged[day][1].transition for day in days]),
+            means=np.stack([merged[day][1].means for day in days]),
+            covariances=np.stack([merged[day][1].covariances for day in days]),
+            log_likelihood=np.array([merged[day][1].log_likelihood for day in days]),
+        )
+        temporary.replace(destination)
+
+
+def _fit_market(payload) -> tuple[str, dict[int, hmm.GaussianHMM]]:
+    """Fit one market's missing months and cache them.
+
+    Runs in a worker process, so it must be a module-level function and take
+    everything it needs as arguments.
+    """
+    spec, values, missing, config, cache_directory = payload
+    fitted: dict[int, hmm.GaussianHMM] = {}
+    for index, digest, _ in missing:
+        fitted[index] = hmm.canonical(
+            hmm.fit(
+                values[: index + 1],
+                states=config.states,
+                seeds=config.seeds,
+                max_iter=config.max_iter,
+                tol=config.tol,
+            )
+        )
+    if cache_directory is not None and fitted:
+        # Each worker owns one market's file, so this needs no lock; save() merges
+        # with the months that were already cached.
+        ModelCache(Path(cache_directory)).save(
+            spec.market, {day: (digest, fitted[index]) for index, digest, day in missing}
+        )
+    return spec.market, fitted
+
+
+def fit_markets(
+    jobs: list[tuple[MarketSpec, Observations]],
+    *,
+    config: Config = DEFAULT_CONFIG,
+    cache: ModelCache | None = None,
+    workers: int = 1,
+) -> dict[str, list[hmm.GaussianHMM]]:
+    """One model per refit month per market, cached where the prefix is unchanged.
+
+    The fits are independent across markets and are by far the expensive part of a
+    publication, so with ``workers > 1`` each market is fitted in its own process.
+    Every fit is the same call it would be on its own, so the result does not
+    depend on ``workers``.
+    """
+    prepared = []
+    for spec, built in jobs:
+        plan = refit_plan(built.dates, spec.minimum_history_years)
+        if not plan:
+            raise DataError(
+                f"{spec.market}: {len(built.dates)} observations are not enough for a "
+                f"{spec.minimum_history_years}-year first fit"
+            )
+        cached = cache.load(spec.market) if cache is not None else {}
+        ready: dict[int, hmm.GaussianHMM] = {}
+        missing: list[tuple[int, str, date]] = []
+        for index in plan:
+            digest = prefix_digest(built.values[: index + 1])
+            hit = cached.get(built.dates[index])
+            if hit is not None and hit[0] == digest:
+                ready[index] = hit[1]
+            else:
+                missing.append((index, digest, built.dates[index]))
+        prepared.append((spec, built.values, plan, ready, missing))
+
+    payloads = [
+        (spec, values, missing, config, str(cache.directory) if cache is not None else None)
+        for spec, values, _, _, missing in prepared
+        if missing
+    ]
+    done: dict[str, dict[int, hmm.GaussianHMM]] = {}
+    if payloads:
+        if len(payloads) > 1 and workers > 1:
+            with ProcessPoolExecutor(max_workers=min(workers, len(payloads))) as pool:
+                done = dict(pool.map(_fit_market, payloads))
+        else:
+            done = dict(_fit_market(payload) for payload in payloads)
+
+    fitted: dict[str, list[hmm.GaussianHMM]] = {}
+    for spec, _, plan, ready, _ in prepared:
+        models = {**ready, **done.get(spec.market, {})}
+        fitted[spec.market] = [models[index] for index in plan]
+    return fitted
+
+
 def label_market(
     spec: MarketSpec,
     built: Observations,
@@ -346,26 +496,41 @@ def label_market(
     *,
     config: Config = DEFAULT_CONFIG,
     notes: list[str] | None = None,
+    models: list[hmm.GaussianHMM] | None = None,
+    published: dict[date, Record] | None = None,
 ) -> MarketLabels:
-    """Fit walk-forward and publish one record per labelled date."""
+    """Publish one record per labelled date.
+
+    ``models`` lets a caller supply the fitted months, so they can come from the
+    cache or a worker process; left out, they are fitted here.
+
+    ``published`` holds rows that are already out. Their band is reused instead of
+    simulated again: a band is fixed when the row is published (the history is
+    immutable), ten thousand simulated paths per row are the largest cost in a
+    recompute, and the band is a deterministic function of the probabilities and
+    the model, both of which this run recomputes and compares anyway.
+    """
     plan = refit_plan(built.dates, spec.minimum_history_years)
     if not plan:
         raise DataError(
             f"{spec.market}: {len(built.dates)} observations are not enough for a "
             f"{spec.minimum_history_years}-year first fit"
         )
-    models = [
-        hmm.canonical(
-            hmm.fit(
-                built.values[: index + 1],
-                states=config.states,
-                seeds=config.seeds,
-                max_iter=config.max_iter,
-                tol=config.tol,
+    if models is None:
+        models = [
+            hmm.canonical(
+                hmm.fit(
+                    built.values[: index + 1],
+                    states=config.states,
+                    seeds=config.seeds,
+                    max_iter=config.max_iter,
+                    tol=config.tol,
+                )
             )
-        )
-        for index in plan
-    ]
+            for index in plan
+        ]
+    elif len(models) != len(plan):
+        raise ValueError(f"{spec.market}: {len(models)} models for {len(plan)} refit months")
 
     # Parameters are fixed within a month, and the filter is causal, so one pass
     # over each month's prefix reproduces the daily filtered probabilities.
@@ -395,12 +560,16 @@ def label_market(
         label = labels[offset]
         position = active[offset]
         model = models[position]
-        low, high = model.band(
-            row,
-            spec.horizon,
-            paths=config.band_paths,
-            seed=_band_seed(spec.market, day),
-        )
+        earlier = published.get(day) if published else None
+        if earlier is not None and earlier.model_version == version:
+            low, high = earlier.ret_1m_p10, earlier.ret_1m_p90
+        else:
+            low, high = model.band(
+                row,
+                spec.horizon,
+                paths=config.band_paths,
+                seed=_band_seed(spec.market, day),
+            )
         confidence = float(row[label])
         records.append(
             Record(

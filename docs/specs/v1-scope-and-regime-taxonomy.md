@@ -247,7 +247,7 @@ All three comparisons increased error. Several joint cells contributed zero matc
 
 Use only a matching MARK-4 scorecard already available at publication, including the classifier, benchmark, eligibility and sleeve policy versions. Use `NOT_SCORED` and null `scorecard_id` until one is available. Preserve previously published rows when that status later changes. For a missing same-date `US_EQ` label, withhold the day's sleeve view. For a missing or stale sleeve input, mark its cells `INPUT_UNAVAILABLE`. A SPY failure makes all sleeve estimates unavailable. Log the failed feed and exit non-zero while publishing healthy market and sleeve records when available. The dashboard checks dates before showing a latest view.
 
-**Cadence and latency:** the job runs once per NYSE trading day and publishes by **19:00 New York time**. There is no intraday alerting.
+**Cadence and latency:** the job runs once per NYSE trading day. A session becomes publishable once its **19:00 New York** cutoff has passed, because its inputs are not final before it; the run then publishes as soon as it finishes. There is no hard publication deadline and no intraday alerting: Chuan's ruling on 2026-12-12 is that the job runs locally, need not hit 19:00 to the minute, and a missed run is picked up by the next one (see `regime-signal-output.md` § Cadence).
 
 **Dashboard (MARK-6):**
 
@@ -332,7 +332,7 @@ The following thresholds are **ASSUMPTION** and are fixed for the judgment run. 
 
 | ID  | Metric                                                                                                      | Pass                                                                                                            |
 | --- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| D1  | Freshness: all six records for *t* published by 19:00 ET                                                    | Every trading day of a 20-trading-day live trial                                                                |
+| D1  | Freshness: all six records for the newest completed session are published by the run after its 19:00 ET cutoff; a missed day is caught up by the next run | Every trading day of a 20-trading-day live trial, with no session behind by more than one run |
 | D2  | No look-ahead: recomputing with data truncated at a random date *t* ≤ 2020-12-31 reproduces the published record for *t* | 100% on 50 random (date, market) pairs |
 | D3  | Determinism: two full recomputes from the same data                                                         | Byte-identical history                                                                                          |
 | D4  | Missing or stale input for one market                                                                       | That market fails loudly and its record is withheld; the other markets publish; the run exits non-zero (tested) |

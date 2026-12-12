@@ -33,6 +33,7 @@ import csv
 import json
 import os
 import sys
+import time
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -51,9 +52,12 @@ from .regime import (
     Config,
     MarketLabels,
     MarketSpec,
+    ModelCache,
     Record,
+    fit_markets,
     label_market,
     load_observations,
+    refit_plan,
 )
 from .sources import DataError
 from .storage import CsvStore
@@ -132,23 +136,26 @@ class Run:
         return int(bool(self.withheld))
 
 
-def label_all(
+def load_markets(
     store: CsvStore,
     specs: tuple[MarketSpec, ...] | list[MarketSpec],
     as_of: date,
-    *,
-    config: Config = DEFAULT_CONFIG,
-) -> tuple[list[MarketLabels], list[tuple[str, str]]]:
-    """Label every market, keeping the failures instead of stopping at the first."""
-    published: list[MarketLabels] = []
+) -> tuple[dict[str, tuple], list[tuple[str, str]]]:
+    """Read every market's observations, keeping the failures instead of stopping."""
+    loaded: dict[str, tuple] = {}
     failures: list[tuple[str, str]] = []
     for spec in specs:
         try:
             built, closes, notes = load_observations(store, spec, as_of)
-            published.append(label_market(spec, built, closes, config=config, notes=notes))
+            if not refit_plan(built.dates, spec.minimum_history_years):
+                raise DataError(
+                    f"{spec.market}: {len(built.dates)} observations are not enough for a "
+                    f"{spec.minimum_history_years}-year first fit"
+                )
+            loaded[spec.market] = (built, closes, notes)
         except DataError as exc:
             failures.append((spec.market, str(exc)))
-    return published, failures
+    return loaded, failures
 
 
 def stamp(labels: MarketLabels, published_at: datetime, model_version: str) -> list[Record]:
@@ -387,9 +394,17 @@ def publish(
     now: datetime,
     config: Config = DEFAULT_CONFIG,
     model_version: str | None = None,
+    workers: int = 1,
     write: bool = True,
 ) -> Run:
-    """Label every market for ``as_of`` and publish the signal files."""
+    """Label every market for ``as_of`` and publish the signal files.
+
+    The cost of a run scales with what is new, not with the length of the history:
+    the monthly fits come from ``ModelCache`` unless an input moved, and a band is
+    simulated only for a row that is not published yet. Everything else — the
+    filter, the labels, the expectations and the comparison against published rows
+    — is recomputed in full on every run, so a revised input still surfaces.
+    """
     if now.utcoffset() is None:
         raise ValueError("now must include a timezone")
     cutoff = last_completed_session(now)
@@ -399,29 +414,82 @@ def publish(
             f"{PUBLICATION_CUTOFF.strftime('%H:%M')} New York cutoff has not passed "
             f"(latest completed session: {cutoff})"
         )
-    labelled, withheld = label_all(store, specs, as_of, config=config)
-    published_at = now.astimezone(UTC)
     version = model_version or config.model_version
-    computed = [stamp(labels, published_at, version) for labels in labelled]
-    # latest.json is one record per market: the market's own most recent labelled
-    # session, which for a sparse feed such as Brent can trail the run's session
-    # (spec §1: a date with no print is not filled).
-    latest = [max(rows, key=lambda record: record.as_of_date) for rows in computed if rows]
+    published_at = now.astimezone(UTC)
     existing = read_history(directory / HISTORY_CSV)
-    merged, added = merge_history([record for rows in computed for record in rows], existing)
-    # Publish the history's own rows, not the freshly stamped copies: a rerun must
-    # not re-date a row that was already published, and latest.json would then
-    # disagree with history.csv about the same row's published_at.
-    stored = {(item.as_of_date, item.market, item.model_version): item for item in merged}
-    records = [stored[(item.as_of_date, item.market, item.model_version)] for item in latest]
+
+    loaded, withheld = load_markets(store, specs, as_of)
+    cache = ModelCache(directory / ".models" / version) if write else None
+    models = fit_markets(
+        [(spec, loaded[spec.market][0]) for spec in specs if spec.market in loaded],
+        config=config,
+        cache=cache,
+        workers=workers,
+    )
+
+    # Rows of the current version are the ones whose published band may be reused.
+    out = {
+        (record.as_of_date, record.market): record
+        for record in existing
+        if record.model_version == version
+    }
+    labelled: list[MarketLabels] = []
+    appended: list[Record] = []
+    for spec in specs:
+        if spec.market not in loaded:
+            continue
+        built, closes, market_notes = loaded[spec.market]
+        try:
+            labels = label_market(
+                spec,
+                built,
+                closes,
+                config=config,
+                notes=market_notes,
+                models=models[spec.market],
+                published={
+                    record.as_of_date: record
+                    for (day, market), record in out.items()
+                    if market == spec.market
+                },
+            )
+            computed = stamp(labels, published_at, version)
+            # Clean copy or withheld market: the disagreement is per market.
+            _, added = merge_history(computed, existing)
+        except DataError as exc:
+            withheld.append((spec.market, str(exc)))
+            continue
+        labelled.append(labels)
+        appended.extend(added)
+        # Publish each market as it finishes rather than only at the end: a
+        # backfill takes long enough to be interrupted, and the markets that are
+        # done should not be thrown away with it.
+        if write and added:
+            write_history(
+                sorted(
+                    existing + appended,
+                    key=lambda record: (record.as_of_date, record.market, record.model_version),
+                ),
+                directory,
+            )
+
+    merged = sorted(existing + appended, key=lambda record: (record.as_of_date, record.market, record.model_version))
+    stored = {(record.as_of_date, record.market, record.model_version): record for record in merged}
+    latest: list[Record] = []
+    for labels in labelled:
+        if not labels.records:
+            continue
+        newest = max(labels.records, key=lambda record: record.as_of_date)
+        latest.append(stored[(newest.as_of_date, newest.market, version)])
+
     run = Run(
         as_of=as_of,
         published_at=published_at,
         model_version=version,
-        records=records,
+        records=latest,
         withheld=withheld,
-        notes=run_notes(specs, labelled, withheld) + catch_up_notes(added if existing else []),
-        added=len(added),
+        notes=run_notes(specs, labelled, withheld) + catch_up_notes(appended if existing else []),
+        added=len(appended),
     )
     if write:
         write_history(merged, directory)
@@ -441,6 +509,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--as-of", type=date.fromisoformat, help="last session to publish; defaults to the last completed NYSE session"
     )
+    parser.add_argument(
+        "--workers", type=int, default=0,
+        help="processes for the monthly fits; 0 fits one process per market",
+    )
     parser.add_argument("--no-write", action="store_true", help="print the summary without writing files")
     args = parser.parse_args(argv)
 
@@ -459,6 +531,8 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     specs = [MARKET_BY_NAME[name] for name in chosen]
+    workers = args.workers or min(os.cpu_count() or 1, len(specs))
+    started = time.monotonic()
     try:
         run = publish(
             CsvStore(args.data_dir),
@@ -466,6 +540,7 @@ def main(argv: list[str] | None = None) -> int:
             specs,
             as_of=as_of,
             now=now,
+            workers=workers,
             write=not args.no_write,
         )
     except DataError as exc:
@@ -474,7 +549,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"as of {run.as_of}, model {run.model_version}: {len(run.records)} market(s) published, "
-        f"{len(run.withheld)} withheld, {run.added} new row(s) in the history"
+        f"{len(run.withheld)} withheld, {run.added} new row(s) in the history, "
+        f"{time.monotonic() - started:.1f}s"
     )
     for record in run.records:
         print(

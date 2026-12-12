@@ -315,6 +315,49 @@ def test_a_market_without_history_fails_loudly():
         regime.label_market(TEST_SPEC, built, None, config=FAST)
 
 
+# --- the model cache ------------------------------------------------------
+
+
+def test_prefix_digest_follows_the_values():
+    first = np.array([[0.1, 0.2], [0.3, 0.4]])
+    same = first.copy()
+    changed = first.copy()
+    changed[0, 1] = 0.25
+    assert regime.prefix_digest(first) == regime.prefix_digest(same)
+    assert regime.prefix_digest(first) != regime.prefix_digest(changed)
+
+
+def test_saving_new_months_keeps_the_ones_already_cached(tmp_path):
+    """A worker writes one market's file; saving must not drop earlier months."""
+    _, prices = regime_series(count=400)
+    values = observations(
+        business_days(400), prices, metric=Metric.PRICE, window=21, annualisation=252.0
+    ).values
+    first = regime.hmm.canonical(regime.hmm.fit(values, seeds=(1, 2), max_iter=8))
+    cache = regime.ModelCache(tmp_path / "models")
+    cache.save("US_EQ", {date(2001, 1, 2): ("a", first)})
+    cache.save("US_EQ", {date(2001, 2, 1): ("b", first)})
+    assert set(cache.load("US_EQ")) == {date(2001, 1, 2), date(2001, 2, 1)}
+
+
+def test_the_model_cache_round_trips_every_parameter(tmp_path):
+    _, prices = regime_series(count=400)
+    values = observations(
+        business_days(400), prices, metric=Metric.PRICE, window=21, annualisation=252.0
+    ).values
+    model = regime.hmm.canonical(regime.hmm.fit(values, seeds=(1, 2), max_iter=8))
+    cache = regime.ModelCache(tmp_path / "models")
+    day = date(2001, 1, 2)
+    cache.save("US_EQ", {day: ("deadbeef", model)})
+    loaded = cache.load("US_EQ")
+    assert loaded[day][0] == "deadbeef"
+    for name in ("weights", "transition", "means", "covariances"):
+        assert np.array_equal(getattr(loaded[day][1], name), getattr(model, name)), name
+    assert loaded[day][1].log_likelihood == model.log_likelihood
+    assert cache.load("USD") == {}, "a market without a cache is empty, not an error"
+    assert list((tmp_path / "models").iterdir()) == [tmp_path / "models" / "US_EQ.npz"]
+
+
 # --- coverage -------------------------------------------------------------
 
 

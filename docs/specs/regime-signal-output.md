@@ -16,7 +16,7 @@ uv run market-regime-signal --data-dir data/raw/v04 --out-dir output
 | File | Contents |
 |---|---|
 | `latest.json` | This run's signal: one record per market, plus which markets were withheld and why |
-| `history.csv` | Every row ever published, in publish order, one row per `(as_of_date, market, model_version)` |
+| `history.csv` | Every row ever published, sorted by `(as_of_date, market, model_version)`, one row per that key |
 | `history.parquet` | The same rows with typed columns (dates, timestamps, booleans) |
 
 The output directory is gitignored (`/output/`). This deployment writes it to `/Users/chuanbai/code/market-regime/output` on Chuan's checkout, with the run log beside it as `output/daily-signal.log`. `history.csv` is the authoritative copy: it is read back on every run to enforce the append-only rules below, and `history.parquet` is regenerated from the merged rows each time. If the two ever disagree because of a tool that rewrote one of them, the next run restores the parquet from the CSV.
@@ -96,11 +96,37 @@ Nothing here is deadline-driven. Chuan's ruling on 2026-12-12: the job runs loca
 
 **Where the files land.** The run reads `/Users/chuanbai/code/market-regime/data/raw/v04`, writes `/Users/chuanbai/code/market-regime/output`, and appends `output/daily-signal.log`. That checkout is where the data actually is; `output/` is gitignored there, so writing it leaves Chuan's working tree clean.
 
+## What a run costs
+
+A nightly run used to refit every month of every market and re-simulate every band, which took over an hour and finished nothing. Two caches fix that, and both are keyed so they cannot serve a stale answer:
+
+- **Fitted months** (`output/.models/<model_version>/<market>.npz`). A monthly model is reused only when its fit date matches *and* the hash of its training prefix is identical, so a cached model is exactly the model a fresh fit would produce. A revised input changes the hash, misses the cache and refits the months it touches. The directory is scoped by `model_version`, so a code or threshold change starts a fresh cache instead of mixing versions.
+- **Published bands.** A band is ten thousand simulated paths and it is fixed when the row is published: the history is immutable, so re-simulating it can only reproduce it. A row that is already out keeps its band; only rows being published for the first time are simulated.
+
+Everything else is still recomputed in full on every run — the forward filter, the labels, both expectations, and the comparison of every row against what is published. That is what keeps a revised input visible. It is not free — it is the ~7 s per market that remains in the nightlies below — but it does not grow with the length of the run's gap.
+
+Measured on the v04 store (6 756 sessions, `mr-v0.1.0+287177b33b97`; the machine was running another agent's backtest during these, so they are pessimistic):
+
+| Run | Wall time |
+|---|---|
+| Nightly, nothing new, 2 markets (14 s of it is the fixed per-market work) | 14 s |
+| Nightly after a 5.5-month gap, 2 markets: 12 refits, 226 rows | 42 s |
+| One-off full backfill, 2 markets to 2026-06-30: 526 refits, 10 656 rows | 14 m 25 s |
+| One-off full backfill, 6 markets to 2026-09-30: 1 578 refits, 32 435 rows | 28 m 41 s |
+
+The fixed work is per market, not per row, so six markets at the nightly cadence are under a minute. The backfill is dominated by the 263 refits per market; it is one-off, it is the only part of this that takes tens of minutes, and it publishes each market as that market finishes, so an interrupted run keeps what it completed.
+
+`market-regime-signal --workers N` controls how many markets are fitted in parallel (the default is one process per market). The backfill is a one-off: run it once in a terminal, not from the schedule. **An interrupted backfill loses almost nothing** — each market's finished months are cached as they complete and each finished market is published as it completes — so a retry is shorter than the first attempt and running it again is always safe.
+
+## Missed runs
+
 **Missed runs cost an append and nothing else.** Both steps re-read the whole window, so the run after a gap publishes every session that was skipped: ingestion re-reads the store's full history, and the publisher recomputes every label and appends the rows that are not published yet, each dated to its own session and stamped with the time it became public. The run reports the pick-up in `latest.json`'s `notes`:
 
 > `US_EQ: catch-up published 5 sessions, 2026-12-08 to 2026-12-12`
 
 There is no queue to drain and no state to repair: the store and the published history *are* the state, so a missed run, a crashed run or a run skipped because the machine was asleep all resolve on the next one. The autopilot's failure mode is a skipped run (runtime offline, admission refused), which is exactly the case this handles.
+
+**A market that disagrees with its published history is withheld alone.** If a recomputed row differs from the row already published for the same `(as_of_date, market, model_version)` — a vendor revision, or a code change that forgot to bump `MODEL_RELEASE` — that market's rows are not touched, it is listed in `latest.json`'s `withheld` with the first offending date, and the other markets publish. The run exits non-zero. Recovery is a deliberate act: bump `regime.MODEL_RELEASE` so the recompute is a new version, or publish into a fresh `--out-dir`.
 
 **The wrapper.** `scripts/daily-signal.sh` runs the update step and then the publisher, and exits non-zero if either failed without stopping the publisher — a market withheld for bad data must not stop the healthy markets from publishing. The publisher then re-checks coverage against the store, so a feed that is stale or holed still withholds its market rather than publishing the cached print: the staleness allowance is `regime.STALE_SESSIONS`, which MARK-3 fixed and reviewed. `DATA_DIR`, `OUT_DIR` and `LOG` point it elsewhere; the same script works from a terminal or a local cron if the daemon is ever down.
 
@@ -110,9 +136,9 @@ There is no queue to drain and no state to repair: the store and the published h
 - **`BTC`.** No feed, so no records.
 - **The dashboard.** MARK-6 consumes these files; the output directory has no retention or rotation policy beyond "grow", and a full history at six markets is tens of thousands of rows per model version.
 - **Input vintage.** See `published_at` above.
-- **The sleeve files.** Spec 0.5's §3 also specifies `latest_sleeves.json`, `sleeve_history.csv` and `sleeve_history.parquet`: eleven sector SPDRs plus `IWD`/`IWF`/`IWM`/`RSP`, each conditioned on the `US_EQ` label, with a 16-field cell schema. Nothing writes them, and the block is upstream of this file rather than inside it:
+- **The sleeve files.** Spec 0.5's §3 also specifies `latest_sleeves.json`, `sleeve_history.csv` and `sleeve_history.parquet`: eleven sector SPDRs plus `IWD`/`IWF`/`IWM`/`RSP`, each conditioned on the `US_EQ` label, with a 16-field cell schema. MARK-14 owns them. Nothing writes them yet, and the block is upstream of this file rather than inside it:
 
   - the sleeve ETFs and the SPY benchmark are not ingested (that is MARK-9's raw feed library, still `todo`, and MARK-2 ingests only the seven markets);
   - `forecast_validated`, `validation_status` and `scorecard_id` come from MARK-4's C5 scorecard, which does not exist, so every cell would publish `NOT_SCORED` and no numbers.
 
-  A publisher for them therefore belongs with those two, not here: until the ETFs are in the store there is nothing to estimate, and a file of `INPUT_UNAVAILABLE` rows would look like a working sleeve view that never works. The market files above are unaffected by the addition and do not read sleeve data.
+  So the sleeve publisher waits on both: until the ETFs are in the store there is nothing to estimate, and until MARK-4 scores C5 every cell would be `NOT_SCORED`. The market files above are unaffected by the addition and do not read sleeve data.

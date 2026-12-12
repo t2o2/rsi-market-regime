@@ -98,7 +98,7 @@ def evening(day):
     return datetime.combine(day, time(19, 30), tzinfo=NEW_YORK)
 
 
-def publish(store, out_dir, *, as_of, specs=(US_EQ,), model_version=None):
+def publish(store, out_dir, *, as_of, specs=(US_EQ,), model_version=None, workers=1):
     return signal.publish(
         store,
         out_dir,
@@ -107,6 +107,7 @@ def publish(store, out_dir, *, as_of, specs=(US_EQ,), model_version=None):
         now=evening(as_of),
         config=FAST,
         model_version=model_version,
+        workers=workers,
     )
 
 
@@ -358,23 +359,46 @@ def test_a_first_backfill_is_not_reported_as_a_catch_up(market, tmp_path):
     assert not [note for note in run.notes if "catch-up" in note]
 
 
-def test_a_late_revision_cannot_rewrite_a_published_row(market, tmp_path):
-    """A corrected input under a fixed model version is a loud stop, not an edit."""
-    store, as_of = market
+def test_a_late_revision_withholds_only_the_affected_market(tmp_path):
+    """A revised past print stops its own market loudly; the others keep publishing.
+
+    The alternative -- refusing the whole run -- would let one vendor revision
+    stop six markets, which contradicts "a market fails alone".
+    """
+    days, prices = price_path()
+    as_of = sessions("NYSE", days[-1] - timedelta(days=10), days[-1])[-1]
+    dollar = [(day, 95.0 + index) for index, day in enumerate(days)]
+    store = store_with(
+        tmp_path / "data", {Series.EQUITY: list(zip(days, prices)), Series.USD: dollar}
+    )
     out = tmp_path / "out"
-    publish(store, out, as_of=as_of)
-    before = {name: (out / name).read_bytes() for name in ("history.csv", "history.parquet", "latest.json")}
+    publish(store, out, as_of=as_of, specs=(US_EQ, USD))
+    before = [(row["as_of_date"], row["market"], row["label"], row["confidence"])
+              for row in history_rows(out)]
 
+    # A vendor revision to one past close of US equities only.
     stored = prices_of(store)
-    days = sorted(stored)
-    # One past close moves by 5%, the way a vendor revision would arrive later.
-    revised = [(day, float(stored[day].value) * (1.05 if day == days[-30] else 1.0)) for day in days]
-    store_with(tmp_path / "data", {Series.EQUITY: revised})
+    revised = [
+        (day, float(store.snapshot(date.max)[Series.USD][day].value))
+        for day in days
+    ]
+    revised_equity = [
+        (day, float(stored[day].value) * (1.05 if day == days[-30] else 1.0))
+        for day in sorted(stored)
+    ]
+    store_with(tmp_path / "data", {Series.EQUITY: revised_equity, Series.USD: revised})
 
-    with pytest.raises(DataError, match="already published"):
-        publish(store, out, as_of=as_of)
-    for name, content in before.items():
-        assert (out / name).read_bytes() == content, f"{name} must be untouched"
+    second = publish(store, out, as_of=as_of, specs=(US_EQ, USD))
+    assert [name for name, _ in second.withheld] == ["US_EQ"]
+    assert "already published" in second.withheld[0][1]
+    assert [record.market for record in second.records] == ["USD"]
+    assert second.exit_code == 1
+
+    # Nothing the withheld market had published moved.
+    after = [(row["as_of_date"], row["market"], row["label"], row["confidence"])
+             for row in history_rows(out)]
+    assert [row for row in after if row[1] == "US_EQ"] == [row for row in before if row[1] == "US_EQ"]
+    assert latest(out)["withheld"][0]["market"] == "US_EQ"
 
 
 def test_a_new_model_version_is_appended_beside_the_old_rows(market, tmp_path):
@@ -455,7 +479,92 @@ def test_no_temporary_files_are_left_behind(market, tmp_path):
     out = tmp_path / "out"
     publish(store, out, as_of=as_of)
     assert sorted(path.name for path in out.iterdir()) == [
-        "history.csv", "history.parquet", "latest.json",
+        ".models", "history.csv", "history.parquet", "latest.json",
+    ]
+    for path in out.rglob("*"):
+        assert not path.name.startswith(".") or path.name == ".models", path
+
+
+# --- the cost of a run ----------------------------------------------------
+
+
+def test_a_rerun_refits_nothing_and_simulates_no_bands(market, tmp_path, monkeypatch):
+    """The nightly cost must scale with what is new, not with the history.
+
+    Every month of every market was refitted and every band re-simulated on each
+    run, which is what made a nightly publication take over an hour. After one
+    publication the fits are cached and the bands are already published.
+    """
+    from market_regime import regime
+
+    store, as_of = market
+    out = tmp_path / "out"
+    first = publish(store, out, as_of=as_of)
+    assert first.added > 0
+
+    calls = {"fit": 0, "band": 0}
+    fitted, banded = regime.hmm.fit, regime.hmm.GaussianHMM.band
+
+    def count_fit(*args, **kwargs):
+        calls["fit"] += 1
+        return fitted(*args, **kwargs)
+
+    def count_band(self, *args, **kwargs):
+        calls["band"] += 1
+        return banded(self, *args, **kwargs)
+
+    monkeypatch.setattr(regime.hmm, "fit", count_fit)
+    monkeypatch.setattr(regime.hmm.GaussianHMM, "band", count_band)
+
+    second = publish(store, out, as_of=as_of)
+    assert second.added == 0
+    assert calls == {"fit": 0, "band": 0}
+
+
+def test_a_revised_input_refits_the_months_it_touches(market, tmp_path, monkeypatch):
+    """A cache hit needs a byte-identical prefix, so a correction cannot hide."""
+    from market_regime import regime
+
+    store, as_of = market
+    out = tmp_path / "out"
+    publish(store, out, as_of=as_of)
+
+    stored = prices_of(store)
+    days = sorted(stored)
+    revised = [(day, float(stored[day].value) * (1.02 if day == days[-40] else 1.0)) for day in days]
+    store_with(tmp_path / "data", {Series.EQUITY: revised})
+
+    calls = {"fit": 0}
+    fitted = regime.hmm.fit
+
+    def count_fit(*args, **kwargs):
+        calls["fit"] += 1
+        return fitted(*args, **kwargs)
+
+    monkeypatch.setattr(regime.hmm, "fit", count_fit)
+    run = publish(store, out, as_of=as_of)
+    assert calls["fit"] > 0, "a revised print must not be served from the cache"
+    assert [name for name, _ in run.withheld] == ["US_EQ"]
+
+
+def test_the_worker_count_does_not_change_the_output(tmp_path):
+    """Fitting in processes is a speed knob, not a behavioural one."""
+    days, prices = price_path()
+    as_of = sessions("NYSE", days[-1] - timedelta(days=10), days[-1])[-1]
+    store = store_with(
+        tmp_path / "data",
+        {
+            Series.EQUITY: list(zip(days, prices)),
+            Series.USD: [(day, 95.0 + index) for index, day in enumerate(days)],
+        },
+    )
+    serial = publish(store, tmp_path / "serial", as_of=as_of, specs=(US_EQ, USD), workers=1)
+    parallel = publish(store, tmp_path / "parallel", as_of=as_of, specs=(US_EQ, USD), workers=2)
+    assert [record.market for record in serial.records] == [record.market for record in parallel.records]
+    assert serial.added == parallel.added
+    strip = lambda row: {key: value for key, value in row.items() if key != "published_at"}
+    assert [strip(row) for row in history_rows(tmp_path / "serial")] == [
+        strip(row) for row in history_rows(tmp_path / "parallel")
     ]
 
 
