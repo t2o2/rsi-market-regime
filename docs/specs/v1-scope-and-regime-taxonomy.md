@@ -38,7 +38,7 @@ Remaining placeholders are marked **ASSUMPTION** and collected in §6.
 | US equities          | `US_EQ`  | S&amp;P 500 `^GSPC` close (Yahoo)                                    | FRED `SP500` (last 10y only)                | 2000-01                     | 2005-01         |
 | US rates             | `UST10Y` | 10y Treasury **total return**, derived from FRED `DGS10` (see below) | IEF ETF (2002+)                             | 2000-01                     | 2005-01         |
 | FX                   | `USD`    | US Dollar Index `DX-Y.NYB` (Yahoo)                                   | FRED `DTWEXBGS` broad USD (2006+)           | 2000-01                     | 2005-01         |
-| Gold                 | `GOLD`   | COMEX gold front-month `GC=F` (Yahoo)                                | GLD ETF (2004+)                             | 2000-08                     | 2005-09         |
+| Gold                 | `GOLD`   | Spot `XAUUSD` from a downloaded daily export, continued on `GC=F`    | GLD ETF (2004+), `GC=F`                     | 2000-01                     | 2005-01         |
 | Oil                  | `OIL`    | Brent spot, FRED `DCOILBRENTEU`                                      | WTI `DCOILWTICO`, `CL=F`                    | 2000-01                     | 2005-01         |
 | Commodities          | `COMMOD` | S&amp;P GSCI index `^SPGSCI` (Yahoo)                                 | GSG ETF                                     | 2000-01                     | 2005-01         |
 | Crypto               | `BTC`    | Bitcoin `PriceUSD`, Coin Metrics community API                       | FRED `CBBTCUSD` (2014-12+), Yahoo `BTC-USD` | 2010-07 (used from 2013-01) | 2016-01         |
@@ -48,7 +48,7 @@ Remaining placeholders are marked **ASSUMPTION** and collected in §6.
 **Instrument choices that need explaining**
 
 - **Oil uses Brent, not WTI.** WTI spot settled at −$36.98 on 2020-04-20, which breaks log returns. Brent never went negative.
-- **Gold is a front-month futures series.** That is the longest free gold history available: FRED dropped the LBMA gold series. Roll dates create artificial jumps, which MARK-2 must detect and splice out. GLD serves as the cross-check.
+- **Gold is a downloaded spot series, not a futures series.** The primary is a daily `XAUUSD` export the user downloads by hand from a charting platform (`FX_IDC:XAUUSD`, which the platform renders from ICE's Interactive Data feed); MARK-2 reads the CSV and never scrapes the platform. Spot has no contract rolls, so the roll splice is gone. The export ends where the download was taken, and MARK-2 continues the series on the free `GC=F` feed from that point, rebasing the futures leg onto the exported level at the seam so no artificial basis jump enters the return series. The licensed alternative, ICE's own LBMA Gold Price, starts in 2015 and costs USD 8,000–34,000 a year; it was rejected for cost, not for quality. GLD and `GC=F` serve as cross-checks.
 - **Rates are scored as a bond return, not a yield level.** The daily return is approximated as `r_t ≈ y_{t−1}/252 − D_{t−1}·Δy_t + ½·C_{t−1}·Δy_t²`, where `D` and `C` are the modified duration and convexity of a 10y par bond at yield `y_{t−1}`. MARK-2 must validate this approximation against IEF.
 - **Crypto history starts in 2013-01.** Earlier BTC prices are too thin and erratic to fit. **ASSUMPTION:** crypto means BTC only.
 - **FX means the broad dollar (DXY).** **ASSUMPTION:** FX is the broad dollar only, with no individual currency pairs.

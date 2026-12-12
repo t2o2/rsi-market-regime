@@ -1,4 +1,3 @@
-import json
 import os
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -10,13 +9,16 @@ from market_regime.calendars import last_completed_session, sessions
 from market_regime.cli import main
 from market_regime.ingestion import ingest
 from market_regime.markets import (
-    BACKFILL_START, GOLD_START, Market, Reference, expected_dates, markets, window_start,
+    BACKFILL_START, GOLD_EXPORT, Market, Reference, expected_dates, markets, window_start,
 )
-from market_regime.returns import GoldRolls, adjusted_gold, treasury_returns
-from market_regime.sources import DataError, Fred, Reading, Series, Yahoo
+from market_regime.returns import treasury_returns
+from market_regime.sources import (
+    DataError, Fred, GoldSeries, Reading, Series, TradingViewExport, Yahoo,
+)
 from market_regime.storage import CsvStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
+GOLD_FIXTURE = FIXTURES / "gold-export.csv"
 START = date(2024, 1, 2)
 END = date(2024, 1, 5)
 
@@ -47,8 +49,8 @@ def cash():
     return Market(Series.CASH, Fred("DTB3", download=lambda _: fixture("DTB3.csv")), calendar="SIFMAUS", lag=1)
 
 
-def test_default_universe_drops_bitcoin_and_starts_at_gold():
-    universe = markets()
+def test_default_universe_drops_bitcoin_and_reads_gold_from_the_export():
+    universe = markets(gold_export=GOLD_FIXTURE)
     assert {market.series for market in universe} == {
         Series.EQUITY, Series.YIELD, Series.USD, Series.GOLD,
         Series.OIL, Series.COMMOD, Series.CASH,
@@ -58,18 +60,20 @@ def test_default_universe_drops_bitcoin_and_starts_at_gold():
     ingested |= {ref.series for market in universe for ref in market.references}
     assert not ingested & retired
     gold = next(market for market in universe if market.series is Series.GOLD)
-    assert (BACKFILL_START, GOLD_START) == (date(2000, 1, 1), date(2000, 8, 30))
-    assert gold.start == GOLD_START == window_start(universe)
-    # Gold alone is the shortest input, so it alone sets the shared window.
-    assert [market.series for market in universe if market.start == GOLD_START] == [Series.GOLD]
-    assert expected_dates(gold, GOLD_START, date(2000, 9, 1))[0] == GOLD_START
+    assert BACKFILL_START == date(2000, 1, 1)
+    # The exported spot history reaches back to 1970, so gold no longer shortens the window.
+    assert gold.start == window_start(universe) == BACKFILL_START
+    assert isinstance(gold.primary, GoldSeries)
+    assert gold.primary.futures.name == "yahoo"
+    assert expected_dates(gold, BACKFILL_START, date(2000, 1, 5))[0] == date(2000, 1, 3)
 
 
-def test_longer_history_inputs_keep_the_earlier_floor():
-    universe = markets()
-    assert {market.series: market.start for market in universe if market.start != GOLD_START} == {
+def test_every_input_starts_at_the_shared_floor():
+    universe = markets(gold_export=GOLD_FIXTURE)
+    assert {market.series: market.start for market in universe} == {
         Series.EQUITY: BACKFILL_START, Series.YIELD: BACKFILL_START, Series.USD: BACKFILL_START,
-        Series.OIL: BACKFILL_START, Series.COMMOD: BACKFILL_START, Series.CASH: BACKFILL_START,
+        Series.GOLD: BACKFILL_START, Series.OIL: BACKFILL_START, Series.COMMOD: BACKFILL_START,
+        Series.CASH: BACKFILL_START,
     }
     # A caller below the shared window still gets the input's own coverage.
     equity = universe[0]
@@ -84,12 +88,13 @@ def test_window_start_is_the_latest_first_date_in_the_universe():
 
 
 def test_start_before_common_window_fails_loudly(tmp_path, capsys):
-    args = ["--start", "2000-08-24", "--as-of", END.isoformat(), "--data-dir", str(tmp_path)]
+    args = ["--start", "1999-12-30", "--as-of", END.isoformat(), "--data-dir", str(tmp_path),
+            "--gold-export", str(GOLD_FIXTURE)]
     with pytest.raises(SystemExit) as error:
         main(["backfill", *args])
     assert error.value.code == 2
     captured = capsys.readouterr()
-    assert "2000-08-30" in captured.err and "every input" in captured.err
+    assert "2000-01-01" in captured.err and "every input" in captured.err
     assert not (tmp_path / "observations.csv").exists()
 
 
@@ -191,6 +196,20 @@ def test_previously_stored_print_retracted_by_sparse_feed_fails(tmp_path):
     assert store.snapshot(END)[Series.OIL][END].value == 50
 
 
+def test_earlier_gold_futures_rows_stay_readable_after_the_spot_switch(tmp_path):
+    store = CsvStore(tmp_path)
+    stamp = datetime(2026, 12, 11, 22, tzinfo=UTC).isoformat()
+    store.path.write_text(
+        "series,observation_date,value,source,retrieved_at\n"
+        f"{Series.GOLD_FUTURES},2026-12-10,3743.7,yahoo,{stamp}\n",
+        encoding="utf-8",
+    )
+    rows = store.snapshot(date(2026, 12, 11))
+    assert rows[Series.GOLD_FUTURES][date(2026, 12, 10)].value == Decimal("3743.7")
+    # The primary gold series is now a separate key, so the two never collide.
+    assert not rows[Series.GOLD]
+
+
 def test_retired_bitcoin_series_stay_readable_in_existing_stores(tmp_path):
     store = CsvStore(tmp_path)
     stamp = datetime(2026, 12, 11, 22, tzinfo=UTC).isoformat()
@@ -246,42 +265,34 @@ def test_treasury_returns_use_previous_yield_and_no_future_data():
     }
 
 
-def test_gold_splices_from_previous_session_contract_closes():
-    prices = {START: reading("100"), END: reading("121")}
-    evidence = GoldRolls(START, END, {END: (Decimal("100"), Decimal("110"))})
-    adjusted = adjusted_gold(prices, evidence)
-    assert adjusted[START].value == 100
-    assert adjusted[END].value == Decimal("110")
-    assert adjusted[END].source == "gold-roll:contract-settlements"
-    assert adjusted_gold({START: prices[START]}, evidence)[START] == adjusted[START]
-    with pytest.raises(DataError, match="does not cover"):
-        adjusted_gold(prices, GoldRolls(START, START, {}))
-
-
-def test_gold_cli_writes_adjusted_history_with_verified_rolls(tmp_path, monkeypatch):
-    price_dates = sessions("NYSE", START, END)
-    prices = {day: reading("100") for day in price_dates[:-1]}
-    prices[END] = reading("121")
-    market = Market(Series.GOLD, Recorded(prices))
-    monkeypatch.setattr("market_regime.cli.markets", lambda _: [market])
-    args = ["--start", START.isoformat(), "--as-of", END.isoformat(), "--data-dir", str(tmp_path)]
-    assert main(["backfill", *args]) == 1
+def test_gold_reads_the_export_and_never_stitches_a_rolled_futures_series(tmp_path):
     store = CsvStore(tmp_path)
-    assert store.snapshot(END)[Series.GOLD][END].value == Decimal("121")
-    assert not store.snapshot(END)[Series.GOLD_ADJUSTED]
-    evidence = tmp_path / "rolls.json"
-    evidence.write_text(json.dumps({
-        "start": START.isoformat(),
-        "through": END.isoformat(),
-        "rolls": [{
-            "date": END.isoformat(),
-            "old_previous_close": "100",
-            "new_previous_close": "110",
-            "evidence": "fixture contract settlements",
-        }],
-    }))
-    assert main(["update", *args, "--gold-rolls", str(evidence)]) == 0
-    assert store.snapshot(END)[Series.GOLD_ADJUSTED][END].value == Decimal("110")
+    export = TradingViewExport(GOLD_FIXTURE, symbol="FX_IDC:XAUUSD")
+    futures = Recorded({day: reading("2090") for day in sessions("NYSE", export.last, date(2024, 1, 17))})
+    market = Market(Series.GOLD, GoldSeries(export, futures), sparse=True)
+    result = ingest(store, [market], export.first, date(2024, 1, 17))
+    assert not result.failures
+    rows = store.snapshot(date(2024, 1, 17))[Series.GOLD]
+    assert rows[export.last].value == Decimal("2066.3")
+    assert rows[date(2024, 1, 16)].value == Decimal("2090") * Decimal("2066.3") / Decimal("2090")
+    assert Series.GOLD_ADJUSTED not in {row.series for row in store.read()}
+    assert any("sha256" in note and "FX_IDC:XAUUSD" in note for note in result.notes)
+
+
+def test_gold_cli_ingests_the_export_then_continues_on_futures(tmp_path, monkeypatch):
+    export = TradingViewExport(GOLD_FIXTURE, symbol="FX_IDC:XAUUSD")
+    futures = Recorded({
+        day: reading("2090") for day in sessions("NYSE", export.last, date(2024, 1, 17))
+    })
+    market = Market(Series.GOLD, GoldSeries(export, futures), sparse=True)
+    monkeypatch.setattr("market_regime.cli.markets", lambda *_, **__: [market])
+    args = ["--start", export.first.isoformat(), "--as-of", date(2024, 1, 17).isoformat(),
+            "--data-dir", str(tmp_path)]
+    assert main(["backfill", *args]) == 0
+    store = CsvStore(tmp_path)
+    assert store.snapshot(date(2024, 1, 17))[Series.GOLD][date(2024, 1, 16)].source.startswith("fixture:rebased@")
+    assert main(["update", *args]) == 0
+    assert main(["update", *args]) == 0
 
 
 def test_bad_fred_or_yahoo_payload_fails_loudly():
@@ -292,6 +303,7 @@ def test_bad_fred_or_yahoo_payload_fails_loudly():
 
 
 @pytest.mark.skipif(os.getenv("MARKET_REGIME_LIVE") != "1", reason="live provider smoke test")
+@pytest.mark.skipif(not GOLD_EXPORT.exists(), reason="gold export has not been downloaded")
 def test_live_ingestion(tmp_path, capsys):
     end = last_completed_session(datetime.now(UTC))
     args = [
@@ -300,10 +312,8 @@ def test_live_ingestion(tmp_path, capsys):
         "--data-dir", str(tmp_path),
     ]
     # This smoke test verifies the raw input feeds independently of roll evidence.
-    assert main(["backfill", *args]) == 1
-    assert main(["update", *args]) == 1
+    assert main(["backfill", *args]) == 0
+    assert main(["update", *args]) == 0
     captured = capsys.readouterr()
-    assert captured.err.splitlines() == [
-        "ingestion failed [GOLD_ADJUSTED]: gold roll evidence required for an adjusted series",
-    ] * 2
+    assert f"gold export {GOLD_EXPORT}" in captured.out
     assert "0 new or revised observations" in captured.out
