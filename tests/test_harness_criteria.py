@@ -320,7 +320,9 @@ def test_operations_records_state_what_could_not_be_evidenced():
     assert d1["status"] == criteria.UNAVAILABLE
     assert "live trial" in d1["reason"]
     d2 = find(records, "D2")[0]
-    assert d2["status"] == criteria.FAIL  # 50 pairs required, two checked
+    # 50 pairs are required and two were checked: not evidenced, not failed.
+    assert d2["status"] == criteria.UNAVAILABLE
+    assert "only 2 of the 50" in d2["reason"]
     d3 = find(records, "D3")[0]
     assert d3["status"] == criteria.PASS
     d4 = find(records, "D4")[0]

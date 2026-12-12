@@ -856,7 +856,21 @@ def operations_metrics(
         )
     else:
         complete = len(pairs) >= requested
-        passed = matches == len(pairs) and complete
+        if matches < len(pairs):
+            status = FAIL
+            reason = f"{matches} of {len(pairs)} records reproduced"
+        elif not complete:
+            # Nothing reproduced a different record, but the sample is short of
+            # the requirement, so the criterion is not evidenced rather than
+            # passed or failed.
+            status = UNAVAILABLE
+            reason = (
+                f"only {len(pairs)} of the {requested} required pairs were replayed in "
+                f"this run; every replayed pair reproduced its record"
+            )
+        else:
+            status = PASS
+            reason = None
         records.append(
             metric(
                 "D2",
@@ -865,13 +879,8 @@ def operations_metrics(
                 threshold=1.0,
                 unit="share_reproduced",
                 n=len(pairs),
-                status=PASS if passed else FAIL,
-                reason=None
-                if passed
-                else (
-                    f"{matches} of {len(pairs)} records reproduced"
-                    + ("" if complete else f"; {requested} pairs were required")
-                ),
+                status=status,
+                reason=reason,
                 detail={
                     "requested": requested,
                     "checked": len(pairs),
