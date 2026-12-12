@@ -6,9 +6,11 @@ from decimal import Decimal
 from .calendars import sessions
 from .sources import DataError, Fred, Reading, Series, Source, Yahoo
 
-# Gold's first Yahoo futures observation is the latest first date among the
-# ingested inputs, so it sets the common window every market is read over.
-BACKFILL_START = date(2000, 8, 30)
+# Earliest date a single input is ingested from. The universe is read over one
+# shared window, which starts on the latest of these: gold's first Yahoo futures
+# observation, because it is the shortest history among the ingested inputs.
+BACKFILL_START = date(2000, 1, 1)
+GOLD_START = date(2000, 8, 30)
 # Verified absences in Yahoo's 2016 holiday history. Later years have prints.
 _YAHOO_HOLIDAYS_2016 = frozenset((date(2016, 10, 10), date(2016, 11, 11)))
 
@@ -55,7 +57,7 @@ def markets(today: date | None = None) -> tuple[Market, ...]:
             Reference(Series.BROAD_USD, Fred("DTWEXBGS"), date(2006, 1, 2), "return",
                       Decimal("0.04"), "SIFMAUS", sparse=True, weekly=True),
         )),
-        Market(Series.GOLD, Yahoo("GC=F"), start=BACKFILL_START, sparse=True,
+        Market(Series.GOLD, Yahoo("GC=F"), start=GOLD_START, sparse=True,
                holidays=_YAHOO_HOLIDAYS_2016, references=(
                    Reference(Series.GLD, Yahoo("GLD", adjusted=True), date(2004, 11, 18),
                              "return", Decimal("0.08")),

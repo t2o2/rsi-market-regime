@@ -9,7 +9,9 @@ import pytest
 from market_regime.calendars import last_completed_session, sessions
 from market_regime.cli import main
 from market_regime.ingestion import ingest
-from market_regime.markets import BACKFILL_START, Market, Reference, expected_dates, markets, window_start
+from market_regime.markets import (
+    BACKFILL_START, GOLD_START, Market, Reference, expected_dates, markets, window_start,
+)
 from market_regime.returns import GoldRolls, adjusted_gold, treasury_returns
 from market_regime.sources import DataError, Fred, Reading, Series, Yahoo
 from market_regime.storage import CsvStore
@@ -51,12 +53,27 @@ def test_default_universe_drops_bitcoin_and_starts_at_gold():
         Series.EQUITY, Series.YIELD, Series.USD, Series.GOLD,
         Series.OIL, Series.COMMOD, Series.CASH,
     }
-    assert Series.BTC not in {market.series for market in universe}
+    retired = {Series.BTC, Series.YAHOO_BTC, Series.COINBASE}
+    ingested = {market.series for market in universe}
+    ingested |= {ref.series for market in universe for ref in market.references}
+    assert not ingested & retired
     gold = next(market for market in universe if market.series is Series.GOLD)
-    assert BACKFILL_START == date(2000, 8, 30)
-    assert window_start(universe) == BACKFILL_START == gold.start
-    assert expected_dates(gold, BACKFILL_START, date(2000, 9, 1))[0] == BACKFILL_START
-    assert expected_dates(universe[0], date(2000, 8, 30), date(2000, 9, 1))[0] == date(2000, 8, 30)
+    assert (BACKFILL_START, GOLD_START) == (date(2000, 1, 1), date(2000, 8, 30))
+    assert gold.start == GOLD_START == window_start(universe)
+    # Gold alone is the shortest input, so it alone sets the shared window.
+    assert [market.series for market in universe if market.start == GOLD_START] == [Series.GOLD]
+    assert expected_dates(gold, GOLD_START, date(2000, 9, 1))[0] == GOLD_START
+
+
+def test_longer_history_inputs_keep_the_earlier_floor():
+    universe = markets()
+    assert {market.series: market.start for market in universe if market.start != GOLD_START} == {
+        Series.EQUITY: BACKFILL_START, Series.YIELD: BACKFILL_START, Series.USD: BACKFILL_START,
+        Series.OIL: BACKFILL_START, Series.COMMOD: BACKFILL_START, Series.CASH: BACKFILL_START,
+    }
+    # A caller below the shared window still gets the input's own coverage.
+    equity = universe[0]
+    assert expected_dates(equity, date(2000, 1, 3), date(2000, 1, 5))[0] == date(2000, 1, 3)
 
 
 def test_window_start_is_the_latest_first_date_in_the_universe():
