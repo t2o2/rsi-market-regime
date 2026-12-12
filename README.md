@@ -2,7 +2,7 @@
 
 Daily market-regime inputs for US equities, US Treasury bonds, the US dollar, gold, oil and commodities. The taxonomy and output contract are in `docs/specs/`, which is the source of truth.
 
-Agents work in Multica worktrees on `agent/<agent>/<issue>` branches. The Reviewer agent tests each handed-off branch and fast-forwards `main` to it. The full working rules are in `AGENTS.md`.
+Agents work in Multica checkouts on `agent/<agent>/<issue>` branches and hand off in `in_review`; the Reviewer tests each branch and fast-forwards `main` on GitHub. The repo on GitHub (`https://github.com/t2o2/rsi-market-regime`) is the single home for the work, and Chuan's Mac copy only follows `main` with `git pull`. The full working rules are in `AGENTS.md`.
 
 ## Setup
 
@@ -45,7 +45,7 @@ These tolerances are ingestion thresholds for different instruments, fixing time
 
 ### Gold input: the downloaded export
 
-Gold does not come from a live feed. The user downloads a daily `XAUUSD` export by hand from a charting platform and saves it as `data/FX_IDC_XAUUSD, 1D.csv`; `--gold-export` points somewhere else. The job only reads the file, and it never scrapes or automates the platform, whose terms licence its data for display only.
+Gold does not come from a live feed. The user downloads a daily `XAUUSD` export by hand from a charting platform and saves it as `data/FX_IDC_XAUUSD, 1D.csv`; `--gold-export` points somewhere else. The job only reads the file, and it never scrapes or automates the platform, whose terms licence its data for display only. The export is a local file on Chuan's machine and is not in the repo or on the cloud runner: an issue that needs data only Chuan has is `blocked` until he provides it, and no other series may stand in for it.
 
 The export arrives with the platform's own conventions, so the reader is strict about them. Each bar is stamped with the open of its session, which for spot gold is 18:00 New York on the previous calendar day, so a bar belongs to the session that follows its stamp; a stamp at any other New York hour is rejected rather than reinterpreted. Indicator columns the platform adds beside the prices are ignored. The reader rejects a schema change, out-of-order or duplicate sessions, an inconsistent high/low/open/close, a non-positive close and four or more consecutive weekdays without a bar, and it reports the gap count for the sessions gold simply did not print.
 
