@@ -8,10 +8,10 @@ The system pre-registers and tests changes to published per-regime return foreca
 
 ## 0. Decisions and scope alignment
 
-- **Evaluation** uses three chronological segments. Training is for exploration, test is for candidate selection, and sealed verification gates production promotion. **ASSUMPTION** The US-equity defaults include 2020 in test and begin verification in 2021.
+- **Evaluation** uses three chronological segments. Training is for exploration, test is for candidate selection, and sealed verification gates production promotion. Defaults (MARK-16): training from each market's first label through 2014-12-31, test 2015-01-01 through 2020-12-31, verification from 2021-01-04 (§2.1). Scope v0.6 §4 states the same segments.
 - **Operations** run unattended under a versioned policy. The Reviewer agent checks candidates, and the verifier and deployment service enforce the release gates. Chuan owns policy changes. This supersedes the per-promotion approval and Chuan-only hold-out access in the original MARK-8 description.
-- **Flexible defaults** The initial horizon remains 21 NYSE trading sessions or 30 BTC calendar days. Split dates, supported horizons, trial budgets, and thresholds are configurable in the evaluation policy and fixed during a run. The first market remains `US_EQ`, with equal weighting as MARK-2 adds eligible markets. The data budget is $0.
-- **Scope conflict** Scope v0.2 specifies pre-2015 headline estimator selection (§3) and a 2015+ hold-out (§4, including C1 and C4). MARK-8 proposes selection on the designated test window and sealed verification from 2021. MARK-7 needs to reconcile those rules before a v1 release can claim conformity to both specs. Scope v0.2 supplies the three-state HMM, data series and A–D success criteria. [Market Regime v1 Scope and Regime Taxonomy](mention://doc/91dccd05-74db-4983-bbb3-d31d99f9612e)
+- **Flexible defaults** The initial horizon remains 21 NYSE trading sessions. Split dates, supported horizons, trial budgets, and thresholds are configurable in the evaluation policy and fixed during a run. The first market remains `US_EQ`, with equal weighting as MARK-2 adds eligible markets. The data budget is $0.
+- **Scope alignment (resolved in MARK-16).** Scope v0.6 selects the headline estimator on pre-2015 data (this spec's training segment), judges C1–C4 on 2015-01-01 to 2020-12-31 (this spec's test segment), and leaves 2021-01-04 to 2026-12-11 to sealed verification (§2.5). The v1 verdict is the first test scoring of the frozen epoch-0 baseline. Later test results are selection evidence.
 
 ## 1. Scorecard
 
@@ -21,8 +21,8 @@ The system pre-registers and tests changes to published per-regime return foreca
 | Symbol | Meaning                                                                                                              |
 | ------ | -------------------------------------------------------------------------------------------------------------------- |
 | *m*    | Market. The loop set starts as {`US_EQ`}.                                                                            |
-| *t*    | Run date: the NYSE trading day. `BTC` uses its latest completed UTC day (scope spec §1).                             |
-| *h*    | Horizon: 21 trading days, or 30 calendar days for `BTC` (scope spec §3, **ASSUMPTION** initial configurable default) |
+| *t*    | Run date: the NYSE trading day.                                                                                      |
+| *h*    | Horizon: 21 trading days (scope spec §3, **ASSUMPTION** initial configurable default)                                 |
 | *y\_t* | Realised forward log return from the *t*+1 close over *h*. It is actionable at *t*+1, as in scope spec C4.           |
 | *K\_t* | The forward windows that had fully elapsed by *t*: `{s : s+1+h ≤ t}`                                                 |
 | *L\_t* | Published label for *t* (filtered probabilities, persistence rule). It is never smoothed.                            |
@@ -63,7 +63,7 @@ Guardrails are evaluated per loop market on the windows listed below. Verificati
 
 | ID  | Metric (scope spec v0.2 §4)                                                                                                                        | Threshold                                                | Window                                                                                          |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| G1  | Episodes: A1 GFC, A2 COVID, A4 2013 and 2017, A5 `OIL`                                                                                             | As in scope spec §4                                      | Visible. A3 (2022) and A6 (BTC 2022) are scored on initial verification for applicable markets. |
+| G1  | Episodes: A1 GFC, A2 COVID, A4 2013 and 2017, A5 `OIL`                                                                                             | As in scope spec §4                                      | Visible. A3 (2022) is scored on initial verification for applicable markets. |
 | G2  | Stability B1–B4: mean and max label changes per year, median duration, share of regimes &lt; 5 days                                                | ≤ 12; ≤ 24; ≥ 15 days; ≤ 10%                             | Visible                                                                                         |
 | G3  | Robustness: each tunable scalar ±10%, or the adjacent grid point (e.g. the 0.6 switch threshold, the 3-close rule)                                 | G1 and G2 still pass, and median ΔRFS\_test ≥ 0          | Test                                                                                            |
 | G4  | Seed robustness B5. Refit stability: label agreement between consecutive monthly refits over the prior 36 months.                                  | ≥ 95%; ≥ 0.85 (**ASSUMPTION**)                           | Visible                                                                                         |
@@ -95,8 +95,8 @@ Guardrails are evaluated per loop market on the windows listed below. Verificati
 - **Label structure:** frequencies, transition matrix, durations, agreement and confusion against the champion, the ambiguous share, and confidence ECE.
 - **Crisis timing:** from peak to the first `TURBULENT` label, and from exit to trough.
 - **Reported episodes:**
-   - visible: 2000–02, 2011, 2015–16, 2018
-   - initial verification: the 2025 tariff shock, plus the non-gating `GOLD`, `USD` and `COMMOD` windows
+   - visible: 2000–02, 2011, 2015–16, 2018 and the non-gating `GOLD`, `USD` and `COMMOD` windows that end by 2020-12-31 (scope §4)
+   - sealed verification only: `USD` in 2022 and the 2025 tariff shock
 - **C4 strategy:** CAGR, volatility, Sortino, Calmar, switch costs, and the probabilistic Sharpe ratio (Bailey &amp; López de Prado 2012, *J. Risk* 15(2)).
 - **Model facts:** parameter count and runtime.
 
@@ -105,29 +105,29 @@ Guardrails are evaluated per loop market on the windows listed below. Verificati
 ### 2.1 Chronological data split
 
 
-| Segment          | Initial US\_EQ dates                        | Use and access                                                                                                                          |
+| Segment          | v1 dates (all six markets)                  | Use and access                                                                                                                          |
 | ---------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Warm-up          | Available history through 1989              | Point-in-time HMM initialisation. Excluded from scores.                                                                                 |
-| **Training**     | 1990-01-02 through 2005-12-30               | Fit and explore. Proposers and Engineers can inspect data and trial details.                                                            |
-| **Test**         | 2006-01-03 through 2020-12-31               | Rank pre-registered variants and advance the test champion. The loop receives test scorecards and treats this as reused selection data. |
+| Warm-up          | Each input's first observation (2000) to the first 5-year fit (scope §2) | Point-in-time HMM initialisation. Excluded from scores. |
+| **Training**     | First label (2005-02-02) through 2014-12-31 | Fit and explore. Proposers and Engineers can inspect data and trial details.                                                            |
+| **Test**         | 2015-01-02 through 2020-12-31               | Score the frozen epoch-0 baseline once for the v1 verdict. Later, rank pre-registered variants and advance the test champion using test scorecards as selection evidence. |
 | **Verification** | Initial block 2021-01-04 through 2026-12-11 | Sealed historical replay. One frozen candidate and comparator per block. Later blocks use forward shadow forecasts.                     |
 
 
-**ASSUMPTION** Initial dates are configurable defaults. The testing loader cuts off all raw series at 2020-12-31. Market boundaries use the first and last eligible sessions on the local calendar, including 2021-01-01 for a 24/7 market if eligible. **ASSUMPTION** Require 252 eligible forecast origins in each applicable historical segment as an initial coverage floor. Short-history markets can produce diagnostics before entering the aggregate comparison. Register and report coverage exclusions before candidate scoring.
+The v1 split applies to all six markets. The testing loader cuts off all raw series at 2020-12-31. Market boundaries use the first and last eligible sessions on the NYSE calendar, so the first test session is 2015-01-02. Research scores, reports and logs stop at 2020-12-31. 'Full window' means first label through 2020-12-31. **ASSUMPTION** Require 252 eligible forecast origins in each applicable historical segment as an initial coverage floor. Short-history markets can produce diagnostics before entering the aggregate comparison. Register and report coverage exclusions before candidate scoring.
 
 Pre-register the universe, source manifests, horizon, segment boundaries, coverage floors, gates, budgets and harness version in the evaluation policy. Validate the boundaries per calendar and score each pair on the same policy. Archive previous results with their policy hash. Changes require Chuan's approval outside routine runs. A horizon change also updates target construction, purging, coverage and horizon-dependent success criteria before use. A finalized verification block stays spent under future policies.
 
 ### 2.2 Walk-forward and boundary purging
 
-- Refit monthly on an expanding point-in-time window under the frozen policy. Candidate and comparator see the same available inputs and score on the same dates. Completed test observations may feed later automatic walk-forward refits according to the pre-registered rule. Candidate design and parameter selection stay frozen within each trial.
-- An eligible target starts and ends inside its assigned segment. Purge boundary-crossing outcomes and any training labels whose end timestamp is after the applicable fit timestamp. Trailing features can use earlier history. With the US\_EQ default, the final 22 sessions have outcomes beyond the segment end. Apply the same timestamp rule to forward verification and scope return tests.
+- Refit monthly on an expanding point-in-time window under the frozen policy. Candidate and comparator see the same available inputs and score on the same dates. Matured outcomes may feed later expanding estimates and automatic walk-forward refits under the pre-registered rules. The headline estimator, thresholds, costs and scoring rules are frozen before the first test scoring of the baseline. Candidate design and parameter selection stay frozen within each trial.
+- An origin is eligible only when it and its whole target lie inside the same segment. Purge boundary-crossing outcomes and any training labels whose end timestamp is after the applicable fit timestamp. Trailing features can use earlier history. With the v1 horizon, the final 22 NYSE sessions have outcomes beyond the segment end. Apply the same timestamp rule to forward verification and scope return tests.
 - Use effective availability timestamps and released vintages where available. A content hash identifies a snapshot. Record source-vintage gaps and bar features with unverifiable inputs from promotion. Register each market and instrument mapping as of eligibility, including missing or discontinued series. The Reviewer audits those exclusions for survivorship bias.
 
 ### 2.3 Trial ledger
 
 - **Format:** an append-only `trials.jsonl` with one record per training or test run. Verification keeps its own restricted audit log. A correction is a new record with `supersedes` set; nothing is ever edited.
 - **Artefacts:** each trial stores its daily series (date, market, label, probabilities, `m_t`, `s_t`, y, and the three CRPS values) so that PBO and the deflation can be recomputed at any time.
-- **The trial count N** is the number of test records with a computed primary in the same test data family. Count prior variants on overlapping windows, including across horizons, data revisions and market additions that reuse test history.
+- **The trial count N** includes both epoch-0 estimator trials on training and the test records with a computed primary in the same test data family. Count prior variants on overlapping windows, including across horizons, data revisions and market additions that reuse test history.
    - It **never resets** between epochs. A fresh count requires previously unseen, disjoint test data under a new policy. Estimate the reference z distribution from comparable trials under the active policy.
    - Deduplicate the same candidate artifact, config, scoring policy and data snapshot. A new comparator can generate a new ledger row without adding an identical candidate to N.
    - A trial later marked INVALID still counts.
@@ -214,18 +214,18 @@ The candidate C is compared with the test champion K on common scored days. The 
 
 If a losing candidate is reconsidered, rerun it against the new champion. Deduplicate identical model evaluations when counting selection trials.
 
-**Epoch 0.** Use the MARK-3 HMM as the test reference. Choose its headline estimator by test RFS from the two registered estimators. Count both trials. The estimator-selection conflict with scope is recorded in §0.
+**Epoch 0.** Use the MARK-3 HMM as the test reference. Choose its headline estimator per market by training RFS from the two registered estimators, and freeze it before any test scoring. Count both trials. Both estimators use the same HMM band `s_t` (§1.1), so the proper score compares their point estimates.
 
 ### Automated production gate
 
 Nominate the current reviewer-approved test champion at the scheduled cutoff if its artifact differs from the incumbent. Freeze the exact candidate and incumbent artifacts. The verifier applies the following checks in order.
 
-1. Confirm the reserved block, artifacts, leakage verdict and signed policy. Require sufficient point-in-time coverage and all applicable integrity and absolute release criteria. Evaluate A3 and A6 on the historical block where the corresponding market is eligible. Named episodes outside a forward block are recorded as out of window. Use 20 trading days of production-like shadow logs for operational freshness. A US\_EQ-only evaluation supports a US\_EQ rollout while the seven-market scope check remains pending. For C4, use both the frozen pre-verification history and assigned verification block as required by scope. The research ratchet applies to test selection only.
+1. Confirm the reserved block, artifacts, leakage verdict and signed policy. Require sufficient point-in-time coverage and all applicable integrity and absolute release criteria. Evaluate A3 on the historical block where the corresponding market is eligible. Named episodes outside a forward block are recorded as out of window. Use 20 trading days of production-like shadow logs for operational freshness. A US\_EQ-only evaluation supports a US\_EQ rollout while the six-market scope check remains pending. For the C4 release gate, the verifier uses both the frozen pre-verification history and the assigned verification block. The v1 C4 verdict uses the research windows defined in scope §4. The research ratchet applies to test selection only.
 2. Require `ΔRFS_verification ≥ δ_min` with a one-sided 95% stationary-block bootstrap lower bound above zero. Use common score dates, fixed bootstrap settings and the frozen candidate–incumbent pair. **ASSUMPTION** This is the initial practical and statistical release hurdle. A missing or degenerate estimate waits for the next opportunity.
 3. Require PBO ≤ 0.3 when at least eight comparable test trials exist. Below that count, record `NOT_ESTIMABLE` and rely on the verification gate.
 4. Publish a signed decision. Deploy a verified candidate by swapping the registry pointer against the expected incumbent with the frozen artifact hash. Score and deploy that exact artifact. If the incumbent changed during shadow verification, record a stale comparison and keep the current production version.
 
-**ASSUMPTION** For first release, use the no-regime forecast as the RFS comparator and require the same release gates, including positive skill. A failed first release leaves the baseline available for research and the release state pending. Resolve the conflicting scope rules through MARK-7 before enabling production promotions for v1. Once the policy is active, each release is fully unattended.
+**ASSUMPTION** For first release, use the no-regime forecast as the RFS comparator and require the same release gates, including positive skill. A failed first release leaves the baseline available for research and the release state pending. Once the policy is active, each release is fully unattended.
 
 **Version and rollback.** Research champions carry artifact and config hashes. Production uses `mr-vMAJOR.MINOR.PATCH`. A taxonomy or universe change requires a scope revision. Minor versions are verified model promotions, and patches are data corrections recorded with a new snapshot. The deployment registry records policy, candidate, prior version, verification receipt, artifact hash and timestamps. Promotion and rollback are idempotent and preserve published history. The Engineer's runner automatically restores the prior version after two consecutive operational failures in a new release's first 20 live sessions and records the cause. Performance alerts go to the restricted report and pause new releases when an integrity gate fails.
 
@@ -343,7 +343,7 @@ The v1 report shows improvement only when scores support it. Test champion gains
 
 ## 7. Questions for Chuan
 
-- **MARK-7 alignment.** Should the scope revision apply test-window estimator selection and the 2021 verification start to C1 and C4? MARK-8 uses those defaults. This affects the initial production go-live policy.
+- **MARK-7 alignment.** **Answered (MARK-16):** no. Selection uses training (pre-2015), C1 and C4 are judged on test (2015–2020), and verification starts on 2021-01-04.
 - **Rollout ownership.** Who owns the unattended orchestration and release wiring once MARK-4 ships the event and verifier contracts? The research and one-command harness deliverables can proceed.
 
 ## Handoff

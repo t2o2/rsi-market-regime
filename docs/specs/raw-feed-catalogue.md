@@ -10,7 +10,7 @@ Chuan asked for a wide range of feeds to use as raw material, plus macro series 
 
 **v0.2: Europe and Japan removed for now.** At Chuan's request, every European and Japanese feed is out of v1: the equity indices (Euro Stoxx 50, STOXX 600, DAX, CAC 40, FTSE 100, SMI, Nikkei 225, TOPIX via `1306.T`/`EWJ`), the government curves (German Bund 10y, euro-area AAA 10y, JGB 1y–40y) and the ECB EUR-cross rates. The USD major pairs, EURUSD and USDJPY included, stay in section D as FX inputs. Global aggregates (MSCI World, ACWI) stay too, although Europe and Japan make up a large share of them. The v0.1 entries are in this doc's history if they come back.
 
-**Role of the library.** Store the library point-in-time beside the seven labelled markets. The sleeves in §A.1 get return expectations conditioned on the published `US_EQ` label. The other feeds serve as inputs or benchmarks.
+**Role of the library.** Store the library point-in-time beside the six labelled markets. The sleeves in §A.1 get return expectations conditioned on the published `US_EQ` label. The other feeds serve as inputs or benchmarks.
 
 **Window:** all feeds are ingested from **2000-01-01**, the start Chuan set on MARK-2, or from their first print if later.
 
@@ -113,14 +113,6 @@ Use `IWM` for the small-cap forecast because it reflects fund distributions and 
 
 **Futures roll caveat:** these feeds carry the same roll jumps. MARK-2 solved that for gold by switching to a downloaded spot export (see §1 of the scope spec), not by verifying a futures splice, so the caveat still applies to every other futures feed here: use them only as ratios (e.g. copper/gold) or as returns with roll dates excluded. Raw levels must not feed returns.
 
-## F. Crypto
-
-
-| Feed     | Source / ID                                                            | From              |
-| -------- | ---------------------------------------------------------------------- | ----------------- |
-| Ethereum | Coin Metrics `eth` `PriceUSD` (primary), Yahoo `ETH-USD` (cross-check) | 2015-08 / 2017-11 |
-
-
 ## G. Deferred (point-in-time problems)
 
 `NFCI`, `ANFCI`, `STLFSI4`, `ICSA`, `CFNAI` and the Fed net-liquidity combination are revised after publication. They need ALFRED vintages, or the backtest leaks future information. They are not in v1. `SAHMREALTIME` is real-time-safe, but monthly; it may be added. `USREC` is used only to score the backtest, never as an input.
@@ -132,11 +124,11 @@ Use `IWM` for the small-cap forecast because it reflects fund distributions and 
 - **Staleness.** Each feed has a maximum allowed age: 3 business days for daily feeds, 10 for weekly feeds. A feed past its limit fails loudly. Any output that depends on it is withheld for *t*. Nothing is forward-filled beyond the limit.
 - **Local holidays.** A market that is closed on *t* keeps its last print, which counts against the staleness limit. This is not a forward fill: the record keeps the original observation date.
 - **Currency.** Feeds are stored in their quote currency, exactly as published. USD-translated returns are derived from the stored FX, and each derived series carries the name of the conversion it used.
-- **Data quality.** The same loud gap, staleness and schema-drift checks as MARK-2, plus a cross-check wherever a second source exists (Coin Metrics vs. Yahoo ETH).
+- **Data quality.** The same loud gap, staleness and schema-drift checks as MARK-2, plus a cross-check wherever a second source exists.
 
 ## How the library is used in v1 (ASSUMPTION, pending Chuan)
 
-1. **Dashboard "global and macro backdrop" panel.** It shows world equity, curve, policy, vol, FX and commodity readings next to the seven labels.
-2. **Challenger return estimator.** Each market's forward 1-month return is regressed on its regime plus a small set of library features. MARK-4 scores it with test C1. It ships only for markets where it beats the other two estimators.
-   - **Selection discipline:** candidate features are chosen and frozen using data **before 2015-01-01** only. The number of candidates tried is reported, and the 2015+ hold-out is never used to pick features.
+1. **Dashboard "global and macro backdrop" panel.** It shows world equity, curve, policy, vol, FX and commodity readings next to the six labels.
+2. **Challenger return estimator.** Each market's forward 1-month return is regressed on its regime plus a small set of library features. After the frozen baseline's v1 verdict, MARK-4 scores the challenger with test-window C1 as selection evidence. The challenger is eligible to ship only for markets where it beats both registered estimators on that measure and clears the evaluation loop's release gates.
+   - **Selection discipline:** candidate features are chosen and frozen using data **before 2015-01-01** only. Report the number of candidates tried. The 2015-01-01 to 2020-12-31 judgment window is never used to pick features, and the sealed window (2021-01-04 to 2026-12-11) is never read.
 3. **Not HMM inputs in v1.** Extra dimensions make the 3-state fits unstable (test B5) and the states hard to name. This is unchanged from v0.2.
