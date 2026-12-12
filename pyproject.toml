@@ -9,6 +9,7 @@ requires-python = ">=3.11"
 dependencies = [
     "numpy>=2.4.6",
     "pandas-market-calendars>=5.7.1,<6",
+    "pyarrow>=26.0.1",
 ]
 
 [dependency-groups]
@@ -17,6 +18,7 @@ dev = ["pytest>=8,<10"]
 [project.scripts]
 market-regime-ingest = "market_regime.cli:main"
 market-regime-classify = "market_regime.classify:main"
+market-regime-signal = "market_regime.signal:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

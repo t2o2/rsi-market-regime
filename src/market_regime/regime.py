@@ -22,7 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 
 import numpy as np
 
@@ -165,13 +165,26 @@ class Record:
     model_version: str
     fit_date: date
 
-    # MARK-5 owns these two, because both come from the latest MARK-4 report.
-    # They are listed so the contract is complete, and never guessed here.
-    # headline_estimator: str | None
-    # forecast_validated: bool | None
+    # MARK-5 owns these three: they describe the publication, not the model, so
+    # `label_market` leaves them unset and `signal.stamp` fills them in.
+    # `headline_estimator` and `forecast_validated` come from the latest MARK-4
+    # report, which does not exist yet; they are never guessed here.
+    headline_estimator: str | None = None
+    forecast_validated: bool | None = None
+    published_at: datetime | None = None
 
 
-FIELDS = tuple(Record.__dataclass_fields__)
+# Spec §3's field order, which is what the published files use. It is written out
+# rather than read off the dataclass because a dataclass has to put defaults last,
+# and §3 orders the three publication fields differently.
+FIELDS = (
+    "as_of_date", "market", "label", "confidence", "ambiguous",
+    "p_bull", "p_bear", "p_turbulent", "days_in_regime", "previous_label",
+    "exp_ret_1m", "ret_1m_p10", "ret_1m_p90", "hist_ret_1m_label", "hist_n_label",
+    "headline_estimator", "forecast_validated", "horizon_days", "close",
+    "model_version", "fit_date", "published_at",
+)
+assert set(FIELDS) == set(Record.__dataclass_fields__), "FIELDS must cover the record"
 
 
 @dataclass

@@ -1,0 +1,463 @@
+"""Publish the daily regime signal: ``latest.json`` and the append-only history.
+
+Spec §3 fixes the output form: one machine-readable record per market and date,
+in ``latest.json`` for the current session and in ``history.csv`` /
+``history.parquet`` for the whole published record. This module owns the second
+half of that contract — the files, their types, and what a rerun may and may not
+change. The labels themselves come from :mod:`market_regime.regime`.
+
+Three rules decide the behaviour here, and each has a test:
+
+- **Published history is never edited in place.** A row that is already out
+  keeps its values and its ``published_at``. A daily run appends the sessions it
+  has not published yet and touches nothing else.
+- **A recompute is a new ``model_version``.** If a run would produce different
+  values for a row already published under the *same* model version, the input
+  changed underneath a fixed model. That is a loud stop, not a silent rewrite:
+  bump ``regime.MODEL_RELEASE`` so the recompute is its own version and both
+  stay in the file, or publish into a fresh ``--out-dir``.
+- **Nothing is published before its data is final.** A session is eligible only
+  once its 19:00 New York cutoff has passed, the same rule ingestion uses.
+
+``published_at`` is when the row entered the published files, not the session it
+describes. A first backfill therefore stamps the whole history with one
+timestamp, and that is the honest reading: nobody could have read those rows
+earlier. A row-level vintage of *inputs* is a separate problem (see the README's
+reproducibility note) and is not claimed here.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import sys
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from .calendars import PUBLICATION_CUTOFF, last_completed_session
+from .classify import selection
+from .regime import (
+    BTC,
+    DEFAULT_CONFIG,
+    FIELDS,
+    MARKET_BY_NAME,
+    Config,
+    MarketLabels,
+    MarketSpec,
+    Record,
+    label_market,
+    load_observations,
+)
+from .sources import DataError
+from .storage import CsvStore
+
+# Bumped when the layout of the files below changes shape, so a consumer (MARK-6)
+# can refuse a version it does not know.
+SCHEMA_VERSION = 1
+
+DEFAULT_DATA_DIR = Path("data/raw")
+DEFAULT_OUT_DIR = Path("output")
+LATEST = "latest.json"
+HISTORY_CSV = "history.csv"
+HISTORY_PARQUET = "history.parquet"
+FILES = (HISTORY_PARQUET, HISTORY_CSV, LATEST)
+
+# The two fields MARK-4 owns. Until it publishes an evaluation report there is no
+# estimator to name and nothing has been validated, so they are published as
+# unset and false. That is not a claim the estimate failed: it is the absence of
+# a verdict, and ``latest.json``'s notes say so.
+UNVALIDATED_ESTIMATOR = None
+UNVALIDATED_FLAG = False
+
+# Exactly the nullable columns of ``_SCHEMA``: reading is as strict as writing, so
+# an empty cell in a hand-edited history fails loudly instead of turning into None.
+_NULLABLE = frozenset(("previous_label", "hist_ret_1m_label", "headline_estimator", "close", "published_at"))
+_DATE_FIELDS = frozenset(("as_of_date", "fit_date"))
+_INT_FIELDS = frozenset(("days_in_regime", "hist_n_label", "horizon_days"))
+_BOOL_FIELDS = frozenset(("ambiguous", "forecast_validated"))
+_TEXT_FIELDS = frozenset(("market", "label", "previous_label", "headline_estimator", "model_version"))
+
+_SCHEMA = pa.schema(
+    [
+        pa.field("as_of_date", pa.date32(), nullable=False),
+        pa.field("market", pa.string(), nullable=False),
+        pa.field("label", pa.string(), nullable=False),
+        pa.field("confidence", pa.float64(), nullable=False),
+        pa.field("ambiguous", pa.bool_(), nullable=False),
+        pa.field("p_bull", pa.float64(), nullable=False),
+        pa.field("p_bear", pa.float64(), nullable=False),
+        pa.field("p_turbulent", pa.float64(), nullable=False),
+        pa.field("days_in_regime", pa.int64(), nullable=False),
+        pa.field("previous_label", pa.string(), nullable=True),
+        pa.field("exp_ret_1m", pa.float64(), nullable=False),
+        pa.field("ret_1m_p10", pa.float64(), nullable=False),
+        pa.field("ret_1m_p90", pa.float64(), nullable=False),
+        pa.field("hist_ret_1m_label", pa.float64(), nullable=True),
+        pa.field("hist_n_label", pa.int64(), nullable=False),
+        pa.field("headline_estimator", pa.string(), nullable=True),
+        pa.field("forecast_validated", pa.bool_(), nullable=False),
+        pa.field("horizon_days", pa.int64(), nullable=False),
+        pa.field("close", pa.float64(), nullable=True),
+        pa.field("model_version", pa.string(), nullable=False),
+        pa.field("fit_date", pa.date32(), nullable=False),
+        pa.field("published_at", pa.timestamp("us", tz="UTC"), nullable=False),
+    ]
+)
+assert tuple(field.name for field in _SCHEMA) == FIELDS, "the parquet schema must follow spec §3"
+
+
+@dataclass(frozen=True)
+class Run:
+    """One publication: what went out, and what was left out."""
+
+    as_of: date
+    published_at: datetime
+    model_version: str
+    records: list[Record]
+    withheld: list[tuple[str, str]]
+    notes: list[str]
+    added: int
+
+    @property
+    def exit_code(self) -> int:
+        return int(bool(self.withheld))
+
+
+def label_all(
+    store: CsvStore,
+    specs: tuple[MarketSpec, ...] | list[MarketSpec],
+    as_of: date,
+    *,
+    config: Config = DEFAULT_CONFIG,
+) -> tuple[list[MarketLabels], list[tuple[str, str]]]:
+    """Label every market, keeping the failures instead of stopping at the first."""
+    published: list[MarketLabels] = []
+    failures: list[tuple[str, str]] = []
+    for spec in specs:
+        try:
+            built, closes, notes = load_observations(store, spec, as_of)
+            published.append(label_market(spec, built, closes, config=config, notes=notes))
+        except DataError as exc:
+            failures.append((spec.market, str(exc)))
+    return published, failures
+
+
+def stamp(labels: MarketLabels, published_at: datetime, model_version: str) -> list[Record]:
+    """Stamp a labelled run as published at one instant."""
+    return [
+        replace(
+            record,
+            headline_estimator=UNVALIDATED_ESTIMATOR,
+            forecast_validated=UNVALIDATED_FLAG,
+            model_version=model_version,
+            published_at=published_at,
+        )
+        for record in labels.records
+    ]
+
+
+# --- serialisation -------------------------------------------------------
+
+
+def text(value) -> str:
+    """One field as it appears in ``history.csv`` — JSON-compatible scalars."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float):
+        return repr(value)
+    if isinstance(value, datetime):
+        return value.astimezone(UTC).isoformat()
+    return str(value)
+
+
+def row(record: Record) -> dict[str, str]:
+    """A record's published form, so writing and comparing agree exactly."""
+    return {name: text(getattr(record, name)) for name in FIELDS}
+
+
+def _parse(name: str, cell: str):
+    if cell == "":
+        if name in _NULLABLE:
+            return None
+        raise ValueError(f"{name} is empty")
+    if name in _DATE_FIELDS:
+        return date.fromisoformat(cell)
+    if name == "published_at":
+        return datetime.fromisoformat(cell)
+    if name in _BOOL_FIELDS:
+        if cell not in ("true", "false"):
+            raise ValueError(f"{name} is not a boolean: {cell!r}")
+        return cell == "true"
+    if name in _INT_FIELDS:
+        return int(cell)
+    if name in _TEXT_FIELDS:
+        return cell
+    return float(cell)
+
+
+def read_history(path: Path) -> list[Record]:
+    """Read a published ``history.csv``, refusing anything but the exact schema."""
+    if not path.exists():
+        return []
+    records: list[Record] = []
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.reader(handle, strict=True)
+        header = tuple(next(reader, []))
+        if header != FIELDS:
+            raise DataError(f"{path} schema drift: unexpected history columns")
+        try:
+            for cells in reader:
+                if len(cells) != len(FIELDS):
+                    raise ValueError(f"expected {len(FIELDS)} cells, found {len(cells)}")
+                records.append(Record(**{name: _parse(name, cell) for name, cell in zip(FIELDS, cells)}))
+        except (csv.Error, ValueError) as exc:
+            raise DataError(f"{path} row {reader.line_num}: {exc}") from exc
+    return records
+
+
+def merge_history(computed: list[Record], existing: list[Record]) -> tuple[list[Record], int]:
+    """Append the rows that are new; refuse to move a row already published.
+
+    A row is identified by ``(as_of_date, market, model_version)``. ``published_at``
+    is not part of the comparison: a recompute naturally stamps a new time, and it
+    never makes a published row newer than it is.
+    """
+    def key(record: Record) -> tuple[date, str, str]:
+        return (record.as_of_date, record.market, record.model_version)
+
+    published = {key(record): record for record in existing}
+    for record in computed:
+        previous = published.get(key(record))
+        if previous is None:
+            continue
+        before, after = row(previous), row(record)
+        before.pop("published_at"), after.pop("published_at")
+        if before != after:
+            raise DataError(
+                f"{record.as_of_date} {record.market} was already published under model version "
+                f"{record.model_version} and the recompute disagrees with it. Published history is "
+                f"point-in-time: bump MODEL_RELEASE in regime.py so the recompute is a new version, "
+                f"or publish into a fresh --out-dir. Nothing was written."
+            )
+    added = [record for record in computed if key(record) not in published]
+    # Deterministic order, so a rerun is a byte-for-byte no-op and a diff shows
+    # only what really moved.
+    merged = sorted(existing + added, key=key)
+    return merged, len(added)
+
+
+# --- files ---------------------------------------------------------------
+
+
+def _temporary(path: Path) -> Path:
+    handle = NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}-", delete=False)
+    handle.close()
+    return Path(handle.name)
+
+
+def write_history(records: list[Record], directory: Path) -> None:
+    """Rewrite both history files from the merged rows, each one atomically."""
+    directory.mkdir(parents=True, exist_ok=True)
+    csv_path, parquet_path = directory / HISTORY_CSV, directory / HISTORY_PARQUET
+
+    temporary = _temporary(csv_path)
+    try:
+        with temporary.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=FIELDS, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(row(record) for record in records)
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary.replace(csv_path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+    table = pa.Table.from_pylist(
+        [{name: getattr(record, name) for name in FIELDS} for record in records], schema=_SCHEMA
+    )
+    temporary = _temporary(parquet_path)
+    try:
+        pq.write_table(table, temporary)
+        temporary.replace(parquet_path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _json(value):
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    return value
+
+
+def envelope(run: Run) -> dict:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "as_of_date": run.as_of.isoformat(),
+        "published_at": run.published_at.isoformat(),
+        "model_version": run.model_version,
+        "records": [{name: _json(getattr(record, name)) for name in FIELDS} for record in run.records],
+        "withheld": [{"market": market, "reason": reason} for market, reason in run.withheld],
+        "notes": run.notes,
+    }
+
+
+def write_latest(run: Run, directory: Path) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    destination = directory / LATEST
+    temporary = _temporary(destination)
+    try:
+        with temporary.open("w", encoding="utf-8") as handle:
+            json.dump(envelope(run), handle, indent=2, allow_nan=False)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+# --- the run --------------------------------------------------------------
+
+
+def run_notes(
+    specs: tuple[MarketSpec, ...] | list[MarketSpec],
+    labelled: list[MarketLabels],
+    withheld: list[tuple[str, str]],
+) -> list[str]:
+    """Standing caveats a consumer should read next to the records."""
+    notes: list[str] = []
+    if BTC.market not in {spec.market for spec in specs}:
+        notes.append(
+            f"{BTC.market}: not ingested (MARK-2 retired the series), so spec §1's seven markets "
+            f"publish as six"
+        )
+    notes.append(
+        "forecast: headline_estimator is unset and forecast_validated is false because MARK-4 has "
+        "published no evaluation report; the estimate is unvalidated, not rejected"
+    )
+    for labels in labelled:
+        notes.extend(labels.notes)
+    notes.extend(f"{market}: withheld, {reason}" for market, reason in withheld)
+    return notes
+
+
+def publish(
+    store: CsvStore,
+    directory: Path,
+    specs: tuple[MarketSpec, ...] | list[MarketSpec],
+    *,
+    as_of: date,
+    now: datetime,
+    config: Config = DEFAULT_CONFIG,
+    model_version: str | None = None,
+    write: bool = True,
+) -> Run:
+    """Label every market for ``as_of`` and publish the signal files."""
+    if now.utcoffset() is None:
+        raise ValueError("now must include a timezone")
+    cutoff = last_completed_session(now)
+    if as_of > cutoff:
+        raise DataError(
+            f"{as_of} is not a completed session: the "
+            f"{PUBLICATION_CUTOFF.strftime('%H:%M')} New York cutoff has not passed "
+            f"(latest completed session: {cutoff})"
+        )
+    labelled, withheld = label_all(store, specs, as_of, config=config)
+    published_at = now.astimezone(UTC)
+    version = model_version or config.model_version
+    computed = [stamp(labels, published_at, version) for labels in labelled]
+    # latest.json is one record per market: the market's own most recent labelled
+    # session, which for a sparse feed such as Brent can trail the run's session
+    # (spec §1: a date with no print is not filled).
+    records = [max(rows, key=lambda record: record.as_of_date) for rows in computed if rows]
+    merged, added = merge_history(
+        [record for rows in computed for record in rows], read_history(directory / HISTORY_CSV)
+    )
+    run = Run(
+        as_of=as_of,
+        published_at=published_at,
+        model_version=version,
+        records=records,
+        withheld=withheld,
+        notes=run_notes(specs, labelled, withheld),
+        added=added,
+    )
+    if write:
+        write_history(merged, directory)
+        # latest.json last: it is the pointer, so a reader never sees it before
+        # the history it describes.
+        write_latest(run, directory)
+    return run
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Publish the daily regime signal: latest.json plus history.csv and history.parquet."
+    )
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
+    parser.add_argument("--markets", help=f"comma-separated subset of {', '.join(MARKET_BY_NAME)}")
+    parser.add_argument(
+        "--as-of", type=date.fromisoformat, help="last session to publish; defaults to the last completed NYSE session"
+    )
+    parser.add_argument("--no-write", action="store_true", help="print the summary without writing files")
+    args = parser.parse_args(argv)
+
+    try:
+        chosen = selection(args.markets)
+    except ValueError as exc:
+        parser.error(str(exc))
+    now = datetime.now(UTC)
+    cutoff = last_completed_session(now)
+    as_of = args.as_of or cutoff
+    if as_of > cutoff:
+        parser.error(
+            f"--as-of {as_of} is not a completed session "
+            f"(the {PUBLICATION_CUTOFF.strftime('%H:%M')} New York cutoff has not passed; "
+            f"latest is {cutoff})"
+        )
+
+    specs = [MARKET_BY_NAME[name] for name in chosen]
+    try:
+        run = publish(
+            CsvStore(args.data_dir),
+            args.out_dir,
+            specs,
+            as_of=as_of,
+            now=now,
+            write=not args.no_write,
+        )
+    except DataError as exc:
+        print(f"signal failed: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"as of {run.as_of}, model {run.model_version}: {len(run.records)} market(s) published, "
+        f"{len(run.withheld)} withheld, {run.added} new row(s) in the history"
+    )
+    for record in run.records:
+        print(
+            f"  {record.market:8} {record.label:9} confidence {record.confidence:.3f}"
+            f"{' (ambiguous)' if record.ambiguous else ''}  "
+            f"1m {record.exp_ret_1m:+.4f} [{record.ret_1m_p10:+.4f}, {record.ret_1m_p90:+.4f}]"
+        )
+    for note in run.notes:
+        print(f"note: {note}")
+    for market, reason in run.withheld:
+        print(f"{market}: withheld, {reason}", file=sys.stderr)
+    if not args.no_write:
+        print(f"wrote {', '.join(str(args.out_dir / name) for name in FILES)}")
+    return run.exit_code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

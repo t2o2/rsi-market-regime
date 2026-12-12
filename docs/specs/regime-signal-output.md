@@ -1,0 +1,102 @@
+# Regime signal — published output contract
+
+> Implements spec §3 "Output form (MARK-5)" of [`v1-scope-and-regime-taxonomy.md`](v1-scope-and-regime-taxonomy.md). The taxonomy, labels and estimator definitions live there; this file fixes the files, the field types and what a rerun may change.
+
+**Status:** implemented · **Owner:** Chuan Bai · **Project:** Market Regime v1 · **Version:** 1 (2026-12-12)
+
+The signal is produced by `market-regime-signal` (`src/market_regime/signal.py`). Each run writes three files into an output directory and prints a one-line summary. Nothing is served over HTTP and nothing is pushed anywhere; these files are the product.
+
+```sh
+uv run market-regime-ingest update --data-dir data/raw/v04
+uv run market-regime-signal --data-dir data/raw/v04 --out-dir output
+```
+
+## Files
+
+| File | Contents |
+|---|---|
+| `latest.json` | This run's signal: one record per market, plus which markets were withheld and why |
+| `history.csv` | Every row ever published, in publish order, one row per `(as_of_date, market, model_version)` |
+| `history.parquet` | The same rows with typed columns (dates, timestamps, booleans) |
+
+The output directory is gitignored (`/output/`). `history.csv` is the authoritative copy: it is read back on every run to enforce the append-only rules below, and `history.parquet` is regenerated from the merged rows each time. If the two ever disagree because of a tool that rewrote one of them, the next run restores the parquet from the CSV.
+
+Files are written through a temporary file in the same directory and an atomic `os.replace`, in the order `history.parquet`, `history.csv`, `latest.json`. A reader therefore never sees a `latest.json` whose rows are not yet in the history. A crash mid-run can leave the pair of history files from different runs, which is why `latest.json` goes last and why a rerun is always safe.
+
+## `latest.json`
+
+An object, not a bare list, so the run's provenance travels with the records:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `schema_version` | int | `1`. Bumped when the layout changes shape, so a consumer can refuse a version it does not know |
+| `as_of_date` | date | The NYSE session this run published |
+| `published_at` | timestamp (UTC) | When this run wrote the files |
+| `model_version` | string | `regime.Config.model_version`: code release plus a digest of the frozen thresholds |
+| `records` | array | One record per market that published. Each record's own `as_of_date` is the session it describes, which for a sparse feed such as Brent can trail the run's session (§1 of the scope spec: a date with no print is not filled) |
+| `withheld` | array | `{market, reason}` for every market that was withheld, and the failing check |
+| `notes` | array of strings | Standing caveats: the unvalidated forecast, the missing `BTC`, sparse-feed print counts, and each withheld reason |
+
+A run in which every market is withheld still writes `latest.json`, with `records: []` and the reasons in `withheld`, and exits non-zero. An explicit empty signal is more honest than a file that looks current but is not; a dashboard must read `as_of_date` and `withheld` rather than assume the file is good.
+
+## The record
+
+Spec §3's fields, in this order, in both history files and in `latest.json`:
+
+| Field | Type | Null? | Meaning |
+|---|---|---|---|
+| `as_of_date` | date | no | Trading date the record describes |
+| `market` | string | no | `US_EQ`, `UST10Y`, `USD`, `GOLD`, `OIL`, `COMMOD` (see `BTC` below) |
+| `label` | string | no | `BULL`, `BEAR` or `TURBULENT` after the §2 persistence rule |
+| `confidence` | float | no | `p_t(published label)`, in `[0, 1]` |
+| `ambiguous` | bool | no | `confidence < 0.5`. The label is still emitted |
+| `p_bull`, `p_bear`, `p_turbulent` | float | no | Filtered state probabilities; the three sum to 1 |
+| `days_in_regime` | int | no | Sessions since the last label change, counting the first as 1 |
+| `previous_label` | string | yes | The label before the current regime; null on the first published date |
+| `exp_ret_1m` | float | no | Model-implied log return over the horizon, decimal (not percent) |
+| `ret_1m_p10`, `ret_1m_p90` | float | no | 10th and 90th percentile of the same simulated band, decimal |
+| `hist_ret_1m_label` | float | yes | Mean realised forward 1-month log return for this label, over windows that had elapsed by `as_of_date`. Null until one has |
+| `hist_n_label` | int | no | How many elapsed windows that mean is over; 0 when the estimate is null |
+| `headline_estimator` | string | yes | Which of the two estimates MARK-4 chose. **Unset (`null`) until MARK-4 publishes a report** |
+| `forecast_validated` | bool | no | Whether the headline estimate passed the §4 C1 hold-out test. **`false` until MARK-4 publishes a report** — unvalidated, not rejected |
+| `horizon_days` | int | no | 21 sessions, or 30 for `BTC` |
+| `close` | float | yes | Reference-series value on `as_of_date`, in that series' own units. Null for `UST10Y`, whose input is a derived daily return rather than a price |
+| `model_version` | string | no | As in `latest.json`; also the row's version in the history |
+| `fit_date` | date | no | Date of the monthly refit whose parameters produced this row |
+| `published_at` | timestamp (UTC) | no | When this row entered the published files |
+
+`headline_estimator` and `forecast_validated` are the two fields MARK-4 owns. Until it reports, the signal publishes them as null and false and says so in `notes`. It does not pick an estimator on MARK-4's behalf, and it does not claim the estimate failed: no test has been run. MARK-6 must grey the estimate out while `forecast_validated` is false, which is the §3 behaviour for a failed C1 anyway.
+
+### `BTC`
+
+Spec §1 lists seven markets; MARK-2 retired Bitcoin's series and no feed fetches it, so six markets publish and `notes` says why on every run. `BTC` is otherwise fully defined in `regime.py` (30-session window, 365-day annualisation, 30-session horizon, 3-year warm-up) and covered by tests. Restoring it is ingestion work, not a change to this contract.
+
+## History semantics
+
+**Published history is never edited in place.** A row that is already out keeps its values and its `published_at`; a run appends the sessions it has not published yet and touches nothing else. This is what makes the history usable for research: a row read today is the row that was readable then.
+
+A row is identified by `(as_of_date, market, model_version)`. Consequences:
+
+- **A normal day appends.** The run recomputes the whole history, finds every already-published row identical, and adds the new session. Rerunning the same session (`--as-of` repeated, or a retry after a partial failure) changes nothing. `history.csv` is re-sorted on `(as_of_date, market, model_version)`, so a rerun is byte-for-byte identical.
+- **A new `model_version` appends beside the old rows.** Changing code or a frozen threshold changes `Config.model_version`, so the recompute is a new set of rows and the old ones stay. A consumer that wants the current view filters on `latest.json`'s `model_version`. In steady state that is one row per `(as_of_date, market)`.
+- **A changed value under an unchanged version is a loud stop.** If a run would produce different values for a row already published under the same `model_version`, the inputs changed underneath a fixed model — a vendor revision, or a code change that forgot to bump `regime.MODEL_RELEASE`. The run writes nothing and exits non-zero, naming the first offending date:
+  > `2020-03-02 US_EQ was already published under model version mr-v0.1.0+… and the recompute disagrees with it. … bump MODEL_RELEASE in regime.py … or publish into a fresh --out-dir. Nothing was written.`
+
+  That is the §2 corrections rule in code: a recompute gets its own version, and history is not rewritten to make a revision disappear.
+
+**What `published_at` does and does not mean.** It is the moment the row entered these files. A first backfill — the whole history from 2000 — stamps every row with the backfill's own timestamp, because nobody could have read those rows earlier. It is not a claim that the row was published on its `as_of_date`. A genuinely row-level vintage of *inputs* would need historical publication dates and past vendor revisions, which the store does not have (see the README's reproducibility note); this contract does not claim one.
+
+## Cadence
+
+The job runs once per NYSE trading day. A session is eligible only after its **19:00 New York** cutoff, the same rule ingestion uses (`calendars.PUBLICATION_CUTOFF`), because the inputs for date *t* are not final before it. `--as-of` selects an earlier completed session; a later one is refused.
+
+`scripts/daily-signal.sh` runs the update step and then the publisher, and exits non-zero if either failed without stopping the publisher — a market withheld for bad data must not stop the healthy markets from publishing. `scripts/com.gyld.market-regime.signal.plist` is a launchd job template for one run a day.
+
+> **Open question for Chuan.** §3 says the job "publishes by 19:00 New York time", but the 19:00 rule is also the moment the session's inputs become final, so a run started at 19:00 cannot finish by 19:00. Two ways out: treat 19:00 as the data cutoff and accept publication a few minutes later (what this implementation does, and what the plist schedules), or move the cutoff earlier — say 17:00, well after the 16:00 equity close — so the run can finish before 19:00. The second touches MARK-2's reviewed ingestion rule, so it is not changed here.
+
+## What this contract does not cover
+
+- **Forecast quality.** No §4 C test has been run on either estimator (MARK-4).
+- **`BTC`.** No feed, so no records.
+- **The dashboard.** MARK-6 consumes these files; the output directory has no retention or rotation policy beyond "grow", and a full history at six markets is roughly 33k rows per model version.
+- **Input vintage.** See `published_at` above.

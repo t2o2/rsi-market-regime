@@ -94,7 +94,7 @@ It writes `labels.csv` with one row per (date, market) in the spec's field order
 ### What it does not do
 
 - **`BTC` is not labelled.** The spec's universe is seven markets; MARK-2 retired the Bitcoin series and ingests six. The `BTC` spec is defined in `regime.py` (30-session window, 365 annualisation, 30-session horizon, 3-year warm-up) and the code path is exercised by tests, but there is no data to label until ingestion returns. The command says so on every run.
-- **`headline_estimator` and `forecast_validated` are not set.** Both come from the latest MARK-4 report, so MARK-5 fills them in; guessing them here would be a silent default.
+- **`headline_estimator` and `forecast_validated` are not set here.** Both come from the latest MARK-4 report; the publisher carries them as null and false until that report exists (see [Daily signal output](#daily-signal-output)). Guessing them would be a silent default.
 - **No threshold is tuned.** The numbers below are behaviour on the ingested history, not a fitted choice.
 
 ### Behaviour on the stored history
@@ -117,3 +117,23 @@ All six sit inside the spec's §4 B1-B4 stability targets (≤ 12 changes/year a
 Spot-checking the pre-2021 §4 A tests on the published labels, which MARK-4 will score properly: `US_EQ` is 100% `TURBULENT` through the GFC window and 100% through COVID, reaching `TURBULENT` on 2020-02-25 before that window opens; 100% `BULL` in 2017; `OIL` is 92.5% and 100% `BEAR`/`TURBULENT` in its two collapse windows. **`US_EQ` 2013 is the one miss: 66% `BULL` against the 80% target.** The two calm states are separated mainly by mean return, so a sharp pullback inside a quiet year flips the label; 2013 had four of them. Thresholds are fixed in advance, so this is reported for MARK-4 to score rather than tuned away here.
 
 The taxonomy separates as intended: on the 2020-12-01 US equities refit, `BULL` is +13.3%/yr at 8.7% volatility, `BEAR` +6.2%/yr at 14.7%, `TURBULENT` -7.5%/yr at 26.9%.
+
+## Daily signal output
+
+`market_regime.signal` publishes the classifier's output as files: `latest.json` for the current session, and `history.csv` / `history.parquet` for the whole published record. The contract — every field's type and unit, what a rerun may change — is in [`docs/specs/regime-signal-output.md`](docs/specs/regime-signal-output.md).
+
+```sh
+uv run market-regime-signal --data-dir data/raw/v04 --out-dir output
+```
+
+The output directory is gitignored. Three rules decide what a run writes:
+
+- **Published history is never edited in place.** A row already out keeps its values and its `published_at`; a run appends the sessions it has not published and touches nothing else, so rerunning a session is a byte-for-byte no-op.
+- **A recompute is a new `model_version`.** If a run would change a row already published under the same version, the inputs moved underneath a fixed model. The run writes nothing and exits non-zero, naming the first offending row: bump `regime.MODEL_RELEASE` so the recompute is its own version, or publish into a fresh `--out-dir`.
+- **A market fails alone.** A hole, a stale tail or a bad value withholds that market, records the reason in `latest.json`'s `withheld`, publishes the others, and exits non-zero.
+
+`headline_estimator` and `forecast_validated` — the two fields MARK-4 owns — are published as `null` and `false`, and `notes` says why: no evaluation report exists yet, so the estimate is unvalidated rather than rejected. `published_at` is when the row entered the files, not the session it describes; a first backfill stamps the whole history with its own timestamp, which is the honest reading of "as published". A row-level vintage of inputs is a separate problem the store cannot answer.
+
+### Schedule
+
+`scripts/daily-signal.sh` runs the update and then the publisher, and exits non-zero if either failed without stopping the publisher. `scripts/com.gyld.market-regime.signal.plist` is a launchd template for one run a day at 19:05 New York; it is not installed by the repository, and the install line is in its header comment. A session only becomes eligible once its 19:00 New York cutoff has passed, the same rule ingestion uses, so a run started at 19:00 publishes a few minutes later — the open question noted in the output spec.

@@ -1,0 +1,445 @@
+"""Tests for the published regime signal (spec §3 output form).
+
+The prices here are synthetic and exist only to exercise the publisher: writing
+``latest.json``, merging the append-only history, and refusing to rewrite what
+was already published. They never fit a shipped model and never touch the
+hold-out (see AGENTS.md).
+
+The load-bearing tests are ``test_later_sessions_never_rewrite_published_rows``
+and ``test_a_late_revision_cannot_rewrite_a_published_row``: published history is
+point-in-time, so a row that is already out never moves.
+"""
+
+import csv
+import json
+from datetime import UTC, date, datetime, time, timedelta
+
+import numpy as np
+import pyarrow.parquet as pq
+import pytest
+
+from market_regime import signal
+from market_regime.calendars import sessions
+from market_regime.features import Metric
+from market_regime.regime import FIELDS, Config, MarketSpec
+from market_regime.sources import NEW_YORK, DataError, Series
+from market_regime.storage import CsvStore, Observation
+
+FAST = Config(seeds=(1, 2), max_iter=10, band_paths=200)
+
+US_EQ = MarketSpec("US_EQ", Series.EQUITY, Series.EQUITY, Metric.PRICE, 21, 252.0, 21, 1)
+USD = MarketSpec("USD", Series.USD, Series.USD, Metric.PRICE, 21, 252.0, 21, 1)
+GOLD = MarketSpec("GOLD", Series.GOLD, Series.GOLD, Metric.PRICE, 21, 252.0, 21, 1)
+
+
+def business_days(count, start=date(2000, 1, 3)):
+    days, current = [], start
+    while len(days) < count:
+        if current.weekday() < 5:
+            days.append(current)
+        current += timedelta(days=1)
+    return tuple(days)
+
+
+def price_path(count=900, seed=5):
+    """A three-regime path: calm up, calm down, and a volatile slump."""
+    rng = np.random.default_rng(seed)
+    days = business_days(count)
+    drift, volatility = [], []
+    for index in range(count):
+        position = index / count
+        if position < 0.4:
+            drift.append(0.0006), volatility.append(0.008)
+        elif position < 0.7:
+            drift.append(-0.0004), volatility.append(0.010)
+        else:
+            drift.append(-0.0025), volatility.append(0.030)
+    returns = np.array(drift) + np.array(volatility) * rng.standard_normal(count)
+    return days, 100 * np.exp(np.cumsum(returns))
+
+
+def store_with(directory, rows):
+    """``rows`` maps a series to ``(day, value)`` pairs, all retrieved at one time."""
+    stamp = datetime.now(UTC)
+    directory.mkdir(parents=True, exist_ok=True)
+    store = CsvStore(directory)
+    store.replace(
+        [
+            Observation(series, day, float(value), "test", stamp)
+            for series, pairs in rows.items()
+            for day, value in pairs
+        ]
+    )
+    return store
+
+
+@pytest.fixture(scope="module")
+def path():
+    return price_path()
+
+
+@pytest.fixture
+def prices(path):
+    days, values = path
+    return dict(zip(days, values))
+
+
+@pytest.fixture
+def market(tmp_path, prices):
+    """A store holding the whole equity path, plus its last NYSE session."""
+    days = sorted(prices)
+    as_of = sessions("NYSE", days[-1] - timedelta(days=10), days[-1])[-1]
+    store = store_with(tmp_path / "data", {Series.EQUITY: list(prices.items())})
+    return store, as_of
+
+
+def evening(day):
+    """The run clock: the session is final and its 19:00 cutoff has passed."""
+    return datetime.combine(day, time(19, 30), tzinfo=NEW_YORK)
+
+
+def publish(store, out_dir, *, as_of, specs=(US_EQ,), model_version=None):
+    return signal.publish(
+        store,
+        out_dir,
+        specs,
+        as_of=as_of,
+        now=evening(as_of),
+        config=FAST,
+        model_version=model_version,
+    )
+
+
+def history_rows(out_dir):
+    with (out_dir / "history.csv").open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def prices_of(store):
+    """Every stored equity observation, keyed by date."""
+    return store.snapshot(date.max)[Series.EQUITY]
+
+
+def latest(out_dir):
+    return json.loads((out_dir / "latest.json").read_text(encoding="utf-8"))
+
+
+# --- the record contract --------------------------------------------------
+
+
+def test_the_field_order_is_the_spec_table():
+    """Spec §3's table, in order. MARK-6 reads these names."""
+    assert list(FIELDS) == [
+        "as_of_date", "market", "label", "confidence", "ambiguous",
+        "p_bull", "p_bear", "p_turbulent", "days_in_regime", "previous_label",
+        "exp_ret_1m", "ret_1m_p10", "ret_1m_p90", "hist_ret_1m_label", "hist_n_label",
+        "headline_estimator", "forecast_validated", "horizon_days", "close",
+        "model_version", "fit_date", "published_at",
+    ]
+
+
+def test_a_published_record_carries_the_run_timestamp(market, tmp_path):
+    store, as_of = market
+    run = publish(store, tmp_path / "out", as_of=as_of)
+    stamps = {record.published_at for record in run.records}
+    assert len(stamps) == 1, "one run publishes at one instant"
+    stamp = stamps.pop()
+    assert stamp.tzinfo is not None
+    assert stamp == evening(as_of).astimezone(UTC)
+    assert stamp.date() >= as_of
+
+
+def test_the_forecast_is_published_as_unvalidated(market, tmp_path):
+    """MARK-4 has no report yet, so the two fields it owns stay unset.
+
+    ``forecast_validated`` reads false because nothing has validated the
+    estimate. It is not a claim that the estimate failed; see the run notes.
+    """
+    store, as_of = market
+    run = publish(store, tmp_path / "out", as_of=as_of)
+    assert {record.headline_estimator for record in run.records} == {None}
+    assert {record.forecast_validated for record in run.records} == {False}
+    assert any("MARK-4" in note for note in latest(tmp_path / "out")["notes"])
+
+
+def test_an_untested_market_the_spec_lists_is_reported_missing(market, tmp_path):
+    """BTC is in spec §1 but MARK-2 never ingested it; the signal says so."""
+    store, as_of = market
+    run = publish(store, tmp_path / "out", as_of=as_of)
+    assert any("BTC" in note for note in run.notes)
+
+
+# --- latest.json ----------------------------------------------------------
+
+
+def test_latest_json_holds_one_record_per_published_market(market, tmp_path):
+    store, as_of = market
+    run = publish(store, tmp_path / "out", as_of=as_of)
+    published = latest(tmp_path / "out")
+    assert published["schema_version"] == signal.SCHEMA_VERSION
+    assert published["as_of_date"] == as_of.isoformat()
+    assert published["model_version"] == run.model_version
+    assert published["withheld"] == []
+    records = published["records"]
+    assert len(records) == 1
+    assert tuple(records[0]) == FIELDS
+    assert records[0]["market"] == "US_EQ"
+    assert records[0]["as_of_date"] == as_of.isoformat()
+    assert records[0]["label"] in ("BULL", "BEAR", "TURBULENT")
+    assert records[0]["published_at"] == run.records[0].published_at.isoformat()
+    # JSON has no NaN: an absent estimate is null, never a sentinel.
+    json.loads(json.dumps(published, allow_nan=False))
+
+
+def test_latest_json_is_written_for_the_whole_run_not_per_market(tmp_path):
+    days, prices = price_path()
+    as_of = sessions("NYSE", days[-1] - timedelta(days=10), days[-1])[-1]
+    store = store_with(
+        tmp_path / "data",
+        {
+            Series.EQUITY: list(zip(days, prices)),
+            Series.USD: [(day, 95.0 + index) for index, day in enumerate(days)],
+        },
+    )
+    publish(store, tmp_path / "out", as_of=as_of, specs=(US_EQ, USD))
+    records = latest(tmp_path / "out")["records"]
+    assert [record["market"] for record in records] == ["US_EQ", "USD"]
+
+
+def test_a_sparse_market_publishes_its_last_print_not_a_filled_date(tmp_path):
+    """Spec §1: a session with no print carries no record, and is not filled."""
+    days, prices = price_path()
+    as_of = sessions("NYSE", days[-1] - timedelta(days=10), days[-1])[-1]
+    store = store_with(tmp_path / "data", {Series.GOLD: list(zip(days[:-1], prices[:-1]))})
+    run = publish(store, tmp_path / "out", as_of=as_of, specs=(GOLD,))
+    record = run.records[0]
+    assert record.market == "GOLD"
+    assert record.as_of_date == days[-2] < as_of, "the newest published row is the newest print"
+    published = latest(tmp_path / "out")
+    assert published["as_of_date"] == as_of.isoformat()
+    assert published["records"][0]["as_of_date"] == days[-2].isoformat()
+
+
+def test_a_withheld_market_is_absent_and_the_run_says_why(tmp_path):
+    """Spec §2: a bad market is withheld, the others still publish."""
+    days, prices = price_path()
+    as_of = sessions("NYSE", days[-1] - timedelta(days=10), days[-1])[-1]
+    sessions_ = sessions("NYSE", days[0], as_of)
+    holed = [(day, 95.0 + index) for index, day in enumerate(sessions_) if day != sessions_[120]]
+    store = store_with(
+        tmp_path / "data",
+        {Series.EQUITY: list(zip(days, prices)), Series.USD: holed},
+    )
+    run = publish(store, tmp_path / "out", as_of=as_of, specs=(US_EQ, USD))
+    assert [record.market for record in run.records] == ["US_EQ"]
+    assert [name for name, _ in run.withheld] == ["USD"]
+    published = latest(tmp_path / "out")
+    assert [record["market"] for record in published["records"]] == ["US_EQ"]
+    assert published["withheld"][0]["market"] == "USD"
+    assert "missing session" in published["withheld"][0]["reason"]
+    assert run.exit_code == 1
+
+
+# --- history --------------------------------------------------------------
+
+
+def test_history_csv_and_parquet_carry_the_same_rows(market, tmp_path):
+    store, as_of = market
+    publish(store, tmp_path / "out", as_of=as_of)
+    out = tmp_path / "out"
+    rows = history_rows(out)
+    table = pq.read_table(out / "history.parquet")
+    assert list(table.column_names) == list(FIELDS)
+    assert table.num_rows == len(rows)
+    assert str(table.schema.field("as_of_date").type) == "date32[day]"
+    assert str(table.schema.field("confidence").type) == "double"
+    assert str(table.schema.field("ambiguous").type) == "bool"
+    assert table.schema.field("published_at").type.tz == "UTC"
+    # Nullable columns really are nullable, which is what a consumer keys on.
+    assert table.schema.field("hist_ret_1m_label").nullable
+    assert table.schema.field("headline_estimator").nullable
+    by_date = {row["as_of_date"]: row for row in rows}
+    published = table.to_pylist()
+    assert len(published) == len(by_date)
+    for record in published:
+        row = by_date[record["as_of_date"].isoformat()]
+        assert row["market"] == record["market"]
+        assert row["label"] == record["label"]
+        assert float(row["confidence"]) == record["confidence"]
+        assert (row["previous_label"] or None) == record["previous_label"]
+        assert row["ambiguous"] == ("true" if record["ambiguous"] else "false")
+
+
+def test_history_is_one_row_per_date_and_market(market, tmp_path):
+    store, as_of = market
+    run = publish(store, tmp_path / "out", as_of=as_of)
+    rows = history_rows(tmp_path / "out")
+    assert len(rows) == run.added
+    keys = {(row["as_of_date"], row["market"]) for row in rows}
+    assert len(keys) == len(rows)
+
+
+def test_the_first_run_writes_the_whole_labelled_history(market, tmp_path):
+    """A backfill is stamped with the time it published, not the session date."""
+    store, as_of = market
+    run = publish(store, tmp_path / "out", as_of=as_of)
+    rows = history_rows(tmp_path / "out")
+    assert len(rows) == run.added > 1
+    assert rows[0]["as_of_date"] < rows[-1]["as_of_date"]
+    assert {row["published_at"] for row in rows} == {run.records[0].published_at.isoformat()}
+
+
+def test_rerunning_the_same_session_changes_nothing(market, tmp_path):
+    store, as_of = market
+    out = tmp_path / "out"
+    publish(store, out, as_of=as_of)
+    before = (out / "history.csv").read_bytes()
+    latest_before = (out / "latest.json").read_bytes()
+    second = publish(store, out, as_of=as_of)
+    assert second.added == 0
+    assert (out / "history.csv").read_bytes() == before
+    # latest.json is a snapshot of this run, so only its envelope may differ.
+    assert latest(out)["records"] == json.loads(latest_before)["records"]
+
+
+def test_later_sessions_never_rewrite_published_rows(market, tmp_path):
+    """The file-level look-ahead guard: a row that is out stays exactly as it was."""
+    store, as_of = market
+    out = tmp_path / "out"
+    days = sorted(prices_of(store))
+    earlier = days[-60]
+    earlier = sessions("NYSE", earlier - timedelta(days=10), earlier)[-1]
+    publish(store, out, as_of=earlier)
+    first = history_rows(out)
+    assert first and all(row["as_of_date"] <= earlier.isoformat() for row in first)
+
+    publish(store, out, as_of=as_of)
+    second = {row["as_of_date"]: row for row in history_rows(out)}
+    assert len(second) > len(first), "the new session must be appended"
+    for row in first:
+        assert second[row["as_of_date"]] == row, row["as_of_date"]
+
+
+def test_a_late_revision_cannot_rewrite_a_published_row(market, tmp_path):
+    """A corrected input under a fixed model version is a loud stop, not an edit."""
+    store, as_of = market
+    out = tmp_path / "out"
+    publish(store, out, as_of=as_of)
+    before = {name: (out / name).read_bytes() for name in ("history.csv", "history.parquet", "latest.json")}
+
+    stored = prices_of(store)
+    days = sorted(stored)
+    # One past close moves by 5%, the way a vendor revision would arrive later.
+    revised = [(day, float(stored[day].value) * (1.05 if day == days[-30] else 1.0)) for day in days]
+    store_with(tmp_path / "data", {Series.EQUITY: revised})
+
+    with pytest.raises(DataError, match="already published"):
+        publish(store, out, as_of=as_of)
+    for name, content in before.items():
+        assert (out / name).read_bytes() == content, f"{name} must be untouched"
+
+
+def test_a_new_model_version_is_appended_beside_the_old_rows(market, tmp_path):
+    """Published history is never edited in place; a recompute adds a new version."""
+    store, as_of = market
+    out = tmp_path / "out"
+    first = publish(store, out, as_of=as_of)
+    second = publish(store, out, as_of=as_of, model_version="mr-v9.9.9+test")
+    rows = history_rows(out)
+    assert len(rows) == first.added + second.added
+    assert {row["model_version"] for row in rows} == {first.model_version, second.model_version}
+    versions = {row["as_of_date"]: row["model_version"] for row in rows}
+    assert versions[as_of.isoformat()] == "mr-v9.9.9+test", "the later publication order wins the date"
+
+
+def test_history_schema_drift_fails_loudly(market, tmp_path):
+    store, as_of = market
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "history.csv").write_text("date,market,label\n2020-01-02,US_EQ,BULL\n", encoding="utf-8")
+    with pytest.raises(DataError, match="schema drift"):
+        publish(store, out, as_of=as_of)
+
+
+def test_no_temporary_files_are_left_behind(market, tmp_path):
+    store, as_of = market
+    out = tmp_path / "out"
+    publish(store, out, as_of=as_of)
+    assert sorted(path.name for path in out.iterdir()) == [
+        "history.csv", "history.parquet", "latest.json",
+    ]
+
+
+# --- the command ----------------------------------------------------------
+
+
+def test_a_session_whose_cutoff_has_not_passed_is_refused(market, tmp_path):
+    store, as_of = market
+    with pytest.raises(DataError, match="not a completed session"):
+        signal.publish(
+            store,
+            tmp_path / "out",
+            (US_EQ,),
+            as_of=as_of + timedelta(days=7),
+            now=evening(as_of),
+            config=FAST,
+        )
+
+
+def test_a_too_early_as_of_stops_the_command(market, tmp_path):
+    """A session whose cutoff has not passed is not eligible yet."""
+    store, _ = market
+    with pytest.raises(SystemExit):
+        signal.main(
+            [
+                "--data-dir", str(store.path.parent),
+                "--out-dir", str(tmp_path / "out"),
+                "--markets", "US_EQ",
+                "--as-of", (date.today() + timedelta(days=30)).isoformat(),
+            ]
+        )
+
+
+def test_the_command_exits_non_zero_when_every_market_is_withheld(tmp_path, capsys):
+    """An empty signal is written and explained, not hidden behind a stale file."""
+    data = tmp_path / "data"
+    data.mkdir()
+    CsvStore(data).replace([])
+    code = signal.main(
+        [
+            "--data-dir", str(data),
+            "--out-dir", str(tmp_path / "out"),
+            "--markets", "US_EQ",
+            "--as-of", "2010-01-04",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert code == 1
+    assert "withheld" in captured.err
+    published = latest(tmp_path / "out")
+    assert published["records"] == []
+    assert published["withheld"][0]["market"] == "US_EQ"
+    assert "no observations" in published["withheld"][0]["reason"]
+
+
+def test_an_unknown_market_stops_the_command(tmp_path):
+    with pytest.raises(SystemExit):
+        signal.main(["--data-dir", str(tmp_path), "--markets", "DAX"])
+
+
+def test_the_command_publishes_and_reports_what_it_wrote(tmp_path, capsys):
+    days, prices = price_path(count=1_330)
+    as_of = sessions("NYSE", days[-1] - timedelta(days=10), days[-1])[-1]
+    store = store_with(tmp_path / "data", {Series.EQUITY: list(zip(days, prices))})
+    code = signal.main(
+        [
+            "--data-dir", str(store.path.parent),
+            "--out-dir", str(tmp_path / "out"),
+            "--markets", "US_EQ",
+            "--as-of", as_of.isoformat(),
+        ]
+    )
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "US_EQ" in captured.out
+    assert (tmp_path / "out" / "latest.json").exists()
