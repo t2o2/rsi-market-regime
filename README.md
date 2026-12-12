@@ -2,7 +2,7 @@
 
 Daily market-regime inputs for US equities, US Treasury bonds, the US dollar, gold, oil and commodities. The taxonomy and output contract are in `docs/specs/`, which is the source of truth.
 
-Agents deliver work on `agent/<agent>/<issue>` branches. Chuan reviews and merges into `main`.
+Agents deliver work on `mark-<n>-<slug>` branches created from `main`. Chuan reviews and merges into `main`. The full working rules are in `AGENTS.md`.
 
 ## Setup
 

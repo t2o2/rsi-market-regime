@@ -5,3 +5,13 @@ __pycache__/
 /data/
 *.egg-info/
 .pytest_cache/
+
+# Generated reports. Commit one only when the issue asks, with `git add -f` (see reports/README.md).
+/reports/*
+!/reports/README.md
+
+# Written by the Multica daemon during a run and removed afterwards (see AGENTS.md).
+/.multica/*
+!/.multica/environments.toml
+/.pi/
+/.claude/skills/multica-*/
