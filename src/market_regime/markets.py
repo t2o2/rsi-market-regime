@@ -1,5 +1,5 @@
 from calendar import monthrange
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -47,6 +47,35 @@ class Market:
     references: tuple[Reference, ...] = ()
 
 
+@dataclass(frozen=True)
+class SessionRule:
+    """Which sessions a series is expected to print on, and how late it can be.
+
+    This is the one place the expectations live: the ingestion job validates
+    downloads against it, and anything that consumes the store checks coverage
+    against it too, so the two cannot drift apart.
+    """
+
+    calendar: str = "NYSE"
+    start: date = BACKFILL_START
+    lag: int = 0
+    session_lag: int = 0
+    sparse: bool = False
+    holidays: frozenset[date] = frozenset()
+
+
+SESSION_RULES: dict[Series, SessionRule] = {
+    Series.EQUITY: SessionRule(),
+    Series.YIELD: SessionRule(calendar="SIFMAUS", lag=1),
+    Series.BOND_RETURN: SessionRule(calendar="SIFMAUS", lag=1),
+    Series.USD: SessionRule(holidays=_YAHOO_HOLIDAYS_2016),
+    Series.GOLD: SessionRule(sparse=True),
+    Series.OIL: SessionRule(session_lag=3, sparse=True),
+    Series.COMMOD: SessionRule(),
+    Series.CASH: SessionRule(calendar="SIFMAUS", lag=1),
+}
+
+
 def markets(today: date | None = None, *, gold_export: Path | None = None) -> tuple[Market, ...]:
     today = today or datetime.now(UTC).date()
     sp_year = today.year - 10
@@ -55,32 +84,32 @@ def markets(today: date | None = None, *, gold_export: Path | None = None) -> tu
         TradingViewExport(gold_export or GOLD_EXPORT, symbol=GOLD_EXPORT_SYMBOL), GOLD_FUTURES,
     )
     return (
-        Market(Series.EQUITY, Yahoo("^GSPC"), references=(
+        Market(Series.EQUITY, Yahoo("^GSPC"), **session(Series.EQUITY), references=(
             Reference(Series.SP500, Fred("SP500"), sp_start, "level", Decimal("0.0015"), lag=1),
         )),
-        Market(Series.YIELD, Fred("DGS10", positive=False), calendar="SIFMAUS", lag=1, references=(
+        Market(Series.YIELD, Fred("DGS10", positive=False), **session(Series.YIELD), references=(
             Reference(Series.IEF, Yahoo("IEF", adjusted=True), date(2002, 7, 30), "return", Decimal("0.025")),
         )),
-        Market(Series.USD, Yahoo("DX-Y.NYB"), holidays=_YAHOO_HOLIDAYS_2016, references=(
+        Market(Series.USD, Yahoo("DX-Y.NYB"), **session(Series.USD), references=(
             Reference(Series.BROAD_USD, Fred("DTWEXBGS"), date(2006, 1, 2), "return",
                       Decimal("0.04"), "SIFMAUS", sparse=True, weekly=True),
         )),
-        Market(Series.GOLD, gold, sparse=True, references=(
+        Market(Series.GOLD, gold, **session(Series.GOLD), references=(
             Reference(Series.GLD, Yahoo("GLD", adjusted=True), date(2004, 11, 18),
                       "return", Decimal("0.08")),
             Reference(Series.GOLD_FUTURES, GOLD_FUTURES, date(2000, 8, 30),
                       "return", Decimal("0.12"), sparse=True, holidays=_YAHOO_HOLIDAYS_2016),
         )),
-        Market(Series.OIL, Fred("DCOILBRENTEU"), session_lag=3, sparse=True, references=(
+        Market(Series.OIL, Fred("DCOILBRENTEU"), **session(Series.OIL), references=(
             Reference(Series.WTI, Fred("DCOILWTICO", positive=False), BACKFILL_START,
                       "oil", Decimal("0.45"), sparse=True),
             Reference(Series.WTI_FUTURES, Yahoo("CL=F", positive=False), date(2000, 8, 23),
                       "oil", Decimal("0.45"), sparse=True),
         )),
-        Market(Series.COMMOD, Yahoo("^SPGSCI"), references=(
+        Market(Series.COMMOD, Yahoo("^SPGSCI"), **session(Series.COMMOD), references=(
             Reference(Series.GSG, Yahoo("GSG", adjusted=True), date(2006, 7, 21), "return", Decimal("0.09")),
         )),
-        Market(Series.CASH, Fred("DTB3", positive=False), calendar="SIFMAUS", lag=1),
+        Market(Series.CASH, Fred("DTB3", positive=False), **session(Series.CASH)),
     )
 
 
@@ -89,14 +118,42 @@ def window_start(universe: tuple[Market, ...] | list[Market]) -> date:
     return max(market.start for market in universe)
 
 
-def expected_dates(market: Market, start: date, as_of: date) -> list[date]:
-    end = as_of - timedelta(days=market.lag)
-    if market.session_lag:
-        end = sessions("NYSE", end - timedelta(days=20), end)[-1 - market.session_lag]
+def session(series: Series, *, start: date | None = None) -> dict:
+    """Keyword arguments carrying a series' session rule."""
+    rule = SESSION_RULES[series]
+    if start is not None:
+        rule = replace(rule, start=start)
+    return {
+        "calendar": rule.calendar,
+        "start": rule.start,
+        "lag": rule.lag,
+        "session_lag": rule.session_lag,
+        "sparse": rule.sparse,
+        "holidays": rule.holidays,
+    }
+
+
+def expected_sessions(rule: SessionRule, start: date, as_of: date) -> list[date]:
+    """Every session the rule expects a print on, from ``start`` through ``as_of``."""
+    end = as_of - timedelta(days=rule.lag)
+    if rule.session_lag:
+        end = sessions("NYSE", end - timedelta(days=20), end)[-1 - rule.session_lag]
     return [
-        day for day in sessions(market.calendar, max(start, market.start), end)
-        if day not in market.holidays
+        day for day in sessions(rule.calendar, max(start, rule.start), end)
+        if day not in rule.holidays
     ]
+
+
+def expected_dates(market: Market, start: date, as_of: date) -> list[date]:
+    rule = SessionRule(
+        calendar=market.calendar,
+        start=market.start,
+        lag=market.lag,
+        session_lag=market.session_lag,
+        sparse=market.sparse,
+        holidays=market.holidays,
+    )
+    return expected_sessions(rule, start, as_of)
 
 
 def reference_dates(ref: Reference, start: date, end: date) -> list[date]:

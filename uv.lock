@@ -64,6 +64,8 @@ name = "market-regime"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pandas-market-calendars" },
 ]
 
@@ -73,7 +75,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pandas-market-calendars", specifier = ">=5.7.1,<6" }]
+requires-dist = [
+    { name = "numpy", specifier = ">=2.4.6" },
+    { name = "pandas-market-calendars", specifier = ">=5.7.1,<6" },
+]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8,<10" }]
