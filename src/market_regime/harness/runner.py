@@ -70,7 +70,7 @@ def run(
 
     say(f"labelling {len(effective.markets)} market(s) with {workers} worker(s)")
     results, determinism = label_module.run_labels(
-        snapshot, effective, workers=workers, determinism=True, specs=specs
+        snapshot, effective, workers=workers, determinism=True, specs=specs, log=say
     )
     scores: dict[str, scoring.MarketScore] = {}
     robustness: dict[str, scoring.MarketScore] = {}
@@ -96,6 +96,7 @@ def run(
             workers=workers,
             pairs=lookahead_pairs,
             specs=specs,
+            log=say,
         )
     drill: dict[str, dict] = {}
     if withholding and scores:

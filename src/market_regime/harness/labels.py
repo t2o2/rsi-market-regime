@@ -19,7 +19,7 @@ worker that somehow received a later cutoff must fail, not label.
 from __future__ import annotations
 
 import hashlib
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -179,6 +179,7 @@ def run_labels(
     workers: int = 1,
     determinism: bool = True,
     specs: dict[str, MarketSpec] | None = None,
+    log=None,
 ) -> tuple[dict[str, dict[str, MarketLabels]], list[dict]]:
     """Label every market under the primary and robustness seed sets.
 
@@ -215,8 +216,15 @@ def run_labels(
             collected[(market, seed_set, repeat)] = labels
     else:
         with ProcessPoolExecutor(max_workers=workers) as pool:
-            for market, seed_set, repeat, labels in pool.map(_label_job, jobs):
+            futures = {pool.submit(_label_job, job): job for job in jobs}
+            for index, future in enumerate(as_completed(futures), start=1):
+                market, seed_set, repeat, labels = future.result()
                 collected[(market, seed_set, repeat)] = labels
+                if log:
+                    log(
+                        f"  [{index}/{len(jobs)}] {market} {seed_set}"
+                        f"{'' if repeat == 1 else f' repeat {repeat}'}: {labels.status}"
+                    )
 
     determinism_report: list[dict] = []
     for market in chosen:
@@ -327,6 +335,7 @@ def run_truncation_checks(
     workers: int = 1,
     pairs: int | None = None,
     specs: dict[str, MarketSpec] | None = None,
+    log=None,
 ) -> list[dict]:
     """D2: recompute with data truncated at a date and reproduce that date's record."""
     chosen = markets or policy.markets
@@ -356,9 +365,28 @@ def run_truncation_checks(
     if not jobs:
         return []
     if workers <= 1 or len(jobs) == 1:
-        return [_truncation_job(job) for job in jobs]
+        reports = [_truncation_job(job) for job in jobs]
+        if log:
+            for report in reports:
+                _log_truncation(log, report)
+        return reports
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        return list(pool.map(_truncation_job, jobs))
+        futures = [pool.submit(_truncation_job, job) for job in jobs]
+        reports = []
+        for future in as_completed(futures):
+            report = future.result()
+            reports.append(report)
+            if log:
+                _log_truncation(log, report)
+        # Keep the report order stable regardless of completion order.
+        order = {market: position for position, market in enumerate(chosen)}
+        return sorted(reports, key=lambda report: order.get(report["market"], len(order)))
+
+
+def _log_truncation(log, report: dict) -> None:
+    pairs = report.get("pairs", [])
+    matches = sum(1 for pair in pairs if pair["matches"])
+    log(f"  truncation {report['market']}: {matches}/{len(pairs)} records reproduced")
 
 
 def run_withholding_drill(
