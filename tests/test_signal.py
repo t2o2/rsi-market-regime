@@ -21,7 +21,7 @@ import pytest
 from market_regime import signal
 from market_regime.calendars import sessions
 from market_regime.features import Metric
-from market_regime.regime import FIELDS, Config, MarketSpec
+from market_regime.regime import FIELDS, Config, MarketSpec, Record
 from market_regime.sources import NEW_YORK, DataError, Series
 from market_regime.storage import CsvStore, Observation
 
@@ -350,6 +350,57 @@ def test_a_new_model_version_is_appended_beside_the_old_rows(market, tmp_path):
     assert {row["model_version"] for row in rows} == {first.model_version, second.model_version}
     versions = {row["as_of_date"]: row["model_version"] for row in rows}
     assert versions[as_of.isoformat()] == "mr-v9.9.9+test", "the later publication order wins the date"
+
+
+def test_a_full_history_merges_and_round_trips(tmp_path):
+    """The real history is tens of thousands of rows; merging must stay linear.
+
+    A whole-history rerun used to rebuild the published-row index once per
+    record, which is quadratic and never finishes on the real store. This walks
+    the same path with 24k rows and no model fitting, so the cost is visible here
+    rather than in a fifteen-minute publication.
+    """
+    days = business_days(4000, start=date(2000, 1, 3))
+    markets = ("US_EQ", "UST10Y", "USD", "GOLD", "OIL", "COMMOD")
+    published_at = datetime(2026, 12, 12, 19, 30, tzinfo=UTC)
+    rows = [
+        Record(
+            as_of_date=day,
+            market=market,
+            label="BULL",
+            confidence=0.7,
+            ambiguous=False,
+            p_bull=0.7,
+            p_bear=0.2,
+            p_turbulent=0.1,
+            days_in_regime=3,
+            previous_label="BEAR",
+            exp_ret_1m=0.01,
+            ret_1m_p10=-0.04,
+            ret_1m_p90=0.05,
+            hist_ret_1m_label=None,
+            hist_n_label=0,
+            horizon_days=21,
+            close=None,
+            # A row only reaches the files through `signal.stamp`, which fills the
+            # two MARK-4 fields; the parquet schema refuses a half-stamped record.
+            headline_estimator=None,
+            forecast_validated=False,
+            model_version="mr-v0.1.0+test",
+            fit_date=day.replace(day=1),
+            published_at=published_at,
+        )
+        for day in days
+        for market in markets
+    ]
+    assert len(rows) == 24_000
+    merged, added = signal.merge_history(rows, [])
+    assert (len(merged), added) == (24_000, 24_000)
+    signal.write_history(merged, tmp_path)
+    assert signal.read_history(tmp_path / signal.HISTORY_CSV) == merged
+    # A rerun over the same rows is a no-op at the row level.
+    again, added_again = signal.merge_history(rows, merged)
+    assert added_again == 0 and again == merged
 
 
 def test_history_schema_drift_fails_loudly(market, tmp_path):
