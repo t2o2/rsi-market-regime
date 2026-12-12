@@ -2,9 +2,11 @@
 
 > Imported from Multica doc `91dccd05-74db-4983-bbb3-d31d99f9612e` (revision 5) on 2026-12-12. This file is now the source of truth.
 
-**Status:** draft for review · **Owner:** Chuan Bai · **Project:** Market Regime v1 · **Version:** 0.5 (2026-12-12)
+**Status:** draft for review · **Owner:** Chuan Bai · **Project:** Market Regime v1 · **Version:** 0.6 (2026-12-12)
 
 Each later issue builds on this spec: data (MARK-2), classifier (MARK-3), backtest (MARK-4), signal output (MARK-5) and dashboard (MARK-6).
+
+**What changed in 0.6.** MARK-16 confirms grey display for unvalidated sleeve estimates, aligns market-level evaluation with the development, judgment and sealed verification segments, and sets the v1 universe at six labelled markets with no crypto ingestion.
 
 **What changed in 0.5.** MARK-11 adds US equity sectors and style, size and equal-weight sleeves to v1. Their 1-month total-return estimates are conditioned on the published `US_EQ` regime. The seven labelled markets and three states carry forward.
 
@@ -28,11 +30,11 @@ Each later issue builds on this spec: data (MARK-2), classifier (MARK-3), backte
 
 Remaining placeholders are marked **ASSUMPTION** and collected in §6.
 
-**Product premise.** For each of seven markets, the signal publishes a daily regime label with a confidence and the expected return over the next month with an uncertainty band. It also shows how US equity sector and style sleeves are expected to perform relative to broad US equities under each `US_EQ` regime. The signal supports internal investment research.
+**Product premise.** For each of six markets, the signal publishes a daily regime label with a confidence and the expected return over the next month with an uncertainty band. It also shows how US equity sector and style sleeves are expected to perform relative to broad US equities under each `US_EQ` regime. The signal supports internal investment research.
 
 ## 1. Markets and assets
 
-**v1 universe: seven markets, each labelled separately.** Each market gets its own regime label and its own return expectation; there is no cross-asset composite in v1. All seven reference series were checked against their free sources on 2026-12-12.
+**v1 universe: six markets, each labelled separately.** Each market gets its own regime label and its own return expectation; there is no cross-asset composite in v1. All six reference series were checked against their free sources on 2026-12-12.
 
 
 | Market               | ID       | Reference series (primary)                                           | Cross-check                                 | Data from                   | Evaluation from |
@@ -43,7 +45,6 @@ Remaining placeholders are marked **ASSUMPTION** and collected in §6.
 | Gold                 | `GOLD`   | Spot `XAUUSD` from a downloaded daily export, continued on `GC=F`    | GLD ETF (2004+), `GC=F`                     | 2000-01                     | 2005-01         |
 | Oil                  | `OIL`    | Brent spot, FRED `DCOILBRENTEU`                                      | WTI `DCOILWTICO`, `CL=F`                    | 2000-01                     | 2005-01         |
 | Commodities          | `COMMOD` | S&amp;P GSCI index `^SPGSCI` (Yahoo)                                 | GSG ETF                                     | 2000-01                     | 2005-01         |
-| Crypto               | `BTC`    | Bitcoin `PriceUSD`, Coin Metrics community API                       | FRED `CBBTCUSD` (2014-12+), Yahoo `BTC-USD` | 2010-07 (used from 2013-01) | 2016-01         |
 | Cash (backtest only) | n/a      | 3-month T-bill, FRED `DTB3`                                          | n/a                                         | 1954                        | n/a             |
 
 
@@ -52,22 +53,21 @@ Remaining placeholders are marked **ASSUMPTION** and collected in §6.
 - **Oil uses Brent, not WTI.** WTI spot settled at −$36.98 on 2020-04-20, which breaks log returns. Brent never went negative.
 - **Gold is a downloaded spot series, not a futures series.** The primary is a daily `XAUUSD` export the user downloads by hand from a charting platform (`FX_IDC:XAUUSD`, which the platform renders from ICE's Interactive Data feed); MARK-2 reads the CSV and never scrapes the platform. Spot has no contract rolls, so the roll splice is gone. The export ends where the download was taken, and MARK-2 continues the series on the free `GC=F` feed from that point, rebasing the futures leg onto the exported level at the seam so no artificial basis jump enters the return series. The licensed alternative, ICE's own LBMA Gold Price, starts in 2015 and costs USD 8,000–34,000 a year; it was rejected for cost, not for quality. GLD and `GC=F` serve as cross-checks.
 - **Rates are scored as a bond return, not a yield level.** The daily return is approximated as `r_t ≈ y_{t−1}/252 − D_{t−1}·Δy_t + ½·C_{t−1}·Δy_t²`, where `D` and `C` are the modified duration and convexity of a 10y par bond at yield `y_{t−1}`. MARK-2 must validate this approximation against IEF.
-- **Crypto history starts in 2013-01.** Earlier BTC prices are too thin and erratic to fit. **ASSUMPTION:** crypto means BTC only.
+- **No crypto in v1.** BTC and ETH were dropped (MARK-2, MARK-16).
 - **FX means the broad dollar (DXY).** **ASSUMPTION:** FX is the broad dollar only, with no individual currency pairs.
 
 **Frequency and calendars**
 
 - Data is daily end-of-day.
-- Six markets run on the NYSE trading calendar.
-- `BTC` runs on its own 7-day calendar, using Coin Metrics' daily UTC reference rate. Its record for NYSE run date *t* uses the latest completed UTC day.
+- All six markets run on the NYSE trading calendar.
 - FRED series lag by about a day. For date *t*, each market uses only observations published by the run time on *t*.
 - A market whose source has no print on *t*, such as Brent on a UK holiday, carries no record for *t*. That date is not filled.
 
-**Why these instruments:** each is the most liquid, longest-history benchmark for its market that is free. Together they cover the named stress episodes: 2008 (except BTC), 2020 and 2022.
+**Why these instruments:** each is the most liquid, longest-history benchmark for its market that is free. Together they cover the named stress episodes: 2008, 2020 and 2022.
 
 ### 1.1 Raw feed library (inputs, not labelled)
 
-Besides the seven labelled markets, the data layer ingests a wide library of free feeds as raw material. MARK-9 ingests the feeds listed in the [Raw Feed Catalogue](raw-feed-catalogue.md).
+Besides the six labelled markets, the data layer ingests a wide library of free feeds as raw material. MARK-9 ingests the feeds listed in the [Raw Feed Catalogue](raw-feed-catalogue.md).
 
 
 | Group            | Examples                                                                                                                           |
@@ -77,7 +77,6 @@ Besides the seven labelled markets, the data layer ingests a wide library of fre
 | Volatility       | VIX, VIX3M, MOVE, oil and gold vol                                                                                                 |
 | FX               | USD major and EM pairs (Yahoo)                                                                                                     |
 | Commodities      | Silver, platinum, copper, WTI, natural gas, wheat, corn, soybeans                                                                  |
-| Crypto           | ETH (Coin Metrics)                                                                                                                 |
 
 
 **Rules:**
@@ -87,7 +86,7 @@ Besides the seven labelled markets, the data layer ingests a wide library of fre
 - Each feed has a staleness limit. A feed past its limit fails loudly, and whatever depends on it is withheld for *t*. The labelled markets still publish.
 - **Uses (ASSUMPTION):**
    - the dashboard's "global and macro backdrop" panel
-   - a challenger return estimator, which ships only where it wins test C1 and whose features are chosen and frozen on pre-2015 data
+   - a post-baseline challenger return estimator with features chosen and frozen on development data. It is eligible to ship only where it beats both registered estimators on test-window C1 and clears the evaluation loop's release gates
 - Library feeds are **not** HMM inputs in v1, because extra dimensions destabilise the 3-state fits (test B5).
 - **Gaps:** there is no free non-US volatility index (e.g. VHSI). Commodity futures carry the same roll jumps as gold, so they are used only as ratios, or with roll dates excluded, until MARK-2's splice is verified.
 
@@ -102,7 +101,8 @@ Besides the seven labelled markets, the data layer ingests a wide library of fre
 
 - intraday data and alerts
 - single stocks
-- **labels** for non-US equities, individual FX pairs and altcoins. They are ingested as library inputs (§1.1) but not labelled
+- **labels** for non-US equities and individual FX pairs. They are ingested as library inputs (§1.1) but not labelled
+- crypto of any kind (BTC, ETH), neither labelled nor ingested
 - European and Japanese feeds of any kind: equities, government curves and volatility. Removed by Chuan in v0.4 "for now"; they can be added back to the catalogue later. Global aggregates (MSCI World, ACWI) stay, although Europe and Japan are a large share of them
 - a cross-asset composite regime
 - position sizing and trade advice
@@ -126,11 +126,11 @@ Each market has **three mutually exclusive, exhaustive states**:
 
 A separate **3-state Gaussian hidden Markov model (HMM)** is fitted to each market.
 
-- **Observations:** a daily vector `x_t = [r_t, ln RV21_t]`. Here `r_t` is the daily log return and `RV21_t` is the annualised realised volatility of the trailing 21 trading days (30 calendar days for `BTC`). Emissions are Gaussian with full covariance.
+- **Observations:** a daily vector `x_t = [r_t, ln RV21_t]`. Here `r_t` is the daily log return and `RV21_t` is the annualised realised volatility of the trailing 21 trading days. Emissions are Gaussian with full covariance.
 - **Walk-forward fitting:**
    - The model is refit on an expanding window on the first trading day of each month.
    - Each refit uses only data up to that date.
-   - The first fit needs at least 5 years of data (3 years for `BTC`), which sets the "Evaluation from" column in §1.
+   - The first fit needs at least 5 years of data, which sets the "Evaluation from" column in §1. Each input's history from its first observation in 2000 to the first fit serves as unscored warm-up. The first published label is 2005-02-02 for all six markets.
    - Each refit runs EM from 10 fixed-seed starts and keeps the one with the highest likelihood, so results are deterministic.
 - **State naming:** a deterministic rule that holds across refits. The state with the highest mean `ln RV21` is `TURBULENT`. Of the other two, the state with the higher mean `r` is `BULL` and the other is `BEAR`.
 - **Filtering:** each day the forward algorithm, with the current month's parameters, gives **filtered** probabilities `p_t(s)` from data up to *t*. Smoothed probabilities are never used, because they look ahead.
@@ -164,19 +164,21 @@ A separate **3-state Gaussian hidden Markov model (HMM)** is fitted to each mark
 
 | User                | Decision                                                                                                                       | What they need most                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Chuan / PMs         | Tilt allocation across the seven markets toward those with better regime-conditional expected returns; cut risk in `TURBULENT` | Per-market label, confidence, **expected 1-month return with a band**, history chart |
+| Chuan / PMs         | Tilt allocation across the six markets toward those with better regime-conditional expected returns; cut risk in `TURBULENT` | Per-market label, confidence, **expected 1-month return with a band**, history chart |
 | Chuan / PMs         | Compare US equity sleeves under the current `US_EQ` regime | Ranked 1-month expected excess returns, bands, sample counts and validation status |
 | Systematic research | Regime and expected return as conditioning features                                                                            | Machine-readable, point-in-time, immutable history                                   |
 
 
 ### Return expectation
 
-The horizon is `h` = 1 month: 21 NYSE trading days, or 30 calendar days for `BTC` (**ASSUMPTION**). Each market and date publishes two estimates, both computed walk-forward from data up to *t*:
+The one-month horizon `h` is 21 NYSE trading days. Each market and date publishes two estimates, both computed walk-forward from data up to *t*:
 
 1. **Model-implied:** `exp_ret_1m = Σ_{k=1..h} (p_t · A^k) · μ_r`, where `A` is the fitted transition matrix and `μ_r` is the per-state mean daily log return. The band `ret_1m_p10` / `ret_1m_p90` comes from 10,000 fixed-seed simulated paths of the fitted HMM.
 2. **Historical by regime:** `hist_ret_1m_label` is the mean realised forward 1-month return over all past dates that carried the same published label, counting only windows that had fully elapsed by *t*. The count of those windows is published as `hist_n_label`.
 
-The two estimators can disagree. HMM state means tend to make `TURBULENT` look negative, while realised returns *after* crashes are often strongly positive (rebounds). MARK-4 picks the headline estimator per market using pre-2015 data only, then judges it on the 2015+ hold-out (§4 C1).
+The two estimators can disagree. HMM state means tend to make `TURBULENT` look negative, while realised returns *after* crashes are often strongly positive (rebounds). MARK-4 picks the headline estimator per market by RFS on the development segment (first label through 2014-12-31) and freezes it. It then judges the estimator once on the 2015-01-01 to 2020-12-31 judgment window (§4 C1). The sealed window 2021-01-04 to 2026-12-11 is scored only by the verifier (evaluation loop spec §2.5).
+
+Count both registered estimators as trials. Both use the same HMM band `s_t` (evaluation loop spec §1.1), so RFS compares their point estimates under a proper score.
 
 A market whose headline estimate fails C1 still publishes. Its record sets `forecast_validated = false`, and the dashboard shows the estimate greyed out (**ASSUMPTION**).
 
@@ -214,7 +216,7 @@ All three comparisons increased error. Several joint cells contributed zero matc
 | Field                                      | Type                | Notes                                                    |
 | ------------------------------------------ | ------------------- | -------------------------------------------------------- |
 | `as_of_date`                               | date                | Trading date the record describes                        |
-| `market`                                   | enum                | `US_EQ`, `UST10Y`, `USD`, `GOLD`, `OIL`, `COMMOD`, `BTC` |
+| `market`                                   | enum                | `US_EQ`, `UST10Y`, `USD`, `GOLD`, `OIL`, `COMMOD`        |
 | `label`                                    | enum                | `BULL`, `BEAR` or `TURBULENT`                            |
 | `confidence`, `ambiguous`                  | float \[0,1\], bool | §2                                                       |
 | `p_bull`, `p_bear`, `p_turbulent`          | float               | Filtered state probabilities                             |
@@ -222,7 +224,7 @@ All three comparisons increased error. Several joint cells contributed zero matc
 | `exp_ret_1m`, `ret_1m_p10`, `ret_1m_p90`   | float               | Model-implied log return and band                        |
 | `hist_ret_1m_label`, `hist_n_label`        | float, int          | Historical-by-regime estimate and its sample size        |
 | `headline_estimator`, `forecast_validated` | enum, bool          | Set from the latest MARK-4 report                        |
-| `horizon_days`                             | int                 | 21, or 30 for `BTC`                                      |
+| `horizon_days`                             | int                 | 21                                                      |
 | `close`                                    | float               | Reference series value used                              |
 | `model_version`, `fit_date`                | string, date        | Code and threshold version, and the last refit date      |
 | `published_at`                             | timestamp (UTC)     | When the record was written                              |
@@ -249,7 +251,7 @@ Use only a matching MARK-4 scorecard already available at publication, including
 
 **Dashboard (MARK-6):**
 
-- a seven-row table of today's label, confidence and expected 1-month return with its band
+- a six-row table of today's label, confidence and expected 1-month return with its band
 - per-market price history shaded by label
 - the latest scorecard from MARK-4
 - today's `US_EQ` regime and the sleeve table sorted by descending expected excess return, then ticker for ties. Show expected absolute and excess returns, both bands, sample size and validation status. Grey out unvalidated estimates, place unavailable rows at the bottom with their reason and show the as-of date
@@ -260,7 +262,10 @@ Use only a matching MARK-4 scorecard already available at publication, including
 **General rules for all tests:**
 
 - Everything is point-in-time and walk-forward (§2), from each market's "Evaluation from" date.
-- **2015-01-01 to present** is reported separately as the hold-out.
+- Segments: development = first label through 2014-12-31; judgment (hold-out) = 2015-01-01 through 2020-12-31; sealed verification = 2021-01-04 through 2026-12-11. A forecast origin is eligible only if its whole target lies inside the same segment.
+- Research scores, reports and logs stop at 2020-12-31. 'Full window' means first label through 2020-12-31. The sealed window is scored only by the verifier (evaluation loop spec §2.5).
+- The v1 C1–C4 verdict is the first scoring of the frozen baseline on the judgment window. Later improvement-loop champions reuse it as test (selection) data.
+- Before any judgment scoring, freeze each market's headline estimator, thresholds, costs and scoring rules on development data. The target runs from the origin's next close through the close 22 NYSE sessions after the origin, so purge the last 22 sessions before each segment cut. Matured outcomes can feed subsequent expanding estimates under the frozen rules.
 - 1-month return tests use non-overlapping month-end samples, so overlapping windows don't inflate significance.
 
 ### A. Episode alignment (gating)
@@ -270,15 +275,14 @@ Use only a matching MARK-4 scorecard already available at publication, including
 | --- | ----------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | A1  | `US_EQ`           | GFC, 2008-09-15 → 2009-03-09                                           | ≥ 70% of days `TURBULENT`                                        |
 | A2  | `US_EQ`           | COVID, 2020-03-02 → 2020-04-09                                         | `TURBULENT` reached by 2020-03-02, and ≥ 80% of days `TURBULENT` |
-| A3  | `US_EQ`, `UST10Y` | 2022 rate shock, 2022-02-01 → 2022-10-31                               | Each market ≥ 70% of days `BEAR` or `TURBULENT`                  |
+| A3  | `US_EQ`, `UST10Y` | 2022 rate shock, 2022-02-01 → 2022-10-31                               | Each market ≥ 70% of days `BEAR` or `TURBULENT`. Scored only in sealed verification. |
 | A4  | `US_EQ`           | Calm controls, calendar 2013 and calendar 2017                         | ≥ 80% `BULL` in each year                                        |
 | A5  | `OIL`             | 2008 collapse, 2008-07-14 → 2008-12-31; COVID, 2020-03-06 → 2020-04-30 | ≥ 70% `BEAR` or `TURBULENT` in each window                       |
-| A6  | `BTC`             | 2022 crypto winter, 2022-05-01 → 2022-12-31                            | ≥ 70% `BEAR` or `TURBULENT`                                      |
 
 
-Reported but not gating: `GOLD` in 2008-10 and 2013-04, `USD` in 2008-H2 and 2022, `COMMOD` in 2008-H2 and 2014–15, and all markets during the 2025 tariff shock.
+Reported but not gating: `GOLD` in 2008-10 and 2013-04, `USD` in 2008-H2, `COMMOD` in 2008-H2 and 2014–15, and, in sealed verification only, all markets during the 2025 tariff shock. The non-gating `USD` episode in 2022 is also restricted to sealed verification.
 
-### B. Stability (each market, full window)
+### B. Stability (each market, first label through 2020-12-31)
 
 
 | ID  | Metric                                                       | Pass                        |
@@ -295,17 +299,17 @@ Reported but not gating: `GOLD` in 2008-10 and 2013-04, `USD` in 2008-H2 and 202
 
 | ID  | Metric                                                                                                                                                                    | Pass                                                                                                                                                              |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C1  | **Forecast skill.** Out-of-sample R² of the headline 1-month estimate against the expanding historical mean, `R²_OS = 1 − Σ(r − r̂)² / Σ(r − r̄)²`, on the 2015+ hold-out | &gt; 0 for `US_EQ` and for at least 4 of the 7 markets. Every market is reported and sets `forecast_validated`                                                    |
+| C1  | **Forecast skill.** Out-of-sample R² of the headline 1-month estimate against the expanding historical mean, `R²_OS = 1 − Σ(r − r̂)² / Σ(r − r̄)²`, on the 2015-01-01 to 2020-12-31 judgment window | &gt; 0 for `US_EQ` and for at least 4 of the 6 markets. Every market is reported and sets `forecast_validated` |
 | C2  | **Calibration.** Share of realised 1-month returns inside `[ret_1m_p10, ret_1m_p90]`                                                                                      | 70–90% for each market                                                                                                                                            |
 | C3  | **Volatility separation.** Realised forward 1-month volatility, `TURBULENT` vs `BULL`                                                                                     | ≥ 1.5× for each market                                                                                                                                            |
-| C4  | **Economic usefulness.** Hold `US_EQ` when its headline expected excess return over T-bills is &gt; 0, otherwise T-bills. Trades on the *t+1* close, 5 bp per switch      | Sharpe ≥ buy-and-hold − 0.05, **and** max drawdown cut by ≥ 20%, in the full window and the hold-out. Reported for the other markets (20 bp per switch for `BTC`) |
+| C4  | **Economic usefulness.** Hold `US_EQ` when its headline expected excess return over T-bills is &gt; 0, otherwise T-bills. Trades on the *t+1* close, 5 bp per switch      | Sharpe ≥ buy-and-hold − 0.05, **and** max drawdown cut by ≥ 20%, in the full window (first label through 2020-12-31) and the judgment window (2015–2020). Reported for the other markets |
 
 
 Return predictability at a 1-month horizon is weak in most markets, so C1 is the test most likely to fail. A failure there is a finding, not a reason to tune until it passes. C3 is expected to pass easily.
 
 #### C5–C7. Sleeve forecast skill and tilt
 
-**Split and schedule.** Select and freeze the sleeve method, input manifest, thresholds, costs and scoring rules using data available before 2015-01-01. The sleeve judgment window is 2015-01-01 through 2020-12-31. Both forecast origin and the entire target must be inside the scoring segment. Under the fixed method, matured outcomes can update later expanding estimates, but judgment results cannot change the rules. §2.5 of the [evaluation loop spec](self-improvement-metrics-and-evaluation-loop.md#25-sealed-verification) controls the independent sealed verification window (2021-01-04 through 2026-12-11). Research loaders, reports and logs cut off at 2020-12-31. The existing market-level C1 and C4 wording still needs the MARK-7 reconciliation with that protocol (§6).
+**Split and schedule.** Select and freeze the sleeve method, input manifest, thresholds, costs and scoring rules using data available before 2015-01-01. The sleeve judgment window is 2015-01-01 through 2020-12-31. Both forecast origin and the entire target must be inside the scoring segment. Under the fixed method, matured outcomes can update later expanding estimates, but judgment results cannot change the rules. §2.5 of the [evaluation loop spec](self-improvement-metrics-and-evaluation-loop.md#25-sealed-verification) controls the independent sealed verification window (2021-01-04 through 2026-12-11). Research loaders, reports and logs cut off at 2020-12-31. Market-level C1–C4 use the same segments (§4 general rules).
 
 Set the common origin calendar before filtering for sleeve availability. Take the earliest true NYSE month-end in the segment with a complete 21-session target from the next close. Then accept the earliest subsequent month-end whose next close is at or after the previous accepted target's exit. Repeat to the end of the segment. A shared exit and entry price is allowed. Report the calendar, including skipped dates and reasons for exclusions. The coverage denominator counts scheduled origins at which the ETF was eligible to trade and `US_EQ` had begun publishing, before filtering for cell support and missing data.
 
@@ -328,8 +332,8 @@ The following thresholds are **ASSUMPTION** and are fixed for the judgment run. 
 
 | ID  | Metric                                                                                                      | Pass                                                                                                            |
 | --- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| D1  | Freshness: all seven records for *t* published by 19:00 ET                                                  | Every trading day of a 20-trading-day live trial                                                                |
-| D2  | No look-ahead: recomputing with data truncated at a random date *t* reproduces the published record for *t* | 100% on 50 random (date, market) pairs                                                                          |
+| D1  | Freshness: all six records for *t* published by 19:00 ET                                                    | Every trading day of a 20-trading-day live trial                                                                |
+| D2  | No look-ahead: recomputing with data truncated at a random date *t* ≤ 2020-12-31 reproduces the published record for *t* | 100% on 50 random (date, market) pairs |
 | D3  | Determinism: two full recomputes from the same data                                                         | Byte-identical history                                                                                          |
 | D4  | Missing or stale input for one market                                                                       | That market fails loudly and its record is withheld; the other markets publish; the run exits non-zero (tested) |
 
@@ -341,16 +345,16 @@ All coverage below was checked by direct download on 2026-12-12.
 
 | Source                                               | Series used                                                                                 | Access                                                               | Notes and risks                                                                                                                                                                                       |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **FRED**                                             | `DGS10`, `DTB3`, `DCOILBRENTEU`, `DCOILWTICO`; cross-checks `DTWEXBGS`, `CBBTCUSD`, `SP500` | Free CSV and API, stable                                             | Public-domain US-government series. `SP500` covers only 10 years. FRED **no longer carries LBMA gold**                                                                                                |
-| **Yahoo Finance** (`yfinance` or the chart endpoint) | `^GSPC`, `DX-Y.NYB`, `GC=F`, `^SPGSCI`; §1.2 ETFs and SPY; cross-checks `GLD`, `IEF`, `GSG`, `BTC-USD` | Free, unofficial | Can break or change without notice. Yahoo's terms are for personal use, so using it here is an **ASSUMPTION** that is acceptable for internal research. Front-month futures (`GC=F`) carry roll jumps |
-| **Coin Metrics community API**                       | BTC `PriceUSD` (daily from 2010-07-18)                                                      | Free, no key, about 10 requests per 6 s                              | Daily reference rate in UTC; MARK-2 must confirm the timestamp convention                                                                                                                             |
+| **FRED**                                             | `DGS10`, `DTB3`, `DCOILBRENTEU`, `DCOILWTICO`; cross-checks `DTWEXBGS`, `SP500` | Free CSV and API, stable                                             | Public-domain US-government series. `SP500` covers only 10 years. FRED **no longer carries LBMA gold**                                                                                                |
+| **Yahoo Finance** (`yfinance` or the chart endpoint) | `^GSPC`, `DX-Y.NYB`, `GC=F`, `^SPGSCI`; §1.2 ETFs and SPY; cross-checks `GLD`, `IEF`, `GSG` | Free, unofficial | Can break or change without notice. Yahoo's terms are for personal use, so using it here is an **ASSUMPTION** that is acceptable for internal research. Front-month futures (`GC=F`) carry roll jumps |
+| ~~Coin Metrics community API~~                      | none                                                                                        | **Not used.**                                                       | BTC and ETH dropped in v0.6 |
 | ~~Stooq~~                                            | none                                                                                        | **Not usable.** CSV downloads now return a JavaScript bot-check page | Was the v0.1 primary for `^GSPC`; dropped                                                                                                                                                             |
 | ~~Cboe, Tiingo~~                                     | none                                                                                        | n/a                                                                  | VIX is no longer an input, and Tiingo is paid                                                                                                                                                         |
 
 
 **Recommendation:**
 
-- **Primary sources:** FRED and Coin Metrics wherever they cover a series; Yahoo for the four index or futures series that have no free official source.
+- **Primary sources:** FRED wherever it covers a series. Use Yahoo for the four index or futures series that have no free official source.
 - **Cross-checks:** every primary series is cross-checked against the independent series in §1. MARK-2 data-quality checks must fail loudly on gaps, staleness, schema drift or a cross-check divergence beyond tolerance.
 - **Fallback if Yahoo breaks:** Norgate Data (about $270–790/yr) or Tiingo (about $50/mo). Either would need a budget decision.
 
@@ -359,13 +363,13 @@ All coverage below was checked by direct download on 2026-12-12.
 1. **Horizon:** is a 1-month return expectation right, or do you want 1 week or 3 months, or several horizons?
 2. **Per-market vs cross-asset:** v0.2 labels each of the seven markets separately. Do you also want a single cross-asset "risk-on / risk-off / crisis" headline?
 3. **Budget reading:** "no data budget" is read as $0, free sources only, accepting Yahoo's unofficial status. Is that right?
-4. **Coverage:** is BTC alone enough for crypto, and the broad dollar (DXY) alone enough for FX? Or do you want ETH, EURUSD or USDJPY?
+4. **Coverage:** ~~is BTC alone enough for crypto, or do you want ETH?~~ **Answered in v0.6:** no crypto in v1, see Q10. Is the broad dollar (DXY) alone enough for FX, or do you want EURUSD or USDJPY?
 5. **Hosting:** files go to the repo's `output/` directory on the job machine for now. Should they live somewhere shared instead?
 6. **Unvalidated forecasts:** where C1 fails for a market, should the forecast be published greyed out (`forecast_validated = false`, the default here) or suppressed?
 7. ~~**Global labels:** should Europe and Japan get their own label?~~ **Answered in v0.4:** no. Europe and Japan are removed from v1 entirely.
-8. **Sleeve display (MARK-11).** **ASSUMPTION** Should numeric but unvalidated sleeve estimates stay visible in grey, as in §3, or be suppressed for PMs? They remain in the scorecard for research.
-9. **Existing evaluation policy (MARK-7).** Confirm the market-level C1/C4 split reconciliation with MARK-8. The sleeve policy in C5–C7 already freezes selection before 2015 and stops judgment at the end of 2020.
-10. **Existing crypto coverage.** The seven-market scope still lists `BTC`. MARK-9 explicitly excludes crypto and the classifier defaults to six runnable markets. Confirm that reconciliation separately. Sleeve evaluation depends on `US_EQ`.
+8. ~~**Sleeve display (MARK-11).** Should numeric but unvalidated sleeve estimates stay visible in grey or be suppressed for PMs?~~ **Answered in v0.6:** Chuan confirmed that numeric but unvalidated sleeve estimates stay visible in grey (§3). They remain in the scorecard for research.
+9. ~~**Existing evaluation policy (MARK-7).** Confirm the market-level C1/C4 split reconciliation with MARK-8.~~ **Answered in v0.6:** select on development through 2014-12-31, judge the frozen baseline once on 2015-01-01 through 2020-12-31, and score 2021-01-04 through 2026-12-11 only in sealed verification (§4).
+10. ~~**Existing crypto coverage.** Should v1 include BTC?~~ **Answered in v0.6:** v1 labels six markets (§1). BTC and ETH are out of scope for both ingestion and labelling.
 
 ## Handoff
 
