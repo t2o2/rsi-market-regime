@@ -1,6 +1,6 @@
 # Regime signal — published output contract
 
-> Implements spec §3 "Output form (MARK-5)" of [`v1-scope-and-regime-taxonomy.md`](v1-scope-and-regime-taxonomy.md). The taxonomy, labels and estimator definitions live there; this file fixes the files, the field types and what a rerun may change.
+> Implements the **market** half of spec §3 "Output form (MARK-5)" of [`v1-scope-and-regime-taxonomy.md`](v1-scope-and-regime-taxonomy.md). The taxonomy, labels and estimator definitions live there; this file fixes the files, the field types and what a rerun may change. Spec 0.5 (MARK-11) added the sleeve files to §3 as well; they are not produced yet, for the reasons at the end of this file.
 
 **Status:** implemented · **Owner:** Chuan Bai · **Project:** Market Regime v1 · **Version:** 1 (2026-12-12)
 
@@ -110,3 +110,9 @@ There is no queue to drain and no state to repair: the store and the published h
 - **`BTC`.** No feed, so no records.
 - **The dashboard.** MARK-6 consumes these files; the output directory has no retention or rotation policy beyond "grow", and a full history at six markets is tens of thousands of rows per model version.
 - **Input vintage.** See `published_at` above.
+- **The sleeve files.** Spec 0.5's §3 also specifies `latest_sleeves.json`, `sleeve_history.csv` and `sleeve_history.parquet`: eleven sector SPDRs plus `IWD`/`IWF`/`IWM`/`RSP`, each conditioned on the `US_EQ` label, with a 16-field cell schema. Nothing writes them, and the block is upstream of this file rather than inside it:
+
+  - the sleeve ETFs and the SPY benchmark are not ingested (that is MARK-9's raw feed library, still `todo`, and MARK-2 ingests only the seven markets);
+  - `forecast_validated`, `validation_status` and `scorecard_id` come from MARK-4's C5 scorecard, which does not exist, so every cell would publish `NOT_SCORED` and no numbers.
+
+  A publisher for them therefore belongs with those two, not here: until the ETFs are in the store there is nothing to estimate, and a file of `INPUT_UNAVAILABLE` rows would look like a working sleeve view that never works. The market files above are unaffected by the addition and do not read sleeve data.
