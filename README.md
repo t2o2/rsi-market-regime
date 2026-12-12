@@ -1,6 +1,6 @@
 # market-regime
 
-Daily market-regime inputs for US equities, US Treasury bonds, the US dollar, gold, oil, commodities and Bitcoin. The taxonomy and output contract are in the Multica doc “Market Regime v1 — Scope & Regime Taxonomy Spec” (MARK-7).
+Daily market-regime inputs for US equities, US Treasury bonds, the US dollar, gold, oil and commodities. The taxonomy and output contract are in the Multica doc “Market Regime v1 — Scope & Regime Taxonomy Spec” (MARK-7).
 
 Agents deliver work on `agent/<agent>/<issue>` branches. Chuan reviews and merges into `main`.
 
@@ -18,14 +18,16 @@ python -m pytest -q
 ## Backfill and update
 
 ```sh
-market-regime-ingest backfill --data-dir data/raw/v02
-market-regime-ingest update --data-dir data/raw/v02
+market-regime-ingest backfill --data-dir data/raw/v03
+market-regime-ingest update --data-dir data/raw/v03
 MARKET_REGIME_LIVE=1 python -m pytest -q -k live_ingestion
 ```
 
-The default window starts on January 1, 2000. Gold starts on its first Yahoo futures observation on August 30, 2000. Bitcoin starts on January 1, 2013. The job targets the most recent NYSE session whose 19:00 New York cutoff has passed. Use `--as-of YYYY-MM-DD` to target an earlier completed session. Use a separate `--data-dir` for a different `--start` window or to keep an existing v0.1 store separate.
+The universe is six labelled inputs plus the cash rate; Bitcoin is not ingested. Every input is read over one shared window, and that window starts on the latest first date among them: gold's first Yahoo futures observation, August 30, 2000. The job derives the default `--start` from the universe, and it rejects a `--start` before that date instead of returning a shorter window for some inputs. The job targets the most recent NYSE session whose 19:00 New York cutoff has passed. Use `--as-of YYYY-MM-DD` to target an earlier completed session. Use a separate `--data-dir` for a different `--start` window, or to keep a store from an earlier universe separate; an update adds and revises rows but never deletes them.
 
-For an equity or market holiday, the job uses NYSE, SIFMA or UTC dates according to the series. The Treasury yield and cash feeds are read through the calendar day before the run. Brent uses a conservative three-NYSE-session publication allowance. The broad-dollar reference follows the Federal Reserve's weekly H.10 release. Coin Metrics `PriceUSD` dates identify the UTC interval that starts at that midnight. Its closing value is available after that interval ends, so the NYSE cutoff uses BTC through the previous UTC date and retains weekends. [Coin Metrics timestamp conventions](https://github.com/coinmetrics/docs-website/blob/master/market-data/market-data-faqs.md) · [Federal Reserve H.10 release](https://www.federalreserve.gov/releases/h10/default.htm)
+For an equity or market holiday, the job uses NYSE or SIFMA dates according to the series. The Treasury yield and cash feeds are read through the calendar day before the run. Brent uses a conservative three-NYSE-session publication allowance. The broad-dollar reference follows the Federal Reserve's weekly H.10 release. [Federal Reserve H.10 release](https://www.federalreserve.gov/releases/h10/default.htm)
+
+Retired series values stay in the storage vocabulary, so `observations.csv` files written by earlier universes, including the Bitcoin, VIX and `BAA10Y` rows, still load and remain queryable. The job neither fetches nor deletes them.
 
 ## Sources and validation
 
@@ -37,7 +39,6 @@ For an equity or market holiday, the job uses NYSE, SIFMA or UTC dates according
 | Gold | Yahoo `GC=F` | GLD adjusted close, 8 percentage points over five common sessions |
 | Oil | FRED Brent `DCOILBRENTEU` | FRED WTI and Yahoo `CL=F`, 45% of Brent's level. A negative WTI reading requires both WTI feeds to agree within $2. |
 | Commodities | Yahoo `^SPGSCI` | GSG adjusted close, 9 percentage points over five common sessions |
-| Bitcoin | Coin Metrics BTC `PriceUSD` | Yahoo `BTC-USD`, 6% level tolerance. FRED `CBBTCUSD` is a second check with a different fixing time. Divergences beyond 15% are reported. |
 | Cash | FRED `DTB3` in percent | |
 
 These tolerances are ingestion thresholds for different instruments, fixing times and trading calendars. Reference comparisons start when the specified data is available. The job omits explicitly missing prints on sparse feeds and reports their counts. A missing required session, stale feed, malformed payload or failed required cross-check exits nonzero. The job still commits healthy markets. The two recurring NYSE-open holidays missing in Yahoo's 2016 dollar and gold files are documented as date-specific exceptions.

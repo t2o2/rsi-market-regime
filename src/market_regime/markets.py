@@ -4,9 +4,11 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from .calendars import sessions
-from .sources import CoinMetrics, DataError, Fred, Reading, Series, Source, Yahoo
+from .sources import DataError, Fred, Reading, Series, Source, Yahoo
 
-BACKFILL_START = date(2000, 1, 1)
+# Gold's first Yahoo futures observation is the latest first date among the
+# ingested inputs, so it sets the common window every market is read over.
+BACKFILL_START = date(2000, 8, 30)
 # Verified absences in Yahoo's 2016 holiday history. Later years have prints.
 _YAHOO_HOLIDAYS_2016 = frozenset((date(2016, 10, 10), date(2016, 11, 11)))
 
@@ -53,7 +55,7 @@ def markets(today: date | None = None) -> tuple[Market, ...]:
             Reference(Series.BROAD_USD, Fred("DTWEXBGS"), date(2006, 1, 2), "return",
                       Decimal("0.04"), "SIFMAUS", sparse=True, weekly=True),
         )),
-        Market(Series.GOLD, Yahoo("GC=F"), start=date(2000, 8, 30), sparse=True,
+        Market(Series.GOLD, Yahoo("GC=F"), start=BACKFILL_START, sparse=True,
                holidays=_YAHOO_HOLIDAYS_2016, references=(
                    Reference(Series.GLD, Yahoo("GLD", adjusted=True), date(2004, 11, 18),
                              "return", Decimal("0.08")),
@@ -67,14 +69,13 @@ def markets(today: date | None = None) -> tuple[Market, ...]:
         Market(Series.COMMOD, Yahoo("^SPGSCI"), references=(
             Reference(Series.GSG, Yahoo("GSG", adjusted=True), date(2006, 7, 21), "return", Decimal("0.09")),
         )),
-        Market(Series.BTC, CoinMetrics(), start=date(2013, 1, 1), calendar="UTC", lag=1, references=(
-            Reference(Series.YAHOO_BTC, Yahoo("BTC-USD", timezone=UTC), date(2014, 9, 17),
-                      "level", Decimal("0.06"), "UTC"),
-            Reference(Series.COINBASE, Fred("CBBTCUSD"), date(2014, 12, 1),
-                      "level", Decimal("0.15"), "UTC", lag=1, sparse=True, advisory=True),
-        )),
         Market(Series.CASH, Fred("DTB3", positive=False), calendar="SIFMAUS", lag=1),
     )
+
+
+def window_start(universe: tuple[Market, ...] | list[Market]) -> date:
+    """First date every input in the universe can cover, so the shortest shared window."""
+    return max(market.start for market in universe)
 
 
 def expected_dates(market: Market, start: date, as_of: date) -> list[date]:

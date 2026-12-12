@@ -1,7 +1,6 @@
 import csv
 import io
 import json
-import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
@@ -30,7 +29,6 @@ class Series(StrEnum):
     GOLD_ADJUSTED = "GOLD_ADJUSTED"
     OIL = "DCOILBRENTEU"
     COMMOD = "^SPGSCI"
-    BTC = "BTC_PriceUSD"
     CASH = "DTB3"
     SP500 = "SP500"
     IEF = "IEF"
@@ -39,9 +37,10 @@ class Series(StrEnum):
     WTI = "DCOILWTICO"
     WTI_FUTURES = "CL=F"
     GSG = "GSG"
+    # Retired inputs. Keep existing CSVs readable; the current job does not fetch these series.
+    BTC = "BTC_PriceUSD"
     COINBASE = "CBBTCUSD"
     YAHOO_BTC = "BTC-USD"
-    # Keep existing CSVs readable. The v0.2 job does not fetch these series.
     VIX = "VIX"
     CREDIT = "BAA10Y"
 
@@ -172,45 +171,3 @@ class Yahoo:
                 number(value, day, positive=self.positive), self.name,
             )
         return readings
-
-
-class CoinMetrics:
-    name = "coinmetrics:PriceUSD"
-    _midnight = re.compile(r"(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0{1,9})?Z")
-
-    def __init__(self, download=download_text):
-        self.download = download
-
-    def fetch(self, start, end):
-        query = {
-            "assets": "btc", "metrics": "PriceUSD", "frequency": "1d",
-            "start_time": start.isoformat(), "end_time": end.isoformat(), "page_size": 10000,
-        }
-        base = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"
-        readings = {}
-        tokens = set()
-        while True:
-            payload = self.download(f"{base}?{urlencode(query)}")
-            try:
-                page = json.loads(payload)
-                for row in page["data"]:
-                    if row["asset"] != "btc":
-                        raise DataError("Coin Metrics schema drift: expected asset btc")
-                    timestamp = self._midnight.fullmatch(row["time"])
-                    if not timestamp:
-                        raise DataError("Coin Metrics schema drift: expected midnight UTC timestamp")
-                    day = date.fromisoformat(timestamp[1])
-                    if not start <= day <= end:
-                        continue
-                    if day in readings:
-                        raise DataError(f"Coin Metrics duplicate date {day}")
-                    readings[day] = Reading(number(row["PriceUSD"], day, positive=True), self.name)
-                token = page.get("next_page_token")
-                if token is None and not page.get("next_page_url"):
-                    return readings
-                if not isinstance(token, str) or not token or token in tokens:
-                    raise DataError("Coin Metrics schema drift: invalid pagination token")
-                tokens.add(token)
-                query["next_page_token"] = token
-            except (KeyError, TypeError, ValueError, AttributeError) as exc:
-                raise DataError("Coin Metrics schema drift: expected daily BTC PriceUSD") from exc

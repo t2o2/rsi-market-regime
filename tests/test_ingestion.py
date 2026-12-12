@@ -9,9 +9,9 @@ import pytest
 from market_regime.calendars import last_completed_session, sessions
 from market_regime.cli import main
 from market_regime.ingestion import ingest
-from market_regime.markets import Market, Reference, expected_dates, markets
+from market_regime.markets import BACKFILL_START, Market, Reference, expected_dates, markets, window_start
 from market_regime.returns import GoldRolls, adjusted_gold, treasury_returns
-from market_regime.sources import CoinMetrics, DataError, Fred, Reading, Series, Yahoo
+from market_regime.sources import DataError, Fred, Reading, Series, Yahoo
 from market_regime.storage import CsvStore
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -45,13 +45,35 @@ def cash():
     return Market(Series.CASH, Fred("DTB3", download=lambda _: fixture("DTB3.csv")), calendar="SIFMAUS", lag=1)
 
 
-def test_default_window_and_markets():
+def test_default_universe_drops_bitcoin_and_starts_at_gold():
     universe = markets()
     assert {market.series for market in universe} == {
         Series.EQUITY, Series.YIELD, Series.USD, Series.GOLD,
-        Series.OIL, Series.COMMOD, Series.BTC, Series.CASH,
+        Series.OIL, Series.COMMOD, Series.CASH,
     }
-    assert expected_dates(universe[0], date(2000, 1, 1), date(2000, 1, 4))[0] == date(2000, 1, 3)
+    assert Series.BTC not in {market.series for market in universe}
+    gold = next(market for market in universe if market.series is Series.GOLD)
+    assert BACKFILL_START == date(2000, 8, 30)
+    assert window_start(universe) == BACKFILL_START == gold.start
+    assert expected_dates(gold, BACKFILL_START, date(2000, 9, 1))[0] == BACKFILL_START
+    assert expected_dates(universe[0], date(2000, 8, 30), date(2000, 9, 1))[0] == date(2000, 8, 30)
+
+
+def test_window_start_is_the_latest_first_date_in_the_universe():
+    late = Market(Series.GOLD, Recorded({}), start=date(2000, 8, 30))
+    cash_only = Market(Series.CASH, Recorded({}))
+    assert window_start((cash_only, late)) == date(2000, 8, 30)
+    assert window_start((late, Market(Series.GOLD, Recorded({}), start=date(2000, 9, 5)))) == date(2000, 9, 5)
+
+
+def test_start_before_common_window_fails_loudly(tmp_path, capsys):
+    args = ["--start", "2000-08-24", "--as-of", END.isoformat(), "--data-dir", str(tmp_path)]
+    with pytest.raises(SystemExit) as error:
+        main(["backfill", *args])
+    assert error.value.code == 2
+    captured = capsys.readouterr()
+    assert "2000-08-30" in captured.err and "every input" in captured.err
+    assert not (tmp_path / "observations.csv").exists()
 
 
 def test_backfill_update_and_idempotent_retry(tmp_path):
@@ -152,16 +174,41 @@ def test_previously_stored_print_retracted_by_sparse_feed_fails(tmp_path):
     assert store.snapshot(END)[Series.OIL][END].value == 50
 
 
-def test_btc_timestamp_calendar_and_cutoff():
+def test_retired_bitcoin_series_stay_readable_in_existing_stores(tmp_path):
+    store = CsvStore(tmp_path)
+    stamp = datetime(2026, 12, 11, 22, tzinfo=UTC).isoformat()
+    store.path.write_text(
+        "series,observation_date,value,source,retrieved_at\n"
+        f"{Series.BTC},2026-12-10,91000.5,coinmetrics:PriceUSD,{stamp}\n"
+        f"{Series.YAHOO_BTC},2026-12-10,91100,yahoo,{stamp}\n"
+        f"{Series.COINBASE},2026-12-10,91050,fred,{stamp}\n",
+        encoding="utf-8",
+    )
+    rows = store.snapshot(date(2026, 12, 11))
+    assert rows[Series.BTC][date(2026, 12, 10)].value == Decimal("91000.5")
+    assert rows[Series.YAHOO_BTC][date(2026, 12, 10)].value == Decimal("91100")
+    assert rows[Series.COINBASE][date(2026, 12, 10)].value == Decimal("91050")
+
+
+def test_utc_calendar_returns_every_date():
     start, end = date(2024, 1, 5), date(2024, 1, 8)
-    provider = CoinMetrics(download=lambda _: fixture("coinmetrics.json"))
-    market = Market(Series.BTC, provider, calendar="UTC", lag=1)
-    assert expected_dates(market, start, end) == [start, date(2024, 1, 6), date(2024, 1, 7)]
-    rows = provider.fetch(start, end - timedelta(days=1))
-    assert set(rows) == set(expected_dates(market, start, end))
-    assert rows[start].value > 0
-    with pytest.raises(DataError, match="midnight UTC"):
-        CoinMetrics(download=lambda _: fixture("coinmetrics.json").replace("T00:", "T01:")).fetch(start, end)
+    assert sessions("UTC", start, end) == [start, date(2024, 1, 6), date(2024, 1, 7), end]
+
+
+def test_update_keeps_retired_rows_and_adds_no_bitcoin(tmp_path):
+    store = CsvStore(tmp_path)
+    stamp = datetime(2020, 1, 2, 22, tzinfo=UTC).isoformat()
+    store.path.write_text(
+        "series,observation_date,value,source,retrieved_at\n"
+        f"{Series.BTC},2019-12-31,7193.6,coinmetrics:PriceUSD,{stamp}\n",
+        encoding="utf-8",
+    )
+    outcome = ingest(store, [equity(), cash()], START, END, update=True)
+    assert outcome.count == 7
+    rows = store.snapshot(END)
+    assert rows[Series.BTC][date(2019, 12, 31)].value == Decimal("7193.6")
+    assert max(rows[Series.BTC]) == date(2019, 12, 31)
+    assert sorted(rows[Series.CASH]) == sessions("SIFMAUS", START, END - timedelta(days=1))
 
 
 def test_bond_calendar_and_cutoff():
