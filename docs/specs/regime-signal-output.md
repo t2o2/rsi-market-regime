@@ -21,7 +21,7 @@ uv run market-regime-signal --data-dir data/raw/v04 --out-dir output
 
 The output directory is gitignored (`/output/`). `history.csv` is the authoritative copy: it is read back on every run to enforce the append-only rules below, and `history.parquet` is regenerated from the merged rows each time. If the two ever disagree because of a tool that rewrote one of them, the next run restores the parquet from the CSV.
 
-Files are written through a temporary file in the same directory and an atomic `os.replace`, in the order `history.parquet`, `history.csv`, `latest.json`. A reader therefore never sees a `latest.json` whose rows are not yet in the history. A crash mid-run can leave the pair of history files from different runs, which is why `latest.json` goes last and why a rerun is always safe.
+Files are written through a temporary file in the same directory and an atomic `os.replace`, in the order `history.csv`, `history.parquet`, `latest.json`. A reader therefore never sees a `latest.json` whose rows are not yet in the history. A crash mid-run can leave the pair of history files from different runs, which is why `latest.json` goes last and why a rerun is always safe.
 
 ## `latest.json`
 
@@ -98,5 +98,5 @@ The job runs once per NYSE trading day. A session is eligible only after its **1
 
 - **Forecast quality.** No §4 C test has been run on either estimator (MARK-4).
 - **`BTC`.** No feed, so no records.
-- **The dashboard.** MARK-6 consumes these files; the output directory has no retention or rotation policy beyond "grow", and a full history at six markets is roughly 33k rows per model version.
+- **The dashboard.** MARK-6 consumes these files; the output directory has no retention or rotation policy beyond "grow", and a full history at six markets is tens of thousands of rows per model version.
 - **Input vintage.** See `published_at` above.

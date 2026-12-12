@@ -67,7 +67,9 @@ DEFAULT_OUT_DIR = Path("output")
 LATEST = "latest.json"
 HISTORY_CSV = "history.csv"
 HISTORY_PARQUET = "history.parquet"
-FILES = (HISTORY_PARQUET, HISTORY_CSV, LATEST)
+# Publication order: each file is replaced atomically, and latest.json goes last
+# so a reader never sees the pointer before the history it describes.
+FILES = (HISTORY_CSV, HISTORY_PARQUET, LATEST)
 
 # The two fields MARK-4 owns. Until it publishes an evaluation report there is no
 # estimator to name and nothing has been validated, so they are published as
