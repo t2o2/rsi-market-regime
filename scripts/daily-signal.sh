@@ -4,7 +4,9 @@
 # Ingest first, then publish. A failure in either step is remembered and the
 # exit code is the worst of the two, but the publisher is always attempted: a
 # market withheld for bad data must not stop the healthy markets publishing
-# (spec §2).
+# (spec §2). Publishing after a failed ingest is safe because the publisher
+# re-checks each market's coverage against the store and withholds a market
+# whose newest print is too old -- it never fills the gap with the cached value.
 set -u
 
 cd "$(dirname "$0")/.." || exit 1

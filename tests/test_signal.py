@@ -298,8 +298,13 @@ def test_rerunning_the_same_session_changes_nothing(market, tmp_path):
     second = publish(store, out, as_of=as_of)
     assert second.added == 0
     assert (out / "history.csv").read_bytes() == before
-    # latest.json is a snapshot of this run, so only its envelope may differ.
-    assert latest(out)["records"] == json.loads(latest_before)["records"]
+    # latest.json is a snapshot of this run, so only its envelope may differ: the
+    # record keeps the history's stamp instead of being re-dated by the rerun.
+    first = json.loads(latest_before)
+    again = latest(out)
+    assert again["records"] == first["records"]
+    assert again["published_at"] >= first["published_at"]
+    assert again["records"][0]["published_at"] == first["records"][0]["published_at"]
 
 
 def test_later_sessions_never_rewrite_published_rows(market, tmp_path):

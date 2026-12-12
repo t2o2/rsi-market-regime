@@ -31,7 +31,7 @@ An object, not a bare list, so the run's provenance travels with the records:
 |---|---|---|
 | `schema_version` | int | `1`. Bumped when the layout changes shape, so a consumer can refuse a version it does not know |
 | `as_of_date` | date | The NYSE session this run published |
-| `published_at` | timestamp (UTC) | When this run wrote the files |
+| `published_at` | timestamp (UTC) | When this run wrote the files. A record's own `published_at` is its stamp in the history, so rerunning a session re-dates the envelope but not the row |
 | `model_version` | string | `regime.Config.model_version`: code release plus a digest of the frozen thresholds |
 | `records` | array | One record per market that published. Each record's own `as_of_date` is the session it describes, which for a sparse feed such as Brent can trail the run's session (§1 of the scope spec: a date with no print is not filled) |
 | `withheld` | array | `{market, reason}` for every market that was withheld, and the failing check |
@@ -63,7 +63,7 @@ Spec §3's fields, in this order, in both history files and in `latest.json`:
 | `close` | float | yes | Reference-series value on `as_of_date`, in that series' own units. Null for `UST10Y`, whose input is a derived daily return rather than a price |
 | `model_version` | string | no | As in `latest.json`; also the row's version in the history |
 | `fit_date` | date | no | Date of the monthly refit whose parameters produced this row |
-| `published_at` | timestamp (UTC) | no | When this row entered the published files |
+| `published_at` | timestamp (UTC) | no | When this row entered the published files. It never changes once the row is out, so a rerun publishes the history's stamp, not the rerun's clock |
 
 `headline_estimator` and `forecast_validated` are the two fields MARK-4 owns. Until it reports, the signal publishes them as null and false and says so in `notes`. It does not pick an estimator on MARK-4's behalf, and it does not claim the estimate failed: no test has been run. MARK-6 must grey the estimate out while `forecast_validated` is false, which is the §3 behaviour for a failed C1 anyway.
 
@@ -90,7 +90,9 @@ A row is identified by `(as_of_date, market, model_version)`. Consequences:
 
 The job runs once per NYSE trading day. A session is eligible only after its **19:00 New York** cutoff, the same rule ingestion uses (`calendars.PUBLICATION_CUTOFF`), because the inputs for date *t* are not final before it. `--as-of` selects an earlier completed session; a later one is refused.
 
-`scripts/daily-signal.sh` runs the update step and then the publisher, and exits non-zero if either failed without stopping the publisher — a market withheld for bad data must not stop the healthy markets from publishing. `scripts/com.gyld.market-regime.signal.plist` is a launchd job template for one run a day.
+`scripts/daily-signal.sh` runs the update step and then the publisher, and exits non-zero if either failed without stopping the publisher — a market withheld for bad data must not stop the healthy markets from publishing. The publisher then re-checks coverage against the store, so an ingested feed that is stale or holed still withholds its market rather than publishing the cached print: the staleness allowance is `regime.STALE_SESSIONS`, which MARK-3 fixed and reviewed.
+
+`scripts/com.gyld.market-regime.signal.plist` is a launchd job template for one run a day. It fires every day, not only on NYSE sessions; on a weekend or holiday the newest session is already published, so the run adds no rows and rewrites the same files. That is the idempotency rule doing its job, and it is why the schedule does not need a trading-calendar check.
 
 > **Open question for Chuan.** §3 says the job "publishes by 19:00 New York time", but the 19:00 rule is also the moment the session's inputs become final, so a run started at 19:00 cannot finish by 19:00. Two ways out: treat 19:00 as the data cutoff and accept publication a few minutes later (what this implementation does, and what the plist schedules), or move the cutoff earlier — say 17:00, well after the 16:00 equity close — so the run can finish before 19:00. The second touches MARK-2's reviewed ingestion rule, so it is not changed here.
 

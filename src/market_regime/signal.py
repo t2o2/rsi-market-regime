@@ -380,10 +380,15 @@ def publish(
     # latest.json is one record per market: the market's own most recent labelled
     # session, which for a sparse feed such as Brent can trail the run's session
     # (spec §1: a date with no print is not filled).
-    records = [max(rows, key=lambda record: record.as_of_date) for rows in computed if rows]
+    latest = [max(rows, key=lambda record: record.as_of_date) for rows in computed if rows]
     merged, added = merge_history(
         [record for rows in computed for record in rows], read_history(directory / HISTORY_CSV)
     )
+    # Publish the history's own rows, not the freshly stamped copies: a rerun must
+    # not re-date a row that was already published, and latest.json would then
+    # disagree with history.csv about the same row's published_at.
+    stored = {(item.as_of_date, item.market, item.model_version): item for item in merged}
+    records = [stored[(item.as_of_date, item.market, item.model_version)] for item in latest]
     run = Run(
         as_of=as_of,
         published_at=published_at,
