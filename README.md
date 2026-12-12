@@ -117,3 +117,51 @@ All six sit inside the spec's §4 B1-B4 stability targets (≤ 12 changes/year a
 Spot-checking the pre-2021 §4 A tests on the published labels, which MARK-4 will score properly: `US_EQ` is 100% `TURBULENT` through the GFC window and 100% through COVID, reaching `TURBULENT` on 2020-02-25 before that window opens; 100% `BULL` in 2017; `OIL` is 92.5% and 100% `BEAR`/`TURBULENT` in its two collapse windows. **`US_EQ` 2013 is the one miss: 66% `BULL` against the 80% target.** The two calm states are separated mainly by mean return, so a sharp pullback inside a quiet year flips the label; 2013 had four of them. Thresholds are fixed in advance, so this is reported for MARK-4 to score rather than tuned away here.
 
 The taxonomy separates as intended: on the 2020-12-01 US equities refit, `BULL` is +13.3%/yr at 8.7% volatility, `BEAR` +6.2%/yr at 14.7%, `TURBULENT` -7.5%/yr at 26.9%.
+
+## Backtest and evaluation harness
+
+`market-regime-harness run` scores the classifier's published history against the v1 scope spec's §4 acceptance tests and renders the MARK-4 report. It is the only command the report needs; `report` re-renders the markdown from a stored scorecard, and `validate` checks a scorecard against the shipped schema.
+
+### Provision a pre-cutoff snapshot first
+
+The research harness refuses any store holding an observation after the policy cutoff (`2020-12-31`), because the verification block from `2021-01-04` is sealed (eval-loop spec §2.5). A date filter is not isolation: the runner would still have read the sealed rows. Provisioning is a separate, explicit operator step, and it is the only code that touches those rows — to drop them.
+
+```sh
+uv run market-regime-harness provision --source data/raw/v04 --out data/raw/v04-pre2021
+uv run market-regime-harness run --data-dir data/raw/v04-pre2021 --out-dir reports/mark-4 --workers 10
+```
+
+`provision` writes `provenance.json` next to the filtered store, recording the source file hash, the cutoff and how many rows were dropped. It never overwrites an existing snapshot.
+
+### What one run produces
+
+| File | Contents |
+| --- | --- |
+| `reports/mark-4/scorecard.json` | The trial scorecard of eval-loop §5 plus every §4 A-D criterion, validated against `src/market_regime/harness/schema/scorecard.schema.json` before it is written |
+| `reports/mark-4/report.md` | The human-readable report, rendered from the JSON only |
+| `reports/mark-4/daily.csv` | The immutable daily artifact: per (date, market) label, probabilities, headline estimate, spread, target, and all four CRPS values |
+| `reports/mark-4/labels.csv` | The label artifact the scorecard's `labels_hash` covers |
+
+Every gating criterion carries one of four statuses, so the report never leaves a cell blank: `PASS`, `FAIL`, `OUT_OF_WINDOW` (the episode lies inside the sealed block) or `UNAVAILABLE` (the market is not ingested, a live trial has not run, or the sample is too thin). A measured failure stays a failure; thresholds live in `Policy` and are never tuned against the window being scored.
+
+### Method decisions that matter
+
+- **Target.** `y_t` is the log return from the close on `t` to the close `h` sessions later — the same horizon `exp_ret_1m` averages over. The eval-loop spec writes `y_t` from the `t+1` close, which is its *execution* convention; aligning the target to the forecast origin is what makes C1 and C2 score the estimate that was published, and the C4 backtest applies the execution lag separately.
+- **Band and spread.** The only published band is the HMM simulation's 10-90 percentile, so `s_t = (p90 - p10) / 2.5631` even when the headline estimate is `hist_ret_1m_label`.
+- **Benchmark.** The no-regime forecast is `N(mu_0(t), sigma_0(t))` from the forward windows that had fully elapsed by `t`, with a floor of 20 windows so an almost empty benchmark cannot manufacture a tiny spread and a fake RFS.
+- **Month-end samples.** The scope spec's 1-month tests use non-overlapping month-end origins, and every segment is purged at both cuts: an origin whose target would mature past the segment end is dropped, so one outcome is never scored on both sides of a boundary.
+- **Headline estimator.** Chosen per market on outcomes that matured before `2015-01-01` (scope spec §3). Selecting by test RFS (eval-loop §3) is computed and reported as a diagnostic but does not set the headline, because MARK-7 did not reconcile the two specs and the hold-out should stay clean. When the two rules disagree, the report says so.
+- **C4.** The signal is the headline expected return minus the 3-month T-bill rate over the same horizon. It is executed at the next close, so the position set from the record at `t` earns the return from `t+2`, and 5 bp is charged per switch (20 bp for `BTC`). A missing estimate or a missing T-bill rate makes the strategy unavailable rather than filled.
+- **C3** is gated on the full window and reported on the hold-out, since the hold-out alone leaves too few `TURBULENT` months to estimate a ratio.
+- **B5** is a second real label replay with a disjoint seed set, not a re-score of the first.
+- **D2** re-runs the classifier with the store truncated at 50 seeded dates and requires every record to reproduce field for field. **D3** relabels every market a second time and compares artifact hashes. **D4** removes five sessions of one market's series in memory and requires that market to be withheld with a reason while the others still score.
+- **Seeds and hashes.** Seeds are fixed in the policy; the band seed is per (market, date); the bootstrap seed is per policy. The payload hash excludes wall-clock fields, so two runs over the same snapshot and policy are byte-identical and the artifacts say which policy, harness and lockfile produced them.
+
+### What the harness does not do
+
+- **Not the verifier.** The sealed block, the block reservation, the signed release and unattended promotion (eval-loop §2.5, §3) need a separately credentialed verifier and a deployment target. The seal here is enforced by refusing post-cutoff stores, which is a single-machine guard, not account separation. Wiring the verifier is a follow-up issue.
+- **Not the trial ledger.** PBO and the deflated hurdle (§2.3-§2.4) are reported as `NOT_ESTIMABLE` with a comparable-trial count of zero: this scorecard is one epoch-0 trial, not eight. The hurdle value for the recorded trial count is printed so the decision is reproducible.
+- **No vintage replay.** The store keeps one latest version per (series, date), so a revised series is replayed with its revisions rather than as originally published. `data.cash_rates` uses the rate published on or before the decision day; nothing is forward-filled.
+- **No live trial.** D1 (freshness by 19:00 New York over 20 trading days) is reported as unavailable: it needs a scheduled daily job, not a research replay.
+
+Runtime on the ingested history is about fifteen minutes on ten cores: eighteen full label replays (six markets × primary/robustness/determinism) plus the fifty truncation replays.

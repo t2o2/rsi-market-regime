@@ -1,0 +1,2579 @@
+{
+  "schema_version": "1.2",
+  "trial_id": "MARK-4/bc6783526e6b/test",
+  "epoch_id": "epoch-0",
+  "hypothesis_id": "mark3-baseline-taxonomy",
+  "source": "market-regime/MARK-4",
+  "family": "baseline-taxonomy",
+  "policy_hash": "bc6783526e6b3eabbf937f85c0b57b4263366ed3c13a4858521369bdb7c4153a",
+  "harness_sha": "68f3e86a083e320e9dedb8b6a30020b373643aafb8396c4908eb63cef9592ca7",
+  "harness_release": "mr-harness-v1.0",
+  "split": "test",
+  "created_at": "2026-12-12T19:11:24.209729+00:00",
+  "candidate": {
+    "id": "mark3-hmm/GOLD,US_EQ",
+    "artifact_hash": "ec9d4edb52ab5a1fce557a8169bf82ec727029fcc69c61f59b07187e23d189dd",
+    "config_hash": "bc6783526e6b3eabbf937f85c0b57b4263366ed3c13a4858521369bdb7c4153a"
+  },
+  "comparator": {
+    "id": "no-regime-expanding-mean",
+    "artifact_hash": "a6824b41cd3444e2ac25b6c8e6eeaf87e6068939df997e18d02892b87f241821",
+    "config_hash": "bc6783526e6b3eabbf937f85c0b57b4263366ed3c13a4858521369bdb7c4153a"
+  },
+  "reference": {
+    "id": "mark3-hmm-baseline",
+    "artifact_hash": "ec9d4edb52ab5a1fce557a8169bf82ec727029fcc69c61f59b07187e23d189dd",
+    "config_hash": "bc6783526e6b3eabbf937f85c0b57b4263366ed3c13a4858521369bdb7c4153a"
+  },
+  "data": {
+    "manifest_hash": "5cf9f545d74e08f97abaab1e597337bafe9f4cf2cdc6f2c76ba1370dc855ace7",
+    "seed": 20260101,
+    "market_windows": [
+      {
+        "market": "US_EQ",
+        "origin_start": "2001-05-31",
+        "origin_end": "2001-10-31",
+        "target_end": "2001-11-29",
+        "horizon": 21,
+        "horizon_unit": "trading_session",
+        "eligible_origins": 6,
+        "coverage_exclusions": [],
+        "first_label": "2001-02-01",
+        "last_label": "2001-12-28",
+        "records": 237,
+        "refits": 11,
+        "headline_estimator": "exp_ret_1m"
+      },
+      {
+        "market": "GOLD",
+        "origin_start": "2001-05-31",
+        "origin_end": "2001-10-31",
+        "target_end": "2001-11-29",
+        "horizon": 21,
+        "horizon_unit": "trading_session",
+        "eligible_origins": 6,
+        "coverage_exclusions": [],
+        "first_label": "2001-02-01",
+        "last_label": "2001-12-28",
+        "records": 237,
+        "refits": 11,
+        "headline_estimator": "exp_ret_1m"
+      }
+    ],
+    "snapshot": {
+      "directory": "/tmp/multica-task-1117576455/tmpjn17kimi/snapshot",
+      "cutoff": "2001-12-28",
+      "manifest_hash": "5cf9f545d74e08f97abaab1e597337bafe9f4cf2cdc6f2c76ba1370dc855ace7",
+      "source_hash": "2daf1198a7cf5b14bbc7608df4fb64f53cf312e819bea4ece703d2603710a342",
+      "series": {
+        "DTB3": {
+          "rows": 520,
+          "last": "2001-12-28"
+        },
+        "GOLD": {
+          "rows": 520,
+          "last": "2001-12-28"
+        },
+        "^GSPC": {
+          "rows": 520,
+          "last": "2001-12-28"
+        }
+      }
+    }
+  },
+  "primary": {
+    "rfs_candidate": 0.20319595062399887,
+    "rfs_comparator": 0.0,
+    "delta_rfs": 0.20319595062399892,
+    "lower95": 0.08917395399470117,
+    "lower95_one_sided": 0.09522864297549448,
+    "upper95": 0.3581458244637157,
+    "se_boot": 0.07492287248304827,
+    "bootstrap_seed": 20260101,
+    "bootstrap_paths": 200,
+    "bootstrap_mean_block": 2,
+    "z_ref": 2.712068,
+    "n_trials": 3,
+    "z_star": 2.497804,
+    "delta_min": 0.005,
+    "per_market": {
+      "US_EQ": {
+        "rfs_candidate": 0.1612350065923579,
+        "rfs_comparator": 0.0,
+        "delta_rfs": 0.16123500659235798,
+        "n": 6,
+        "origins": 6
+      },
+      "GOLD": {
+        "rfs_candidate": 0.24515689465563983,
+        "rfs_comparator": 0.0,
+        "delta_rfs": 0.24515689465563986,
+        "n": 6,
+        "origins": 6
+      }
+    },
+    "per_year": {
+      "2001": 0.20319595062399895
+    },
+    "sample": "month-end non-overlapping origins, matured and purged at both cuts",
+    "origins": 6
+  },
+  "guardrails": [
+    {
+      "id": "A1",
+      "criterion": "A1",
+      "market": "US_EQ",
+      "window": "2008-09-15 to 2009-03-09",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "GFC"
+      }
+    },
+    {
+      "id": "A2",
+      "criterion": "A2",
+      "market": "US_EQ",
+      "window": "2020-03-02 to 2020-04-09",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "COVID"
+      }
+    },
+    {
+      "id": "A3",
+      "criterion": "A3",
+      "market": "US_EQ",
+      "window": "2022-02-01 to 2022-10-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2022 rate shock"
+      }
+    },
+    {
+      "id": "A3",
+      "criterion": "A3",
+      "market": "UST10Y",
+      "window": "2022-02-01 to 2022-10-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "UST10Y was not scored in this run",
+      "detail": {
+        "case": "2022 rate shock",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A4",
+      "criterion": "A4",
+      "market": "US_EQ",
+      "window": "2013-01-01 to 2013-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "BULL"
+        ],
+        "case": "calm 2013"
+      }
+    },
+    {
+      "id": "A4",
+      "criterion": "A4",
+      "market": "US_EQ",
+      "window": "2017-01-01 to 2017-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "BULL"
+        ],
+        "case": "calm 2017"
+      }
+    },
+    {
+      "id": "A5",
+      "criterion": "A5",
+      "market": "OIL",
+      "window": "2008-07-14 to 2008-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "OIL was not scored in this run",
+      "detail": {
+        "case": "2008 collapse",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A5",
+      "criterion": "A5",
+      "market": "OIL",
+      "window": "2020-03-06 to 2020-04-30",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "OIL was not scored in this run",
+      "detail": {
+        "case": "COVID",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A6",
+      "criterion": "A6",
+      "market": "BTC",
+      "window": "2022-05-01 to 2022-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "BTC is not in the scored universe: the classifier defines it but MARK-2 retired the series, so there is no data to label",
+      "detail": {
+        "case": "2022 crypto winter",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "US_EQ",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 1.1068,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "US_EQ",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 1,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "US_EQ",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 118.5,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 2,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "US_EQ",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0.0,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 2,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "US_EQ",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0.805907,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 237,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "agreement on 237 shared dates",
+      "detail": {
+        "robustness_seeds": [
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "GOLD",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0.0,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 0,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "GOLD",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 0,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "GOLD",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 237.0,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "GOLD",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0.0,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "GOLD",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0.0,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 237,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "agreement on 237 shared dates",
+      "detail": {
+        "robustness_seeds": [
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "US_EQ",
+      "window": "hold-out 2001-08-01 to 2001-12-28",
+      "value": -0.174708,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 3,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "R2_OS -0.1747 on 3 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "US_EQ",
+      "window": "hold-out 2001-08-01 to 2001-12-28",
+      "value": 0.666667,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 3,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "66.7% of 3 realised returns fell inside the 10-90 band",
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "US_EQ",
+      "window": "full window",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 8,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs at least 10 month-end origins per state; got 8 TURBULENT and 0 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "GOLD",
+      "window": "hold-out 2001-08-01 to 2001-12-28",
+      "value": 0.305798,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 3,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "headline_estimator": "exp_ret_1m"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "GOLD",
+      "window": "hold-out 2001-08-01 to 2001-12-28",
+      "value": 0.666667,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 3,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "66.7% of 3 realised returns fell inside the 10-90 band",
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "GOLD",
+      "window": "full window",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 0,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs at least 10 month-end origins per state; got 0 TURBULENT and 0 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C1/aggregate",
+      "criterion": "C1",
+      "market": null,
+      "window": "hold-out 2001-08-01 to 2001-12-28",
+      "value": 1,
+      "threshold": 4,
+      "comparator_value": false,
+      "unit": "markets_with_positive_r2_os",
+      "n": 2,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "1 of 2 scored markets beat the expanding mean; BTC could not be scored",
+      "detail": {
+        "positive": [
+          "GOLD"
+        ],
+        "required": 4,
+        "us_equity_positive": false,
+        "unavailable_markets": [
+          "BTC"
+        ]
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "US_EQ",
+      "window": "full window",
+      "value": -0.091036,
+      "threshold": {
+        "sharpe_floor": 0.657535,
+        "drawdown_cap": 0.108348
+      },
+      "comparator_value": 0.135434,
+      "unit": "sharpe",
+      "n": 235,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "Sharpe -0.09 vs buy-and-hold 0.71 (margin 0.05); max drawdown 13.5% vs buy-and-hold 13.5%, needs a 20% cut",
+      "detail": {
+        "available": true,
+        "start": "2001-02-05",
+        "end": "2001-12-28",
+        "sessions": 235,
+        "switches": 2,
+        "cost_bps": 5.0,
+        "time_in_market": 0.8170212765957446,
+        "sharpe": -0.0910360425684592,
+        "max_drawdown": 0.13543440097177029,
+        "cagr": -0.0024234015698010314,
+        "volatility": 0.14299170551881124,
+        "sortino": -0.13184467941966038,
+        "calmar": -0.01789354515848718,
+        "buy_hold": {
+          "sharpe": 0.7075347742210771,
+          "max_drawdown": 0.13543440097177029,
+          "cagr": 0.12573219003624247,
+          "volatility": 0.15496682566001152
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "US_EQ",
+      "window": "hold-out",
+      "value": 2.143518,
+      "threshold": {
+        "sharpe_floor": 2.06955,
+        "drawdown_cap": 0.061322
+      },
+      "comparator_value": 0.076652,
+      "unit": "sharpe",
+      "n": 108,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "max drawdown 7.7% vs buy-and-hold 7.7%, needs a 20% cut",
+      "detail": {
+        "available": true,
+        "start": "2001-08-01",
+        "end": "2001-12-28",
+        "sessions": 108,
+        "switches": 1,
+        "cost_bps": 5.0,
+        "time_in_market": 0.9814814814814815,
+        "sharpe": 2.1435177129964824,
+        "max_drawdown": 0.07665230220143626,
+        "cagr": 0.40183485720536005,
+        "volatility": 0.1534357804191351,
+        "sortino": 3.5809635882780992,
+        "calmar": 5.242306436529061,
+        "buy_hold": {
+          "sharpe": 2.1195501194241775,
+          "max_drawdown": 0.07665230220143626,
+          "cagr": 0.39725510159138455,
+          "volatility": 0.15363946035722162
+        }
+      }
+    },
+    {
+      "id": "D1",
+      "criterion": "D1",
+      "market": null,
+      "window": "20-session live trial",
+      "value": null,
+      "threshold": 1.0,
+      "comparator_value": null,
+      "unit": "share_of_sessions_on_time",
+      "n": 0,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs a scheduled 20-session live trial against the 19:00 New York deadline; the research harness scores stored history and cannot run it",
+      "detail": {}
+    },
+    {
+      "id": "D2",
+      "criterion": "D2",
+      "market": null,
+      "window": "2 seeded (date, market) pairs",
+      "value": 1.0,
+      "threshold": 1.0,
+      "comparator_value": null,
+      "unit": "share_reproduced",
+      "n": 2,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "requested": 2,
+        "checked": 2,
+        "mismatches": []
+      }
+    },
+    {
+      "id": "D3",
+      "criterion": "D3",
+      "market": null,
+      "window": "two full recomputes",
+      "value": 4,
+      "threshold": 4,
+      "comparator_value": null,
+      "unit": "identical_artifacts",
+      "n": 4,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "runs": [
+          {
+            "market": "US_EQ",
+            "seed_set": "primary",
+            "repeat": 2,
+            "identical": true,
+            "first_hash": "9d037174f94dabc6e9501602ecc25b06c3d96d73cfa93240de908b9344c05487",
+            "repeat_hash": "9d037174f94dabc6e9501602ecc25b06c3d96d73cfa93240de908b9344c05487",
+            "status": "PASS"
+          },
+          {
+            "market": "US_EQ",
+            "seed_set": "robustness",
+            "repeat": 2,
+            "identical": true,
+            "first_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
+            "repeat_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
+            "status": "PASS"
+          },
+          {
+            "market": "GOLD",
+            "seed_set": "primary",
+            "repeat": 2,
+            "identical": true,
+            "first_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
+            "repeat_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
+            "status": "PASS"
+          },
+          {
+            "market": "GOLD",
+            "seed_set": "robustness",
+            "repeat": 2,
+            "identical": true,
+            "first_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
+            "repeat_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
+            "status": "PASS"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D4",
+      "criterion": "D4",
+      "market": null,
+      "window": "one market's input removed",
+      "value": 1,
+      "threshold": 1,
+      "comparator_value": null,
+      "unit": "withheld_markets",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "drills": {
+          "US_EQ": {
+            "market": "US_EQ",
+            "status": "PASS",
+            "reason": "US_EQ: 4 missing session(s), first 2001-01-02, last 2001-01-05",
+            "sessions_removed": 5,
+            "first_removed": "2001-01-01"
+          }
+        },
+        "other_markets_scored": [
+          "GOLD",
+          "US_EQ"
+        ]
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "id": "A-R1",
+      "criterion": "A-R1",
+      "market": "GOLD",
+      "window": "2008-10-01 to 2008-10-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2008-10"
+      }
+    },
+    {
+      "id": "A-R1",
+      "criterion": "A-R1",
+      "market": "GOLD",
+      "window": "2013-04-01 to 2013-04-30",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2013-04"
+      }
+    },
+    {
+      "id": "A-R2",
+      "criterion": "A-R2",
+      "market": "USD",
+      "window": "2008-07-01 to 2008-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "USD was not scored in this run",
+      "detail": {
+        "case": "2008 H2",
+        "labels": [
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A-R2",
+      "criterion": "A-R2",
+      "market": "USD",
+      "window": "2022-01-01 to 2022-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "USD was not scored in this run",
+      "detail": {
+        "case": "2022",
+        "labels": [
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A-R3",
+      "criterion": "A-R3",
+      "market": "COMMOD",
+      "window": "2008-07-01 to 2008-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "COMMOD was not scored in this run",
+      "detail": {
+        "case": "2008 H2",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A-R3",
+      "criterion": "A-R3",
+      "market": "COMMOD",
+      "window": "2014-01-01 to 2015-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "COMMOD was not scored in this run",
+      "detail": {
+        "case": "2014-15",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "C3/holdout",
+      "criterion": "C3",
+      "market": "US_EQ",
+      "window": "hold-out",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 3,
+      "status": "UNAVAILABLE",
+      "gate": false,
+      "reason": "needs at least 10 month-end origins per state; got 3 TURBULENT and 0 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C3/holdout",
+      "criterion": "C3",
+      "market": "GOLD",
+      "window": "hold-out",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 0,
+      "status": "UNAVAILABLE",
+      "gate": false,
+      "reason": "needs at least 10 month-end origins per state; got 0 TURBULENT and 0 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "GOLD",
+      "window": "full window",
+      "value": null,
+      "threshold": {
+        "sharpe_floor": -1.087555,
+        "drawdown_cap": 0.161313
+      },
+      "comparator_value": 0.201641,
+      "unit": "sharpe",
+      "n": 235,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2001-02-05",
+        "end": "2001-12-28",
+        "sessions": 235,
+        "switches": 0,
+        "cost_bps": 5.0,
+        "time_in_market": 0.0,
+        "sharpe": null,
+        "max_drawdown": 0.0,
+        "cagr": 0.02100000000000568,
+        "volatility": 0.0,
+        "sortino": null,
+        "calmar": null,
+        "buy_hold": {
+          "sharpe": -1.0375554444493176,
+          "max_drawdown": 0.2016408489224445,
+          "cagr": -0.10617114274701878,
+          "volatility": 0.12114682085812413
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "GOLD",
+      "window": "hold-out",
+      "value": null,
+      "threshold": {
+        "sharpe_floor": -3.215444,
+        "drawdown_cap": 0.154007
+      },
+      "comparator_value": 0.192508,
+      "unit": "sharpe",
+      "n": 108,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2001-08-01",
+        "end": "2001-12-28",
+        "sessions": 108,
+        "switches": 0,
+        "cost_bps": 5.0,
+        "time_in_market": 0.0,
+        "sharpe": null,
+        "max_drawdown": 0.0,
+        "cagr": 0.021000000000006125,
+        "volatility": 0.0,
+        "sortino": null,
+        "calmar": null,
+        "buy_hold": {
+          "sharpe": -3.1654442059561023,
+          "max_drawdown": 0.19250824065149086,
+          "cagr": -0.31720786704262915,
+          "volatility": 0.12458725463712254
+        }
+      }
+    },
+    {
+      "id": "RFS/exp_ret_1m",
+      "criterion": "RFS",
+      "market": "US_EQ",
+      "window": "test",
+      "value": 0.161235,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 6,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": true
+      }
+    },
+    {
+      "id": "RFS/hist_ret_1m_label",
+      "criterion": "RFS",
+      "market": "US_EQ",
+      "window": "test",
+      "value": 0.077382,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 6,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": false
+      }
+    },
+    {
+      "id": "RFS/mean_only",
+      "criterion": "RFS",
+      "market": "US_EQ",
+      "window": "test",
+      "value": 0.148338,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 6,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "RFS/spread_only",
+      "criterion": "RFS",
+      "market": "US_EQ",
+      "window": "test",
+      "value": 0.030269,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 6,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/diebold_mariano",
+      "criterion": "diagnostic",
+      "market": "US_EQ",
+      "window": "test",
+      "value": 2.237493,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "t_statistic_hac",
+      "n": 6,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/label_structure",
+      "criterion": "diagnostic",
+      "market": "US_EQ",
+      "window": "full window",
+      "value": 0.924051,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "ambiguous_share",
+      "n": 237,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "counts": {
+          "BULL": 0,
+          "BEAR": 26,
+          "TURBULENT": 211
+        },
+        "headline": "exp_ret_1m",
+        "selection": {
+          "rule": "pre_2015",
+          "segment": "selection",
+          "segment_start": "2001-01-03",
+          "segment_end": "2001-07-31",
+          "origins": 108,
+          "rfs": {
+            "exp_ret_1m": 0.0778383069,
+            "hist_ret_1m_label": -0.0857123837
+          },
+          "test_rfs": {
+            "exp_ret_1m": 0.1138371495,
+            "hist_ret_1m_label": 0.0254243501
+          },
+          "test_origins": 153,
+          "fallback": null,
+          "chosen": "exp_ret_1m",
+          "alternative": "hist_ret_1m_label",
+          "alternative_would_differ": false
+        }
+      }
+    },
+    {
+      "id": "RFS/exp_ret_1m",
+      "criterion": "RFS",
+      "market": "GOLD",
+      "window": "test",
+      "value": 0.245157,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 6,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": true
+      }
+    },
+    {
+      "id": "RFS/hist_ret_1m_label",
+      "criterion": "RFS",
+      "market": "GOLD",
+      "window": "test",
+      "value": 0.030759,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 6,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": false
+      }
+    },
+    {
+      "id": "RFS/mean_only",
+      "criterion": "RFS",
+      "market": "GOLD",
+      "window": "test",
+      "value": 0.271334,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 6,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "RFS/spread_only",
+      "criterion": "RFS",
+      "market": "GOLD",
+      "window": "test",
+      "value": 0.030759,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 6,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/diebold_mariano",
+      "criterion": "diagnostic",
+      "market": "GOLD",
+      "window": "test",
+      "value": 10.594599,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "t_statistic_hac",
+      "n": 6,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/label_structure",
+      "criterion": "diagnostic",
+      "market": "GOLD",
+      "window": "full window",
+      "value": 1.0,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "ambiguous_share",
+      "n": 237,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "counts": {
+          "BULL": 0,
+          "BEAR": 237,
+          "TURBULENT": 0
+        },
+        "headline": "exp_ret_1m",
+        "selection": {
+          "rule": "pre_2015",
+          "segment": "selection",
+          "segment_start": "2001-01-03",
+          "segment_end": "2001-07-31",
+          "origins": 108,
+          "rfs": {
+            "exp_ret_1m": 0.0680517671,
+            "hist_ret_1m_label": 0.0058742472
+          },
+          "test_rfs": {
+            "exp_ret_1m": 0.2427141927,
+            "hist_ret_1m_label": 0.0437907331
+          },
+          "test_origins": 153,
+          "fallback": null,
+          "chosen": "exp_ret_1m",
+          "alternative": "hist_ret_1m_label",
+          "alternative_would_differ": false
+        }
+      }
+    },
+    {
+      "id": "diagnostic/delta_rfs_year",
+      "criterion": "diagnostic",
+      "market": null,
+      "window": "2001",
+      "value": 0.203196,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "delta_rfs",
+      "n": 0,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    }
+  ],
+  "pbo": {
+    "value": null,
+    "n_comparable": 0,
+    "status": "NOT_ESTIMABLE",
+    "reason": "fewer than the eight comparable trials \u00a72.4 requires; the trial ledger and the PBO screen belong to the evaluation loop, not to this scorecard"
+  },
+  "decision": "ACCEPT",
+  "reason_codes": [
+    "RATCHET_NOT_APPLICABLE_EPOCH0",
+    "PBO_NOT_ESTIMABLE"
+  ],
+  "review": "NOT_REQUIRED",
+  "champions": {
+    "previous": null,
+    "current": "mark3-hmm-baseline"
+  },
+  "terminal_event_id": null,
+  "artifacts": {
+    "daily_hash": "f7b82e57c666c81dd40f4a87bba754da7b1abba90e698380f551c409727d01e4",
+    "labels_hash": "ec9d4edb52ab5a1fce557a8169bf82ec727029fcc69c61f59b07187e23d189dd"
+  },
+  "environment": {
+    "lockfile_hash": "c027dae6f7ed19008e86d4d95873fc225176ae75066b07fd3a9d3eda87a535df",
+    "runtime_s": 2.434,
+    "python": "3.11.13",
+    "platform": "macOS-15.5-arm64-arm-64bit"
+  },
+  "policy": {
+    "identifier": "v1-epoch0",
+    "version": "1.0",
+    "cutoff": "2001-12-28",
+    "sealed_start": "2001-12-29",
+    "verification_end": "2026-12-11",
+    "evaluation_from": "2001-01-03",
+    "selection_end": "2001-07-31",
+    "segments": {
+      "training": {
+        "name": "training",
+        "start": "2001-01-03",
+        "end": "2001-04-30"
+      },
+      "test": {
+        "name": "test",
+        "start": "2001-05-01",
+        "end": "2001-12-28"
+      },
+      "holdout": {
+        "name": "holdout",
+        "start": "2001-08-01",
+        "end": "2001-12-28"
+      },
+      "selection": {
+        "name": "selection",
+        "start": "2001-01-03",
+        "end": "2001-07-31"
+      }
+    },
+    "markets": [
+      "US_EQ",
+      "GOLD"
+    ],
+    "horizons": {
+      "US_EQ": 21,
+      "GOLD": 21
+    },
+    "model": {
+      "states": 3,
+      "seeds": [
+        1
+      ],
+      "max_iter": 6,
+      "tol": 1e-05,
+      "entry_probability": 0.6,
+      "confirm_closes": 3,
+      "ambiguous_below": 0.5,
+      "band_paths": 60
+    },
+    "model_release": "mr-v0.1.0",
+    "robustness_seeds": [
+      3,
+      4
+    ],
+    "thresholds": {
+      "episode_share": 0.7,
+      "covid_share": 0.8,
+      "calm_share": 0.8,
+      "changes_per_year": 12.0,
+      "worst_year_changes": 24,
+      "median_regime_days": 15.0,
+      "short_regime_share": 0.1,
+      "seed_agreement": 0.95,
+      "c1_markets": 4,
+      "coverage_low": 0.7,
+      "coverage_high": 0.9,
+      "volatility_ratio": 1.5,
+      "sharpe_margin": 0.05,
+      "drawdown_cut": 0.2,
+      "lookahead_pairs": 2,
+      "minimum_benchmark_windows": 20
+    },
+    "headline_candidates": [
+      "exp_ret_1m",
+      "hist_ret_1m_label"
+    ],
+    "headline_selection": "pre_2015",
+    "costs_bps": {
+      "default": 5.0,
+      "BTC": 20.0,
+      "per_market": {
+        "US_EQ": 5.0,
+        "GOLD": 5.0
+      }
+    },
+    "bootstrap": {
+      "paths": 200,
+      "mean_block": 2,
+      "seed": 20260101
+    },
+    "lookahead_seed": 4242,
+    "determinism_repeats": 1,
+    "notes": [
+      "The scope spec's '2015 to present' hold-out is scored as 2015-01-01 to 2020-12-31 and labelled a partial hold-out; 2021-01-04 onward is sealed.",
+      "Headline estimators are selected on outcomes matured before 2015 (scope \u00a73). Evaluating the alternative by test RFS (eval loop \u00a73) is reported as a diagnostic but does not set the headline, because MARK-7 did not reconcile the two specs.",
+      "Training starts at the first ingested date (2000-01-03); the eval loop's 1990 start is not covered by the data and is recorded as a coverage exclusion.",
+      "A scorecard run refuses any store holding observations after the cutoff; a separately provisioned pre-cutoff snapshot is required."
+    ]
+  },
+  "criteria": [
+    {
+      "id": "A1",
+      "criterion": "A1",
+      "market": "US_EQ",
+      "window": "2008-09-15 to 2009-03-09",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "GFC"
+      }
+    },
+    {
+      "id": "A2",
+      "criterion": "A2",
+      "market": "US_EQ",
+      "window": "2020-03-02 to 2020-04-09",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "COVID"
+      }
+    },
+    {
+      "id": "A3",
+      "criterion": "A3",
+      "market": "US_EQ",
+      "window": "2022-02-01 to 2022-10-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2022 rate shock"
+      }
+    },
+    {
+      "id": "A3",
+      "criterion": "A3",
+      "market": "UST10Y",
+      "window": "2022-02-01 to 2022-10-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "UST10Y was not scored in this run",
+      "detail": {
+        "case": "2022 rate shock",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A4",
+      "criterion": "A4",
+      "market": "US_EQ",
+      "window": "2013-01-01 to 2013-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "BULL"
+        ],
+        "case": "calm 2013"
+      }
+    },
+    {
+      "id": "A4",
+      "criterion": "A4",
+      "market": "US_EQ",
+      "window": "2017-01-01 to 2017-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "BULL"
+        ],
+        "case": "calm 2017"
+      }
+    },
+    {
+      "id": "A5",
+      "criterion": "A5",
+      "market": "OIL",
+      "window": "2008-07-14 to 2008-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "OIL was not scored in this run",
+      "detail": {
+        "case": "2008 collapse",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A5",
+      "criterion": "A5",
+      "market": "OIL",
+      "window": "2020-03-06 to 2020-04-30",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "OIL was not scored in this run",
+      "detail": {
+        "case": "COVID",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A6",
+      "criterion": "A6",
+      "market": "BTC",
+      "window": "2022-05-01 to 2022-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "BTC is not in the scored universe: the classifier defines it but MARK-2 retired the series, so there is no data to label",
+      "detail": {
+        "case": "2022 crypto winter",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A-R1",
+      "criterion": "A-R1",
+      "market": "GOLD",
+      "window": "2008-10-01 to 2008-10-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2008-10"
+      }
+    },
+    {
+      "id": "A-R1",
+      "criterion": "A-R1",
+      "market": "GOLD",
+      "window": "2013-04-01 to 2013-04-30",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2001-12-29 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2013-04"
+      }
+    },
+    {
+      "id": "A-R2",
+      "criterion": "A-R2",
+      "market": "USD",
+      "window": "2008-07-01 to 2008-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "USD was not scored in this run",
+      "detail": {
+        "case": "2008 H2",
+        "labels": [
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A-R2",
+      "criterion": "A-R2",
+      "market": "USD",
+      "window": "2022-01-01 to 2022-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "USD was not scored in this run",
+      "detail": {
+        "case": "2022",
+        "labels": [
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A-R3",
+      "criterion": "A-R3",
+      "market": "COMMOD",
+      "window": "2008-07-01 to 2008-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "COMMOD was not scored in this run",
+      "detail": {
+        "case": "2008 H2",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "A-R3",
+      "criterion": "A-R3",
+      "market": "COMMOD",
+      "window": "2014-01-01 to 2015-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "COMMOD was not scored in this run",
+      "detail": {
+        "case": "2014-15",
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "US_EQ",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 1.1068,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "US_EQ",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 1,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "US_EQ",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 118.5,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 2,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "US_EQ",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0.0,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 2,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "US_EQ",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0.805907,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 237,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "agreement on 237 shared dates",
+      "detail": {
+        "robustness_seeds": [
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "GOLD",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0.0,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 0,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "GOLD",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 0,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "GOLD",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 237.0,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "GOLD",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0.0,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "GOLD",
+      "window": "2001-02-01 to 2001-12-28",
+      "value": 0.0,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 237,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "agreement on 237 shared dates",
+      "detail": {
+        "robustness_seeds": [
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "US_EQ",
+      "window": "hold-out 2001-08-01 to 2001-12-28",
+      "value": -0.174708,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 3,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "R2_OS -0.1747 on 3 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "US_EQ",
+      "window": "hold-out 2001-08-01 to 2001-12-28",
+      "value": 0.666667,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 3,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "66.7% of 3 realised returns fell inside the 10-90 band",
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "US_EQ",
+      "window": "full window",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 8,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs at least 10 month-end origins per state; got 8 TURBULENT and 0 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C3/holdout",
+      "criterion": "C3",
+      "market": "US_EQ",
+      "window": "hold-out",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 3,
+      "status": "UNAVAILABLE",
+      "gate": false,
+      "reason": "needs at least 10 month-end origins per state; got 3 TURBULENT and 0 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "GOLD",
+      "window": "hold-out 2001-08-01 to 2001-12-28",
+      "value": 0.305798,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 3,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "headline_estimator": "exp_ret_1m"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "GOLD",
+      "window": "hold-out 2001-08-01 to 2001-12-28",
+      "value": 0.666667,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 3,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "66.7% of 3 realised returns fell inside the 10-90 band",
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "GOLD",
+      "window": "full window",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 0,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs at least 10 month-end origins per state; got 0 TURBULENT and 0 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C3/holdout",
+      "criterion": "C3",
+      "market": "GOLD",
+      "window": "hold-out",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 0,
+      "status": "UNAVAILABLE",
+      "gate": false,
+      "reason": "needs at least 10 month-end origins per state; got 0 TURBULENT and 0 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C1/aggregate",
+      "criterion": "C1",
+      "market": null,
+      "window": "hold-out 2001-08-01 to 2001-12-28",
+      "value": 1,
+      "threshold": 4,
+      "comparator_value": false,
+      "unit": "markets_with_positive_r2_os",
+      "n": 2,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "1 of 2 scored markets beat the expanding mean; BTC could not be scored",
+      "detail": {
+        "positive": [
+          "GOLD"
+        ],
+        "required": 4,
+        "us_equity_positive": false,
+        "unavailable_markets": [
+          "BTC"
+        ]
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "US_EQ",
+      "window": "full window",
+      "value": -0.091036,
+      "threshold": {
+        "sharpe_floor": 0.657535,
+        "drawdown_cap": 0.108348
+      },
+      "comparator_value": 0.135434,
+      "unit": "sharpe",
+      "n": 235,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "Sharpe -0.09 vs buy-and-hold 0.71 (margin 0.05); max drawdown 13.5% vs buy-and-hold 13.5%, needs a 20% cut",
+      "detail": {
+        "available": true,
+        "start": "2001-02-05",
+        "end": "2001-12-28",
+        "sessions": 235,
+        "switches": 2,
+        "cost_bps": 5.0,
+        "time_in_market": 0.8170212765957446,
+        "sharpe": -0.0910360425684592,
+        "max_drawdown": 0.13543440097177029,
+        "cagr": -0.0024234015698010314,
+        "volatility": 0.14299170551881124,
+        "sortino": -0.13184467941966038,
+        "calmar": -0.01789354515848718,
+        "buy_hold": {
+          "sharpe": 0.7075347742210771,
+          "max_drawdown": 0.13543440097177029,
+          "cagr": 0.12573219003624247,
+          "volatility": 0.15496682566001152
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "US_EQ",
+      "window": "hold-out",
+      "value": 2.143518,
+      "threshold": {
+        "sharpe_floor": 2.06955,
+        "drawdown_cap": 0.061322
+      },
+      "comparator_value": 0.076652,
+      "unit": "sharpe",
+      "n": 108,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "max drawdown 7.7% vs buy-and-hold 7.7%, needs a 20% cut",
+      "detail": {
+        "available": true,
+        "start": "2001-08-01",
+        "end": "2001-12-28",
+        "sessions": 108,
+        "switches": 1,
+        "cost_bps": 5.0,
+        "time_in_market": 0.9814814814814815,
+        "sharpe": 2.1435177129964824,
+        "max_drawdown": 0.07665230220143626,
+        "cagr": 0.40183485720536005,
+        "volatility": 0.1534357804191351,
+        "sortino": 3.5809635882780992,
+        "calmar": 5.242306436529061,
+        "buy_hold": {
+          "sharpe": 2.1195501194241775,
+          "max_drawdown": 0.07665230220143626,
+          "cagr": 0.39725510159138455,
+          "volatility": 0.15363946035722162
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "GOLD",
+      "window": "full window",
+      "value": null,
+      "threshold": {
+        "sharpe_floor": -1.087555,
+        "drawdown_cap": 0.161313
+      },
+      "comparator_value": 0.201641,
+      "unit": "sharpe",
+      "n": 235,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2001-02-05",
+        "end": "2001-12-28",
+        "sessions": 235,
+        "switches": 0,
+        "cost_bps": 5.0,
+        "time_in_market": 0.0,
+        "sharpe": null,
+        "max_drawdown": 0.0,
+        "cagr": 0.02100000000000568,
+        "volatility": 0.0,
+        "sortino": null,
+        "calmar": null,
+        "buy_hold": {
+          "sharpe": -1.0375554444493176,
+          "max_drawdown": 0.2016408489224445,
+          "cagr": -0.10617114274701878,
+          "volatility": 0.12114682085812413
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "GOLD",
+      "window": "hold-out",
+      "value": null,
+      "threshold": {
+        "sharpe_floor": -3.215444,
+        "drawdown_cap": 0.154007
+      },
+      "comparator_value": 0.192508,
+      "unit": "sharpe",
+      "n": 108,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2001-08-01",
+        "end": "2001-12-28",
+        "sessions": 108,
+        "switches": 0,
+        "cost_bps": 5.0,
+        "time_in_market": 0.0,
+        "sharpe": null,
+        "max_drawdown": 0.0,
+        "cagr": 0.021000000000006125,
+        "volatility": 0.0,
+        "sortino": null,
+        "calmar": null,
+        "buy_hold": {
+          "sharpe": -3.1654442059561023,
+          "max_drawdown": 0.19250824065149086,
+          "cagr": -0.31720786704262915,
+          "volatility": 0.12458725463712254
+        }
+      }
+    },
+    {
+      "id": "D1",
+      "criterion": "D1",
+      "market": null,
+      "window": "20-session live trial",
+      "value": null,
+      "threshold": 1.0,
+      "comparator_value": null,
+      "unit": "share_of_sessions_on_time",
+      "n": 0,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs a scheduled 20-session live trial against the 19:00 New York deadline; the research harness scores stored history and cannot run it",
+      "detail": {}
+    },
+    {
+      "id": "D2",
+      "criterion": "D2",
+      "market": null,
+      "window": "2 seeded (date, market) pairs",
+      "value": 1.0,
+      "threshold": 1.0,
+      "comparator_value": null,
+      "unit": "share_reproduced",
+      "n": 2,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "requested": 2,
+        "checked": 2,
+        "mismatches": []
+      }
+    },
+    {
+      "id": "D3",
+      "criterion": "D3",
+      "market": null,
+      "window": "two full recomputes",
+      "value": 4,
+      "threshold": 4,
+      "comparator_value": null,
+      "unit": "identical_artifacts",
+      "n": 4,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "runs": [
+          {
+            "market": "US_EQ",
+            "seed_set": "primary",
+            "repeat": 2,
+            "identical": true,
+            "first_hash": "9d037174f94dabc6e9501602ecc25b06c3d96d73cfa93240de908b9344c05487",
+            "repeat_hash": "9d037174f94dabc6e9501602ecc25b06c3d96d73cfa93240de908b9344c05487",
+            "status": "PASS"
+          },
+          {
+            "market": "US_EQ",
+            "seed_set": "robustness",
+            "repeat": 2,
+            "identical": true,
+            "first_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
+            "repeat_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
+            "status": "PASS"
+          },
+          {
+            "market": "GOLD",
+            "seed_set": "primary",
+            "repeat": 2,
+            "identical": true,
+            "first_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
+            "repeat_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
+            "status": "PASS"
+          },
+          {
+            "market": "GOLD",
+            "seed_set": "robustness",
+            "repeat": 2,
+            "identical": true,
+            "first_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
+            "repeat_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
+            "status": "PASS"
+          }
+        ]
+      }
+    },
+    {
+      "id": "D4",
+      "criterion": "D4",
+      "market": null,
+      "window": "one market's input removed",
+      "value": 1,
+      "threshold": 1,
+      "comparator_value": null,
+      "unit": "withheld_markets",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "drills": {
+          "US_EQ": {
+            "market": "US_EQ",
+            "status": "PASS",
+            "reason": "US_EQ: 4 missing session(s), first 2001-01-02, last 2001-01-05",
+            "sessions_removed": 5,
+            "first_removed": "2001-01-01"
+          }
+        },
+        "other_markets_scored": [
+          "GOLD",
+          "US_EQ"
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "verdict": "FAIL",
+    "sections": {
+      "A": {
+        "title": "Episode alignment (gating)",
+        "status": "INCOMPLETE",
+        "counts": {
+          "PASS": 0,
+          "FAIL": 0,
+          "UNAVAILABLE": 0,
+          "OUT_OF_WINDOW": 9
+        },
+        "total": 9
+      },
+      "B": {
+        "title": "Stability and turnover",
+        "status": "FAIL",
+        "counts": {
+          "PASS": 8,
+          "FAIL": 2,
+          "UNAVAILABLE": 0,
+          "OUT_OF_WINDOW": 0
+        },
+        "total": 10
+      },
+      "C": {
+        "title": "Return-expectation quality",
+        "status": "FAIL",
+        "counts": {
+          "PASS": 1,
+          "FAIL": 6,
+          "UNAVAILABLE": 2,
+          "OUT_OF_WINDOW": 0
+        },
+        "total": 9
+      },
+      "D": {
+        "title": "Operations",
+        "status": "INCOMPLETE",
+        "counts": {
+          "PASS": 3,
+          "FAIL": 0,
+          "UNAVAILABLE": 1,
+          "OUT_OF_WINDOW": 0
+        },
+        "total": 4
+      }
+    },
+    "criteria_scored": 32,
+    "criteria_passed": 12,
+    "criteria_failed": 8
+  },
+  "coverage": {
+    "snapshot": {
+      "directory": "/tmp/multica-task-1117576455/tmpjn17kimi/snapshot",
+      "cutoff": "2001-12-28",
+      "manifest_hash": "5cf9f545d74e08f97abaab1e597337bafe9f4cf2cdc6f2c76ba1370dc855ace7",
+      "source_hash": "2daf1198a7cf5b14bbc7608df4fb64f53cf312e819bea4ece703d2603710a342",
+      "series": {
+        "DTB3": {
+          "rows": 520,
+          "last": "2001-12-28"
+        },
+        "GOLD": {
+          "rows": 520,
+          "last": "2001-12-28"
+        },
+        "^GSPC": {
+          "rows": 520,
+          "last": "2001-12-28"
+        }
+      }
+    },
+    "markets": {
+      "GOLD": {
+        "primary": {
+          "market": "GOLD",
+          "seed_set": "primary",
+          "status": "SCORED",
+          "reason": null,
+          "records": 237,
+          "first": "2001-02-01",
+          "last": "2001-12-28",
+          "refits": 11,
+          "artifact_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
+          "notes": [],
+          "model_version": "mr-v0.1.0+069fba9e445d"
+        },
+        "robustness": {
+          "market": "GOLD",
+          "seed_set": "robustness",
+          "status": "SCORED",
+          "reason": null,
+          "records": 237,
+          "first": "2001-02-01",
+          "last": "2001-12-28",
+          "refits": 11,
+          "artifact_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
+          "notes": [],
+          "model_version": "mr-v0.1.0+c0bae0502738"
+        }
+      },
+      "US_EQ": {
+        "primary": {
+          "market": "US_EQ",
+          "seed_set": "primary",
+          "status": "SCORED",
+          "reason": null,
+          "records": 237,
+          "first": "2001-02-01",
+          "last": "2001-12-28",
+          "refits": 11,
+          "artifact_hash": "9d037174f94dabc6e9501602ecc25b06c3d96d73cfa93240de908b9344c05487",
+          "notes": [],
+          "model_version": "mr-v0.1.0+069fba9e445d"
+        },
+        "robustness": {
+          "market": "US_EQ",
+          "seed_set": "robustness",
+          "status": "SCORED",
+          "reason": null,
+          "records": 237,
+          "first": "2001-02-01",
+          "last": "2001-12-28",
+          "refits": 11,
+          "artifact_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
+          "notes": [],
+          "model_version": "mr-v0.1.0+c0bae0502738"
+        }
+      }
+    },
+    "unavailable_markets": []
+  },
+  "segments": {
+    "training": {
+      "US_EQ": {
+        "rfs_headline": 0.5304668540718844,
+        "origins": 2
+      },
+      "GOLD": {
+        "rfs_headline": -2.4532040888800712,
+        "origins": 2
+      }
+    },
+    "selection": {
+      "US_EQ": {
+        "rfs_headline": 0.28025316213852236,
+        "origins": 5
+      },
+      "GOLD": {
+        "rfs_headline": -0.2165523395294251,
+        "origins": 5
+      }
+    },
+    "holdout": {
+      "US_EQ": {
+        "rfs_headline": -0.13429565593575,
+        "origins": 3
+      },
+      "GOLD": {
+        "rfs_headline": 0.23443023480151848,
+        "origins": 3
+      }
+    }
+  },
+  "training_delta_rfs": null,
+  "determinism": [
+    {
+      "market": "US_EQ",
+      "seed_set": "primary",
+      "repeat": 2,
+      "identical": true,
+      "first_hash": "9d037174f94dabc6e9501602ecc25b06c3d96d73cfa93240de908b9344c05487",
+      "repeat_hash": "9d037174f94dabc6e9501602ecc25b06c3d96d73cfa93240de908b9344c05487",
+      "status": "PASS"
+    },
+    {
+      "market": "US_EQ",
+      "seed_set": "robustness",
+      "repeat": 2,
+      "identical": true,
+      "first_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
+      "repeat_hash": "e667728b0db06a275ca0373838cc0197b7d2c97f660c67f5dc4068900a9b5c78",
+      "status": "PASS"
+    },
+    {
+      "market": "GOLD",
+      "seed_set": "primary",
+      "repeat": 2,
+      "identical": true,
+      "first_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
+      "repeat_hash": "fcf1f8009d59c297d60781e230eb19927f3acd3e481c35ad3bf16e1b6e9375f3",
+      "status": "PASS"
+    },
+    {
+      "market": "GOLD",
+      "seed_set": "robustness",
+      "repeat": 2,
+      "identical": true,
+      "first_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
+      "repeat_hash": "bf6f752f95898e31f92859f3b2959a8f9d0b27353126173424b8c1a0c05360c3",
+      "status": "PASS"
+    }
+  ],
+  "truncation": [
+    {
+      "market": "US_EQ",
+      "seed_set": "primary",
+      "status": "SCORED",
+      "pairs": [
+        {
+          "market": "US_EQ",
+          "date": "2001-07-09",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        }
+      ]
+    },
+    {
+      "market": "GOLD",
+      "seed_set": "primary",
+      "status": "SCORED",
+      "pairs": [
+        {
+          "market": "GOLD",
+          "date": "2001-05-15",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        }
+      ]
+    }
+  ],
+  "withholding": {
+    "US_EQ": {
+      "market": "US_EQ",
+      "status": "PASS",
+      "reason": "US_EQ: 4 missing session(s), first 2001-01-02, last 2001-01-05",
+      "sessions_removed": 5,
+      "first_removed": "2001-01-01"
+    }
+  },
+  "headline_estimators": {
+    "US_EQ": {
+      "rule": "pre_2015",
+      "segment": "selection",
+      "segment_start": "2001-01-03",
+      "segment_end": "2001-07-31",
+      "origins": 108,
+      "rfs": {
+        "exp_ret_1m": 0.0778383069,
+        "hist_ret_1m_label": -0.0857123837
+      },
+      "test_rfs": {
+        "exp_ret_1m": 0.1138371495,
+        "hist_ret_1m_label": 0.0254243501
+      },
+      "test_origins": 153,
+      "fallback": null,
+      "chosen": "exp_ret_1m",
+      "alternative": "hist_ret_1m_label",
+      "alternative_would_differ": false
+    },
+    "GOLD": {
+      "rule": "pre_2015",
+      "segment": "selection",
+      "segment_start": "2001-01-03",
+      "segment_end": "2001-07-31",
+      "origins": 108,
+      "rfs": {
+        "exp_ret_1m": 0.0680517671,
+        "hist_ret_1m_label": 0.0058742472
+      },
+      "test_rfs": {
+        "exp_ret_1m": 0.2427141927,
+        "hist_ret_1m_label": 0.0437907331
+      },
+      "test_origins": 153,
+      "fallback": null,
+      "chosen": "exp_ret_1m",
+      "alternative": "hist_ret_1m_label",
+      "alternative_would_differ": false
+    }
+  },
+  "payload_hash": "70f61740ce3ed5daf8954dffcd57eb755f3cf5ed45a0c568c4bde1c65d56038c"
+}
