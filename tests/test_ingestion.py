@@ -12,7 +12,7 @@ from market_regime.ingestion import ingest
 from market_regime.markets import (
     BACKFILL_START, GOLD_START, Market, Reference, expected_dates, markets, window_start,
 )
-from market_regime.returns import GoldRolls, adjusted_gold, treasury_returns
+from market_regime.returns import treasury_returns
 from market_regime.sources import DataError, Fred, Reading, Series, Yahoo
 from market_regime.storage import CsvStore
 
@@ -246,42 +246,32 @@ def test_treasury_returns_use_previous_yield_and_no_future_data():
     }
 
 
-def test_gold_splices_from_previous_session_contract_closes():
-    prices = {START: reading("100"), END: reading("121")}
-    evidence = GoldRolls(START, END, {END: (Decimal("100"), Decimal("110"))})
-    adjusted = adjusted_gold(prices, evidence)
-    assert adjusted[START].value == 100
-    assert adjusted[END].value == Decimal("110")
-    assert adjusted[END].source == "gold-roll:contract-settlements"
-    assert adjusted_gold({START: prices[START]}, evidence)[START] == adjusted[START]
-    with pytest.raises(DataError, match="does not cover"):
-        adjusted_gold(prices, GoldRolls(START, START, {}))
+def test_gold_is_stored_raw_without_roll_evidence(tmp_path):
+    price_dates = sessions("NYSE", START, END)
+    prices = {day: reading("100") for day in price_dates[:-1]}
+    prices[END] = reading("121")
+    store = CsvStore(tmp_path)
+    outcome = ingest(store, [Market(Series.GOLD, Recorded(prices))], START, END)
+    assert not outcome.failures
+    saved = store.snapshot(END)
+    assert saved[Series.GOLD][END].value == Decimal("121")
+    assert not saved[Series.GOLD_ADJUSTED]
 
 
-def test_gold_cli_writes_adjusted_history_with_verified_rolls(tmp_path, monkeypatch):
+def test_gold_cli_stores_raw_prices_and_exits_clean(tmp_path, monkeypatch):
     price_dates = sessions("NYSE", START, END)
     prices = {day: reading("100") for day in price_dates[:-1]}
     prices[END] = reading("121")
     market = Market(Series.GOLD, Recorded(prices))
     monkeypatch.setattr("market_regime.cli.markets", lambda _: [market])
     args = ["--start", START.isoformat(), "--as-of", END.isoformat(), "--data-dir", str(tmp_path)]
-    assert main(["backfill", *args]) == 1
+    assert main(["backfill", *args]) == 0
     store = CsvStore(tmp_path)
     assert store.snapshot(END)[Series.GOLD][END].value == Decimal("121")
     assert not store.snapshot(END)[Series.GOLD_ADJUSTED]
-    evidence = tmp_path / "rolls.json"
-    evidence.write_text(json.dumps({
-        "start": START.isoformat(),
-        "through": END.isoformat(),
-        "rolls": [{
-            "date": END.isoformat(),
-            "old_previous_close": "100",
-            "new_previous_close": "110",
-            "evidence": "fixture contract settlements",
-        }],
-    }))
-    assert main(["update", *args, "--gold-rolls", str(evidence)]) == 0
-    assert store.snapshot(END)[Series.GOLD_ADJUSTED][END].value == Decimal("110")
+    # The verified-splice workflow is gone; asking for it is a usage error, not a silent default.
+    with pytest.raises(SystemExit):
+        main(["update", *args, "--gold-rolls", str(tmp_path / "rolls.json")])
 
 
 def test_bad_fred_or_yahoo_payload_fails_loudly():
@@ -299,11 +289,10 @@ def test_live_ingestion(tmp_path, capsys):
         "--as-of", end.isoformat(),
         "--data-dir", str(tmp_path),
     ]
-    # This smoke test verifies the raw input feeds independently of roll evidence.
-    assert main(["backfill", *args]) == 1
-    assert main(["update", *args]) == 1
+    # Every input, gold included, comes straight from its free source.
+    assert main(["backfill", *args]) == 0
+    assert main(["update", *args]) == 0
     captured = capsys.readouterr()
-    assert captured.err.splitlines() == [
-        "ingestion failed [GOLD_ADJUSTED]: gold roll evidence required for an adjusted series",
-    ] * 2
+    assert captured.err == ""
     assert "0 new or revised observations" in captured.out
+    assert "GC=F:" in captured.out

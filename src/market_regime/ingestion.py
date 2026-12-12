@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from .markets import Market, check_reference, expected_dates, reference_dates, validated_prices
-from .returns import GoldRolls, adjusted_gold, treasury_returns
+from .returns import treasury_returns
 from .sources import DataError, Reading, Series
 from .storage import CsvStore, Observation, latest_observations
 
@@ -57,7 +57,7 @@ def _reference_data(ref, days, raw, result):
     return prices
 
 
-def _process_market(market, days, primary_future, reference_jobs, result, gold_rolls, previous):
+def _process_market(market, days, primary_future, reference_jobs, result, previous):
     raw = primary_future.result()
     primary = _primary_data(market, days, raw, result, previous)
     batch = {market.series: primary}
@@ -66,14 +66,6 @@ def _process_market(market, days, primary_future, reference_jobs, result, gold_r
         returns = treasury_returns(primary)
         batch[Series.BOND_RETURN] = returns
         comparable = _bond_index(primary, returns)
-    if market.series is Series.GOLD:
-        try:
-            if gold_rolls is None:
-                raise DataError("gold roll evidence required for an adjusted series")
-            comparable = adjusted_gold(primary, gold_rolls)
-            batch[Series.GOLD_ADJUSTED] = comparable
-        except DataError as exc:
-            result.failures[Series.GOLD_ADJUSTED] = str(exc)
 
     references = {
         ref.series: _reference_data(ref, ref_days, future.result(), result)
@@ -97,7 +89,6 @@ def ingest(
     as_of: date,
     *,
     update: bool = False,
-    gold_rolls: GoldRolls | None = None,
 ) -> Result:
     """Validate independently and atomically persist the healthy markets' revisions."""
     if start > as_of:
@@ -129,7 +120,7 @@ def ingest(
             for market, days, primary, refs in jobs:
                 try:
                     batches.append(
-                        _process_market(market, days, primary, refs, result, gold_rolls, latest[market.series])
+                        _process_market(market, days, primary, refs, result, latest[market.series])
                     )
                 except DataError as exc:
                     result.failures[market.series] = str(exc)

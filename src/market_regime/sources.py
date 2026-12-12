@@ -26,7 +26,6 @@ class Series(StrEnum):
     BOND_RETURN = "UST10Y_RETURN"
     USD = "DX-Y.NYB"
     GOLD = "GC=F"
-    GOLD_ADJUSTED = "GOLD_ADJUSTED"
     OIL = "DCOILBRENTEU"
     COMMOD = "^SPGSCI"
     CASH = "DTB3"
@@ -37,7 +36,8 @@ class Series(StrEnum):
     WTI = "DCOILWTICO"
     WTI_FUTURES = "CL=F"
     GSG = "GSG"
-    # Retired inputs. Keep existing CSVs readable; the current job does not fetch these series.
+    # Retired inputs. Keep existing CSVs readable; the current job does not fetch or derive these.
+    GOLD_ADJUSTED = "GOLD_ADJUSTED"
     BTC = "BTC_PriceUSD"
     COINBASE = "CBBTCUSD"
     YAHOO_BTC = "BTC-USD"

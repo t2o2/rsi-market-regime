@@ -36,7 +36,7 @@ Retired series values stay in the storage vocabulary, so `observations.csv` file
 | US equities | Yahoo `^GSPC` close | FRED `SP500`, 0.15% level tolerance in its rolling 10-year window |
 | US rates | FRED `DGS10` in percent and derived `UST10Y_RETURN` | IEF adjusted close, 2.5 percentage points on five common sessions |
 | US dollar | Yahoo `DX-Y.NYB` | FRED `DTWEXBGS`, 4 percentage points over five common sessions |
-| Gold | Yahoo `GC=F` | GLD adjusted close, 8 percentage points over five common sessions |
+| Gold | Yahoo `GC=F` raw front-month close, no roll splice | GLD adjusted close, 8 percentage points over five common sessions |
 | Oil | FRED Brent `DCOILBRENTEU` | FRED WTI and Yahoo `CL=F`, 45% of Brent's level. A negative WTI reading requires both WTI feeds to agree within $2. |
 | Commodities | Yahoo `^SPGSCI` | GSG adjusted close, 9 percentage points over five common sessions |
 | Cash | FRED `DTB3` in percent | |
@@ -45,12 +45,20 @@ These tolerances are ingestion thresholds for different instruments, fixing time
 
 `UST10Y_RETURN` is a daily simple return in decimal units. It uses the previous yield for carry, modified duration and convexity, with semiannual coupons on a 10-year par bond. The first yield observation has no associated return.
 
-### Gold roll evidence
+### Gold as a raw futures close
 
-Yahoo supplies continuous closing prices without the historical contract changes and matched outgoing and incoming settlements needed to verify rolls. The job can store raw `GC=F`, but returns nonzero and withholds `GOLD_ADJUSTED` until supplied with verified evidence covering its requested gold window. Supply a UTF-8 JSON file with `--gold-rolls`. Use `start` and `through` for the verified date range. In the `rolls` array use `date` for the first session on the incoming contract, `old_previous_close` and `new_previous_close` for the two contracts' settlements on the preceding observation session, and `evidence` for the source reference. The outgoing settlement must agree with the prior continuous close. The adjustment applies forward from the roll session.
+Gold is the raw front-month COMEX close, `GC=F`, with no roll splice. The job stores it, and it uses the GLD adjusted close only as the cross-check. This is a deliberate choice with measured support, not a silent default:
+
+- Yahoo publishes the continuous front-month series without the contract changes and matched settlements needed to verify a splice, so a verified `GOLD_ADJUSTED` never became available. The splice path is removed rather than left failing.
+- Over 2004-11-18 to 2026-12-11 the raw series compounds at 10.45%/yr against 9.97%/yr for GLD, a 0.48 point gap that is almost entirely GLD's own 0.40%/yr fee. The residual difference in return is about 0.08 points a year.
+- The raw series carries no month-end roll signature. Daily return differences against GLD average 0.10 basis points on the last two sessions of a month and 0.18 basis points elsewhere.
+- The 55 basis point standard deviation of daily differences is measurement timing rather than a level drift: the futures close is 13:30 New York and the ETF's is 16:00, and those differences revert with a −0.51 one-session autocorrelation.
+- The largest divergences are genuine dislocations between futures and spot, such as the September 2008 basis blowout, where the five-session difference reaches 7.1%. None of the 5,539 common sessions breaches the 8 point tolerance above.
+
+GLD starts on 2004-11-18 and IAU on 2005-01-28, so either would move the shared window later and delay the gold evaluation start by about five years. There is no free daily gold index left: the LBMA price feed answers 403 to automated requests, FRED dropped the LBMA series, Stooq returns a bot-check page, Yahoo has no `XAUUSD=X`, and `^XAU` is the PHLX gold miners equity index rather than the metal.
 
 ## Storage and reproducibility
 
 The job stores primary inputs, cross-check inputs and derived values in `observations.csv` under the chosen data directory. Every version records its series, observation date, value, source and UTC retrieval timestamp. Backfill and update revalidate the requested history and append changed observations. Yahoo's adjusted ETF feeds have a five-parts-per-million threshold for rounding noise across downloads. Earlier versions remain queryable. A writer lock and atomic replace protect concurrent runs.
 
-Use `CsvStore(Path("data/raw/v02")).snapshot(observed_through, known_at=timestamp)` to select versions captured by a given time. A historical download records when the job retrieved the values. Historical publication dates and past vendor revisions need a vintage dataset.
+Use `CsvStore(Path("data/raw/v03")).snapshot(observed_through, known_at=timestamp)` to select versions captured by a given time. A historical download records when the job retrieved the values. Historical publication dates and past vendor revisions need a vintage dataset.

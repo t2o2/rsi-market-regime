@@ -6,7 +6,6 @@ from pathlib import Path
 from .calendars import last_completed_session
 from .ingestion import ingest
 from .markets import expected_dates, markets, window_start
-from .returns import GoldRolls
 from .sources import DataError, Series
 from .storage import CsvStore
 
@@ -18,7 +17,6 @@ def main(argv=None) -> int:
     parser.add_argument("--start", type=date.fromisoformat,
                         help="First date to ingest; defaults to the latest first date among the inputs")
     parser.add_argument("--as-of", type=date.fromisoformat, help="Latest NYSE session to include")
-    parser.add_argument("--gold-rolls", type=Path, help="JSON coverage and verified gold roll settlements")
     args = parser.parse_args(argv)
     now = datetime.now(UTC)
     as_of = last_completed_session(now, args.as_of)
@@ -34,23 +32,18 @@ def main(argv=None) -> int:
         parser.error(f"--as-of {as_of} is before the requested start {start}")
 
     try:
-        rolls = GoldRolls.load(args.gold_rolls) if args.gold_rolls else None
         store = CsvStore(args.data_dir)
-        result = ingest(
-            store, universe, start, as_of, update=args.command == "update", gold_rolls=rolls,
-        )
+        result = ingest(store, universe, start, as_of, update=args.command == "update")
         print(f"{as_of}: {result.count} new or revised observations in {store.path}")
         latest = store.snapshot(as_of)
         for market in universe:
             if market.series in result.failures:
                 continue
             dates = expected_dates(market, start, as_of)
-            summaries = (market.series,)
+            series_list = (market.series,)
             if market.series is Series.YIELD:
-                summaries += (Series.BOND_RETURN,)
-            if market.series is Series.GOLD and Series.GOLD_ADJUSTED not in result.failures:
-                summaries += (Series.GOLD_ADJUSTED,)
-            for series in summaries:
+                series_list += (Series.BOND_RETURN,)
+            for series in series_list:
                 observed = [day for day in dates if day in latest[series]]
                 if observed:
                     print(f"{series}: {len(observed)} rows, {observed[0]} to {observed[-1]}")
