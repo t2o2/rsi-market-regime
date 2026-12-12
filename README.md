@@ -2,25 +2,23 @@
 
 Daily market-regime inputs for US equities, US Treasury bonds, the US dollar, gold, oil and commodities. The taxonomy and output contract are in `docs/specs/`, which is the source of truth.
 
-Agents deliver work on `mark-<n>-<slug>` branches created from `main`. Chuan reviews and merges into `main`. The full working rules are in `AGENTS.md`.
+Agents work in Multica worktrees on `agent/<agent>/<issue>` branches. The Reviewer agent tests each handed-off branch and fast-forwards `main` to it. The full working rules are in `AGENTS.md`.
 
 ## Setup
 
-Use Python 3.11 or newer on macOS or Linux.
+Use [uv](https://docs.astral.sh/uv/) on macOS or Linux. It installs the Python pinned in `.python-version` and the locked dependencies from `uv.lock`.
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[test]'
-python -m pytest -q
+uv sync
+uv run pytest -q
 ```
 
 ## Backfill and update
 
 ```sh
-market-regime-ingest backfill --data-dir data/raw/v03
-market-regime-ingest update --data-dir data/raw/v03
-MARKET_REGIME_LIVE=1 python -m pytest -q -k live_ingestion
+uv run market-regime-ingest backfill --data-dir data/raw/v03
+uv run market-regime-ingest update --data-dir data/raw/v03
+MARKET_REGIME_LIVE=1 uv run pytest -q -k live_ingestion
 ```
 
 The universe is six labelled inputs plus the cash rate; Bitcoin is not ingested. Every input is read over one shared window, and that window starts on the latest first date among them: January 1, 2000, which every input can now cover. The job derives the default `--start` from the universe, and it rejects a `--start` before that date instead of returning a shorter window for some inputs. The job targets the most recent NYSE session whose 19:00 New York cutoff has passed. Use `--as-of YYYY-MM-DD` to target an earlier completed session. Use a separate `--data-dir` for a different `--start` window, or to keep a store from an earlier universe separate; an update adds and revises rows but never deletes them.

@@ -10,8 +10,8 @@ dependencies = [
     "pandas-market-calendars>=5.7.1,<6",
 ]
 
-[project.optional-dependencies]
-test = ["pytest>=8,<10"]
+[dependency-groups]
+dev = ["pytest>=8,<10"]
 
 [project.scripts]
 market-regime-ingest = "market_regime.cli:main"

@@ -1,6 +1,6 @@
 # Working rules for agents (and humans)
 
-`~/code/market-regime` is the single home for all Market Regime work: code, specs, design notes and reports. Every agent works directly in this directory. Multica issues track ownership and status; they are not where the work is stored.
+`~/code/market-regime` is the single home for all Market Regime work: code, specs, design notes and reports. Multica issues track ownership and status; they are not where the work is stored.
 
 ## Where things go
 | What | Where |
@@ -15,58 +15,52 @@
 
 The files in `docs/specs/` are the source of truth. If a Multica doc and a file disagree, the file wins. Update the file, and only link to it from the issue.
 
+## Where runs happen
+- Each Multica run gets its own git worktree on the branch `agent/<agent>/<issue>`, starting from a `chore(agent): baseline` commit on top of `main`. Work and commit there.
+- Chuan's copy, `~/code/market-regime`, stays on a clean `main`. Agents never edit, commit in, or check out branches in it. The one exception is the Reviewer's fast-forward of `main` (below).
+- Ignored data (`data/`, including the gold export) exists only in Chuan's copy. Read it by absolute path, for example `--data-dir ~/code/market-regime/data/raw/v03`, and never copy it into a worktree commit.
+- Never rewrite commits at or below the baseline: no rebase, amend, squash or reset past it. To pick up newer `main`, or another branch's tip, merge it (`git merge main`, `git merge <sha>`).
+
 ## Multica-managed files
-While a run is active, the Multica daemon writes these into the directory, and it removes them when the run ends:
-- a `MULTICA-RUNTIME` block holding the run's agent brief, appended to `CLAUDE.md` on Claude runs and to `AGENTS.md` on other runtimes
+During a run the daemon writes these into the worktree. They are expected:
+- a `MULTICA-RUNTIME` block holding the run's brief, appended to `CLAUDE.md` on Claude runs (the daemon marks the file skip-worktree, so `git status` doesn't show it) and to `AGENTS.md` on other runtimes
 - `.multica/` (task context and project resources)
-- the `multica-*` skills under `.claude/skills/` on Claude runs and under `.pi/skills/` on Pi runs
+- the `multica-*` skills under `.claude/skills/` (Claude) or `.pi/skills/` (Pi)
 
-Never edit, stage or commit them, and never count them as changes you didn't make. `.gitignore` covers the directories. The block can't be ignored, so `AGENTS.md` or `CLAUDE.md` showing as modified is expected when `git diff` on that file shows only the block.
-
-To commit your own change to a file that holds the block, stage a copy with the block stripped and leave the working file alone:
+Never edit, stage or commit them, and never count them as changes you didn't make. `.gitignore` covers the directories. To commit your own change to a file that holds the block, stage a copy with the block stripped and leave the working file alone:
 ```sh
 f=AGENTS.md   # or CLAUDE.md
 git update-index --cacheinfo 100644,"$(perl -0pe 's/\n*<!--\sBEGIN MULTICA-RUNTIME.*?<!--\sEND MULTICA-RUNTIME\s-->\n?/\n/s' "$f" | git hash-object -w --stdin)","$f"
 git show ":$f" | grep -cE '^<!--\s*BEGIN MULTICA-RUNTIME'   # must print 0
 ```
-If `git switch main` then refuses because of that file, stay on the issue branch and say so on the issue. Don't stash or discard the block.
 
-## Git workflow
-- Agents run **in place** in this directory, one at a time. Do not create worktrees elsewhere.
-- At the start of a run, check `git status`. Apart from the Multica-managed files above, if the tree has uncommitted changes you didn't make, stop and report it on the issue instead of touching them.
-- Work on a branch named `mark-<n>-<short-slug>`, created from `main`. If the branch already exists, continue on it.
+## Committing
 - Commit what you produce, docs included. Stage only the files you created or changed, by explicit path. Never use `git add -A`, `git add .` or `git commit -a`. Check `git diff --cached --stat` before committing.
-- Before your run ends, leave the tree clean apart from the Multica-managed files, and switch back to `main`.
-- Never commit to `main` and never merge. Chuan reviews and merges.
-- On the issue, report the branch, the commit SHAs, the commands you ran, and their results.
+- At the start of a run, if the worktree has uncommitted changes that are neither yours nor Multica-managed, stop and report them on the issue.
+
+## Python and tests
+- uv manages the environment: `uv sync` once per worktree, then `uv run pytest -q`. Add or change dependencies with `uv add` / `uv remove` and commit `pyproject.toml` and `uv.lock` together. Don't use `pip`.
+- `pytest` puts the worktree's `src/` first on the path, and `tests/test_import_source.py` fails if `market_regime` is imported from anywhere else.
 
 ## Issue status and handoffs
-Nothing moves issues automatically. Set statuses by hand:
+The project workflow "Market Regime: review and auto-merge" drives the handoffs:
 
 | Status | Meaning |
 |---|---|
 | `backlog` | Parked. Nothing runs. |
-| `todo` | Ready. The assigned agent starts. |
+| `todo` | Ready. The assignee's run starts. Rework also comes back here, assigned to the author. |
 | `in_progress` | The assignee is working. |
-| `in_review` | Work is committed on the issue branch and handed off. |
+| `in_review` | Handed off. The Reviewer's run starts automatically. |
 | `blocked` | Waiting on a decision from Chuan. The comment says what is needed. |
-| `done` | Set **only by Chuan**, after merging the issue branch into `main`. |
+| `done` | Set by the Reviewer after it fast-forwards `main`. |
 | `cancelled` | — |
 
-Agents never set `done`. The handoffs are:
-- **Quant Researcher → Engineer:** commit the design note on the issue branch, then reassign the issue to the Engineer.
-- **Engineer:** commit, move the issue to `in_review`, and mention the Reviewer in the handoff comment.
-- **Reviewer, changes needed:** mention the Engineer with `CHANGES NEEDED` and what must change.
-- **Reviewer, approved:** mention Chuan with `APPROVED`.
+- **Handing off for review:** merge in the latest `main` and check that `git merge-base --is-ancestor main HEAD` succeeds. Run `uv run pytest -q`. Comment with the branch, the tip SHA and the test summary line, then move the issue to `in_review`. Don't mention the Reviewer: the status change already starts its run.
+- **Reviewer:** tests the branch tip. If it passes, runs `git -C ~/code/market-regime merge --ff-only <tip>` on `main`, deletes the branch and sets `done`. Otherwise it comments what must change and sends the issue back to the author in `todo`.
+- **Quant Researcher → Engineer:** commit the design note on your branch, comment with the branch and tip SHA, and reassign the issue to the Engineer in `todo`. The Engineer starts by merging that tip.
+- Only the Reviewer sets `done`. To reach Chuan, for example when `blocked`, copy `[@Chuan Bai](mention://member/68846771-2713-4afe-8aad-29cfa00ab21b)` into the comment without the backticks: inside backticks or a code block it doesn't fire.
 
-Copy these links into the comment as plain text. Inside backticks or a code block they don't fire. An agent mention starts a run for that agent, so use one only at a handoff above. Chuan's link only sends a notification.
-
-| Who | Mention link |
-|---|---|
-| Quant Researcher | `[@Quant Researcher](mention://agent/e93aae58-c42d-466d-9209-012288c77569)` |
-| Engineer | `[@Engineer](mention://agent/81987f24-e3e1-4f13-9834-476b21633b06)` |
-| Reviewer | `[@Reviewer](mention://agent/cfcd79cc-9222-4580-823d-206b9462e49e)` |
-| Chuan | `[@Chuan Bai](mention://member/68846771-2713-4afe-8aad-29cfa00ab21b)` |
+Agent ids for `multica issue assign <issue> --to-id <id>`: Quant Researcher `e93aae58-c42d-466d-9209-012288c77569`, Engineer `81987f24-e3e1-4f13-9834-476b21633b06`, Reviewer `cfcd79cc-9222-4580-823d-206b9462e49e`.
 
 ## Engineering rules
 - Write tests first. The default test run needs no network (use recorded fixtures); live tests are opt-in.
