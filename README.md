@@ -4,6 +4,14 @@ Daily market-regime inputs for US equities, US Treasury bonds, the US dollar, go
 
 Agents work in Multica checkouts on `agent/<agent>/<issue>` branches and hand off in `in_review`; the Reviewer tests each branch and fast-forwards `main` on GitHub. The repo on GitHub (`https://github.com/t2o2/rsi-market-regime`) is the single home for the work, and Chuan's Mac copy only follows `main` with `git pull`. The full working rules are in `AGENTS.md`.
 
+## Research site
+
+The specs and reports are published at <https://t2o2.github.io/rsi-market-regime/>. The page list is the explicit `nav` in `mkdocs.yml`, and the site rebuilds from `main` on every push (`.github/workflows/pages.yml`). The landing page and the reports page include `README.md` and `reports/README.md` at build time, so the files here stay the only source.
+
+```sh
+uv run --frozen mkdocs build --strict   # build the site into site/
+```
+
 ## Setup
 
 Use [uv](https://docs.astral.sh/uv/) on macOS or Linux. It installs the Python pinned in `.python-version` and the locked dependencies from `uv.lock`.

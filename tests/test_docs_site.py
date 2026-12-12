@@ -1,0 +1,133 @@
+"""Guards for the GitHub Pages site.
+
+The site publishes an explicit list of pages: a page appears only when
+someone adds it to the nav, so a new report cannot reach the public site by
+being written into `reports/`. The repo is public, so that list is also how
+the sealed verification window stays off the site.
+
+The tests read `mkdocs.yml` as data, so a nav that turns into a glob, a page
+that leaves the nav, or a workflow that stops deploying is caught here.
+"""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+MKDOCS = ROOT / "mkdocs.yml"
+WORKFLOW = ROOT / ".github" / "workflows" / "pages.yml"
+README = ROOT / "README.md"
+SITE_URL = "https://t2o2.github.io/rsi-market-regime/"
+
+EXPECTED_NAV = [
+    "index.md",
+    "specs/v1-scope-and-regime-taxonomy.md",
+    "specs/self-improvement-metrics-and-evaluation-loop.md",
+    "specs/raw-feed-catalogue.md",
+    "reports.md",
+]
+
+
+@pytest.fixture(scope="module")
+def config():
+    assert MKDOCS.is_file(), "mkdocs.yml is missing from the repo root"
+    return yaml.safe_load(MKDOCS.read_text(encoding="utf-8"))
+
+
+def nav_paths(nav):
+    """Flatten a mkdocs nav into the doc paths it names, in order."""
+    paths = []
+    for item in nav:
+        if isinstance(item, str):
+            paths.append(item)
+        elif isinstance(item, dict):
+            for value in item.values():
+                if isinstance(value, str):
+                    paths.append(value)
+                else:
+                    paths.extend(nav_paths(value))
+        else:
+            raise AssertionError(f"unexpected nav entry {item!r}")
+    return paths
+
+
+def test_nav_is_an_explicit_list_of_pages(config):
+    nav = config["nav"]
+    assert isinstance(nav, list) and nav, "nav must be a non-empty list"
+
+    paths = nav_paths(nav)
+    assert len(paths) == len(set(paths)), f"duplicate nav entries in {paths}"
+
+    for path in paths:
+        assert not any(mark in path for mark in "*?[]"), (
+            f"nav entry {path!r} is a pattern, not one page; the nav is an explicit list"
+        )
+        assert path.endswith(".md"), f"nav entry {path!r} is not a markdown page"
+
+
+def test_nav_publishes_the_agreed_first_version(config):
+    assert nav_paths(config["nav"]) == EXPECTED_NAV
+
+
+def test_every_nav_page_exists_and_every_page_is_listed(config):
+    docs_dir = (ROOT / config.get("docs_dir", "docs")).resolve()
+    assert docs_dir.is_dir(), f"docs_dir {docs_dir} does not exist"
+
+    listed = set(nav_paths(config["nav"]))
+    on_disk = {path.relative_to(docs_dir).as_posix() for path in docs_dir.rglob("*.md")}
+
+    assert sorted(on_disk) == sorted(listed), (
+        "every page under docs/ must be in the nav and every nav page must exist; "
+        f"on disk but not listed: {sorted(on_disk - listed)}; "
+        f"listed but missing: {sorted(listed - on_disk)}"
+    )
+
+
+def test_landing_page_and_reports_page_include_their_single_source(config):
+    docs_dir = ROOT / config.get("docs_dir", "docs")
+
+    index = (docs_dir / "index.md").read_text(encoding="utf-8")
+    assert '--8<-- "README.md"' in index, "the landing page must include README.md"
+    assert README.read_text(encoding="utf-8").splitlines()[0] not in index, (
+        "the landing page looks like a copy of the README, not an include of it"
+    )
+
+    reports = (docs_dir / "reports.md").read_text(encoding="utf-8")
+    assert '--8<-- "reports/README.md"' in reports, "the reports page must include reports/README.md"
+
+
+def test_readme_links_the_published_site():
+    assert SITE_URL in README.read_text(encoding="utf-8"), (
+        f"README.md does not link the published site at {SITE_URL}"
+    )
+
+
+@pytest.fixture(scope="module")
+def workflow():
+    assert WORKFLOW.is_file(), f"{WORKFLOW.relative_to(ROOT)} is missing"
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def triggers(workflow):
+    # PyYAML reads the bare `on:` key as the boolean True.
+    return workflow.get("on", workflow.get(True))
+
+
+def test_pages_workflow_runs_on_main_and_by_hand(workflow):
+    config = triggers(workflow)
+    assert config["push"]["branches"] == ["main"], "the site must redeploy when main changes"
+    assert "workflow_dispatch" in config, "the site must be publishable by hand"
+
+
+def test_pages_workflow_has_the_permissions_and_concurrency_pages_needs(workflow):
+    assert workflow["permissions"]["pages"] == "write"
+    assert workflow["permissions"]["id-token"] == "write"
+    assert workflow["concurrency"]["group"] == "pages"
+
+
+def test_pages_workflow_builds_strict_and_deploys_the_artifact():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "uv run --frozen mkdocs build --strict" in text
+    assert "actions/upload-pages-artifact" in text
+    assert "actions/deploy-pages" in text
