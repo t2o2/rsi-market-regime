@@ -223,28 +223,29 @@ def test_a_store_written_by_an_earlier_universe_still_loads_and_is_never_deleted
     """
     store = CsvStore(tmp_path)
     stamp = datetime(2020, 1, 2, 22, tzinfo=UTC).isoformat()
+    # The wire names, not the enum members: an old store holds exactly these.
+    retired = (
+        ("BTC_PriceUSD", Series.BTC, "7193.6"),
+        ("CBBTCUSD", Series.COINBASE, "7194"),
+        ("BTC-USD", Series.YAHOO_BTC, "7195"),
+    )
     store.path.write_text(
         "series,observation_date,value,source,retrieved_at\n"
-        f"{Series.BTC},2019-12-31,7193.6,coinmetrics:PriceUSD,{stamp}\n"
-        f"{Series.YAHOO_BTC},2019-12-31,7194,yahoo,{stamp}\n"
-        f"{Series.COINBASE},2019-12-31,7195,fred,{stamp}\n",
+        + "".join(
+            f"{wire},2019-12-31,{value},test,{stamp}\n" for wire, _, value in retired
+        ),
         encoding="utf-8",
     )
-    rows = store.snapshot(END)
-    assert rows[Series.BTC][date(2019, 12, 31)].value == Decimal("7193.6")
-    assert rows[Series.YAHOO_BTC][date(2019, 12, 31)].value == Decimal("7194")
-    assert rows[Series.COINBASE][date(2019, 12, 31)].value == Decimal("7195")
+    before = {series: store.snapshot(END)[series] for _, series, _ in retired}
+    assert {series: before[series][date(2019, 12, 31)].value for _, series, _ in retired} == {
+        series: Decimal(value) for _, series, value in retired
+    }
 
     assert ingest(store, [equity(), cash()], START, END, update=True).count == 7
-    kept = store.snapshot(END)
-    assert kept[Series.BTC][date(2019, 12, 31)].value == Decimal("7193.6")
-    assert max(kept[Series.BTC]) == date(2019, 12, 31), "nothing writes a retired series"
-    assert sorted(kept[Series.CASH]) == sessions("SIFMAUS", START, END - timedelta(days=1))
-
-
-def test_utc_calendar_returns_every_date():
-    start, end = date(2024, 1, 5), date(2024, 1, 8)
-    assert sessions("UTC", start, end) == [start, date(2024, 1, 6), date(2024, 1, 7), end]
+    after = store.snapshot(END)
+    for _, series, _ in retired:
+        assert after[series] == before[series], f"an update rewrote {series}"
+    assert sorted(after[Series.CASH]) == sessions("SIFMAUS", START, END - timedelta(days=1))
 
 
 def test_bond_calendar_and_cutoff():

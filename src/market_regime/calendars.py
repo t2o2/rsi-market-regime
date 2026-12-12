@@ -10,8 +10,6 @@ PUBLICATION_CUTOFF = time(19)
 def sessions(calendar: str, start: date, end: date) -> list[date]:
     if start > end:
         return []
-    if calendar == "UTC":
-        return [start + timedelta(days=i) for i in range((end - start).days + 1)]
     return [day.date() for day in market_calendars.get_calendar(calendar).valid_days(start, end)]
 
 

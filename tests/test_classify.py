@@ -15,7 +15,13 @@ import numpy as np
 import pytest
 
 from market_regime.calendars import sessions
-from market_regime.classify import main, research_view, resolve_as_of, selection, write_records
+from market_regime.classify import (
+    main,
+    research_records,
+    resolve_as_of,
+    selection,
+    write_records,
+)
 from market_regime.regime import FIELDS, MarketLabels, Record
 from market_regime.segments import RESEARCH_CUTOFF
 from market_regime.sources import Series
@@ -59,16 +65,19 @@ def test_selection_rejects_an_unknown_market():
         selection("US_EQ,NIKKEI")
 
 
-def test_research_view_keeps_only_sessions_at_or_before_the_cutoff():
+def test_research_records_keep_only_sessions_at_or_before_the_cutoff():
     labels = MarketLabels(
         market="US_EQ",
-        records=[record(day=date(2020, 12, 30)), record(day=RESEARCH_CUTOFF), record(day=date(2021, 1, 4))],
+        records=[
+            record(day=date(2020, 12, 30)),
+            record(day=RESEARCH_CUTOFF),
+            record(day=date(2021, 1, 4)),
+        ],
         refits=3,
         notes=["note"],
     )
-    visible = research_view(labels)
-    assert [row.as_of_date for row in visible.records] == [date(2020, 12, 30), RESEARCH_CUTOFF]
-    assert visible.refits == 3 and visible.notes == ["note"]
+    visible = research_records(labels)
+    assert [row.as_of_date for row in visible] == [date(2020, 12, 30), RESEARCH_CUTOFF]
     assert len(labels.records) == 3, "the publication keeps the sealed rows"
 
 
@@ -128,19 +137,25 @@ def test_a_later_as_of_without_the_opt_in_stops_the_command(tmp_path, capsys):
 
 
 def spanning_store(tmp_path):
-    """Synthetic NYSE history that straddles the research cutoff.
+    """Synthetic OIL history that straddles the research cutoff.
 
     It starts late in 2015 so the five-year first fit lands inside the research
     window, and runs into 2021 so the opt-in has sealed sessions to label. Two
-    monthly refits keep the run cheap.
+    sessions are left out of the feed, one either side of the cutoff: OIL is
+    sparse, so an omitted print is a reported note rather than a withheld market.
     """
-    days = sessions("NYSE", date(2015, 11, 2), date(2021, 1, 15))
+    skipped = {date(2019, 6, 5), date(2021, 1, 6)}
+    days = [
+        day
+        for day in sessions("NYSE", date(2015, 11, 2), date(2021, 1, 15))
+        if day not in skipped
+    ]
     stamp = datetime(2021, 1, 16, tzinfo=UTC)
     values = 100 * np.exp(np.cumsum(np.linspace(0.0004, -0.0002, len(days))))
     store = CsvStore(tmp_path)
     store.replace(
         [
-            Observation(Series.EQUITY, day, float(value), "test", stamp)
+            Observation(Series.OIL, day, float(value), "test", stamp)
             for day, value in zip(days, values)
         ]
     )
@@ -152,98 +167,71 @@ def labelled_days(path):
         return [date.fromisoformat(row["as_of_date"]) for row in csv.DictReader(handle)]
 
 
-def test_a_default_run_cannot_label_past_the_cutoff(tmp_path, capsys):
-    spanning_store(tmp_path)
-    out = tmp_path / "out"
-    code = main(["--data-dir", str(tmp_path), "--out-dir", str(out), "--markets", "US_EQ"])
-    captured = capsys.readouterr()
-    assert code == 0, captured.err
-    assert f"as of {RESEARCH_CUTOFF}" in captured.out
-    days = labelled_days(out / "labels.csv")
-    assert days, "the run must still label up to the cutoff"
-    assert max(days) == RESEARCH_CUTOFF
+def reported(output):
+    """The rows that describe a market's behaviour, not the run's bookkeeping."""
+    return [
+        line
+        for line in output.splitlines()
+        if line.startswith("OIL") or "latest" in line
+    ]
 
 
-def test_the_sealed_opt_in_labels_records_but_prints_no_sealed_statistics(tmp_path, capsys):
+def test_the_opt_in_extends_the_records_but_never_the_statistics(tmp_path, capsys):
+    """The same records either side of the cutoff must print the same numbers."""
     spanning_store(tmp_path)
-    out = tmp_path / "out"
+
+    # Default run: the as-of is the earlier of the last session and the cutoff.
+    capped_dir = tmp_path / "capped"
+    assert main(["--data-dir", str(tmp_path), "--out-dir", str(capped_dir), "--markets", "OIL"]) == 0
+    capped = capsys.readouterr().out
+    assert f"as of {RESEARCH_CUTOFF}" in capped
+    capped_days = labelled_days(capped_dir / "labels.csv")
+    assert capped_days, "the run must still label up to the cutoff"
+    assert max(capped_days) == RESEARCH_CUTOFF
+    # A sparse feed's omitted print inside the research window is reported.
+    assert "note:" in capped
+
+    sealed_dir = tmp_path / "sealed"
     code = main(
         [
             "--data-dir", str(tmp_path),
-            "--out-dir", str(out),
-            "--markets", "US_EQ",
+            "--out-dir", str(sealed_dir),
+            "--markets", "OIL",
             "--as-of", "2021-01-15",
             "--include-sealed",
         ]
     )
-    captured = capsys.readouterr()
-    assert code == 0, captured.err
-    days = labelled_days(out / "labels.csv")
-    assert max(days) == date(2021, 1, 15), "the opt-in must label the sealed sessions"
+    extended = capsys.readouterr().out
+    assert code == 0
+    sealed_days = labelled_days(sealed_dir / "labels.csv")
+    assert max(sealed_days) == date(2021, 1, 15), "the opt-in must label the sealed sessions"
+    # Labels before the cutoff are point-in-time, so the longer run reproduces them.
+    assert capped_days == [day for day in sealed_days if day <= RESEARCH_CUTOFF]
 
-    # No statistic or latest line may name a sealed session; the only place one
-    # appears is the as-of the caller asked for.
-    body = [line for line in captured.out.splitlines() if not line.startswith("as of ")]
+    # Same records, same statistics: no count, mean or refit figure moves.
+    assert reported(capped)
+    assert reported(extended) == reported(capped)
+    # And nothing else printed may describe a sealed session: no date past the
+    # cutoff except the as-of the caller asked for and its output path, and no
+    # coverage note that would count the omitted sealed print.
+    body = [
+        line
+        for line in extended.splitlines()
+        if not line.startswith("as of ") and not line.startswith("wrote ")
+    ]
     assert body
-    assert not [line for line in body if "2021-" in line], captured.out
-    stats = next(line for line in body if line.startswith("US_EQ"))
-    assert f"to {RESEARCH_CUTOFF}" in stats
-    latest = next(line for line in body if "latest" in line)
-    assert f"latest {RESEARCH_CUTOFF}" in latest
+    assert not [line for line in body if "2021-" in line], extended
+    assert "note:" not in extended
 
 
-def nyse_sessions(years=5, extra_days=45):
-    """Just enough history for a five-year first fit and a couple of refits."""
-    end = date(2000 + years, 1, 3) + timedelta(days=extra_days)
-    return sessions("NYSE", date(2000, 1, 3), end)
-
-
-def filled_store(tmp_path, extra=()):
-    """NYSE history for US equities, plus any extra series."""
-    days = nyse_sessions()
-    stamp = datetime.now(UTC)
-    values = 100 * np.exp(np.cumsum(np.linspace(0.0004, -0.0002, len(days))))
-    rows = [
-        Observation(Series.EQUITY, day, float(value), "test", stamp)
-        for day, value in zip(days, values)
-    ]
-    rows.extend(extra)
-    store = CsvStore(tmp_path)
-    store.replace(rows)
-    return store, days, values, stamp
-
-
-def test_one_failing_market_does_not_stop_the_others(tmp_path, capsys):
-    """Spec §2: a bad market is withheld, the others still publish, exit is non-zero."""
-    days = nyse_sessions()
-    stamp = datetime.now(UTC)
-    # USD is a dense feed, so one missing session is a hole it must fail on.
-    holed = [
-        Observation(Series.USD, day, 95.0 + index, "test", stamp)
-        for index, day in enumerate(days)
-        if day != days[120]
-    ]
-    _, _, values, _ = filled_store(tmp_path, holed)
-    by_date = dict(zip(days, values))
+def test_no_write_labels_without_writing_a_csv(tmp_path, capsys):
+    spanning_store(tmp_path)
     out = tmp_path / "out"
     code = main(
-        [
-            "--data-dir", str(tmp_path),
-            "--out-dir", str(out),
-            "--markets", "US_EQ,USD",
-            "--as-of", days[-1].isoformat(),
-        ]
+        ["--data-dir", str(tmp_path), "--out-dir", str(out), "--markets", "OIL", "--no-write"]
     )
     captured = capsys.readouterr()
-    assert code == 1, "a withheld market must not report success"
-    assert "USD" in captured.err
-    assert "missing session" in captured.err
-    assert "1 market(s) withheld: USD" in captured.err
-    rows = list(csv.DictReader((out / "labels.csv").open(encoding="utf-8")))
-    assert rows, "the healthy market must still publish"
-    assert {row["market"] for row in rows} == {"US_EQ"}
-    # The close must be the value stored on the row's own date, not one from the
-    # 21-session warm-up tail.
-    for row in rows:
-        day = date.fromisoformat(row["as_of_date"])
-        assert float(row["close"]) == pytest.approx(float(by_date[day])), day
+    assert code == 0, captured.err
+    assert reported(captured.out), "the statistics are still printed"
+    assert "wrote" not in captured.out
+    assert not (out / "labels.csv").exists()

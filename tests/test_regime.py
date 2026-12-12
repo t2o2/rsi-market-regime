@@ -399,11 +399,10 @@ def test_published_close_is_the_close_on_the_record_date(tmp_path):
 
 
 def test_the_universe_is_the_six_daily_markets_of_spec_one():
-    """MARK-16 dropped crypto, so every market shares one daily parameter set.
+    """MARK-16 settled six markets with no crypto and one daily parameter set.
 
-    `BTC` alone carried the 30-session window, 365 annualisation, 30-session
-    horizon and 3-year warm-up; the six labelled markets now use 21, 252, 21 and
-    5, and this fails if any of those branches come back.
+    The window and horizon are 21 sessions, annualisation is 252 and the first
+    fit needs 5 years. This fails if a per-market or crypto branch comes back.
     """
     assert [spec.market for spec in regime.MARKETS] == list(regime.MARKET_BY_NAME)
     assert {spec.window for spec in regime.MARKETS} == {21}
