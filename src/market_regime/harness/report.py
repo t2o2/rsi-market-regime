@@ -124,11 +124,17 @@ def render(document: Mapping) -> str:
         f"Scored windows are `horizon + {policy.get('target_lag', 1)}` sessions long, measured "
         "from the origin's next close, so each segment purges its last 22 sessions."
     )
+    labels = {
+        "training": "warm-up (unscored fits)",
+        "selection": "development (estimator selection)",
+        "test": "test (development + judgment)",
+        "holdout": "judgment (hold-out)",
+    }
     segment_rows = []
-    for key in ("training", "test", "holdout", "selection"):
+    for key in ("training", "selection", "test", "holdout"):
         segment = segments.get(key)
         if segment:
-            segment_rows.append([key, segment["start"], segment["end"]])
+            segment_rows.append([labels[key], segment["start"], segment["end"]])
     lines.append("")
     lines.append(table(["Segment", "Start", "End"], segment_rows))
     lines.append("")
