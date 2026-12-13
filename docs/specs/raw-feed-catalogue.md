@@ -2,17 +2,17 @@
 
 > Imported from Multica doc `49e8b598-220b-41b7-bf94-a2305968770b` (revision 2) on 2026-12-12. This file is now the source of truth.
 
-**Status:** draft for review · **Owner:** Chuan Bai · **Project:** Market Regime v1 · **Version:** 0.3 (2026-12-12) · **Companion to:** the [v1 Scope & Regime Taxonomy Spec](v1-scope-and-regime-taxonomy.md)
+**Status:** draft for review · **Owner:** project maintainer · **Project:** Market Regime v1 · **Version:** 0.3 (2026-12-12) · **Companion to:** the [v1 Scope & Regime Taxonomy Spec](v1-scope-and-regime-taxonomy.md)
 
-Chuan asked for a wide range of feeds to use as raw material, plus macro series such as fed funds and 10y–2y. This catalogue lists them. Every feed is free.
+The owner asked for a wide range of feeds to use as raw material, plus macro series such as fed funds and 10y–2y. This catalogue lists them. Every feed is free.
 
 **v0.3.** MARK-11 adds the US equity sector, style, size and equal-weight ETFs and a SPY total-return benchmark. Section A.1 gives their verified history and ingestion requirements.
 
-**v0.2: Europe and Japan removed for now.** At Chuan's request, every European and Japanese feed is out of v1: the equity indices (Euro Stoxx 50, STOXX 600, DAX, CAC 40, FTSE 100, SMI, Nikkei 225, TOPIX via `1306.T`/`EWJ`), the government curves (German Bund 10y, euro-area AAA 10y, JGB 1y–40y) and the ECB EUR-cross rates. The USD major pairs, EURUSD and USDJPY included, stay in section D as FX inputs. Global aggregates (MSCI World, ACWI) stay too, although Europe and Japan make up a large share of them. The v0.1 entries are in this doc's history if they come back.
+**v0.2: Europe and Japan removed for now.** At the owner's request, every European and Japanese feed is out of v1: the equity indices (Euro Stoxx 50, STOXX 600, DAX, CAC 40, FTSE 100, SMI, Nikkei 225, TOPIX via `1306.T`/`EWJ`), the government curves (German Bund 10y, euro-area AAA 10y, JGB 1y–40y) and the ECB EUR-cross rates. The USD major pairs, EURUSD and USDJPY included, stay in section D as FX inputs. Global aggregates (MSCI World, ACWI) stay too, although Europe and Japan make up a large share of them. The v0.1 entries are in this doc's history if they come back.
 
 **Role of the library.** Store the library point-in-time beside the six labelled markets. The sleeves in §A.1 get return expectations conditioned on the published `US_EQ` label. The other feeds serve as inputs or benchmarks.
 
-**Window:** all feeds are ingested from **2000-01-01**, the start Chuan set on MARK-2, or from their first print if later.
+**Window:** all feeds are ingested from **2000-01-01**, the start the owner set on MARK-2, or from their first print if later.
 
 **Verification.** The v0.2 check on 2026-12-12 downloaded the Yahoo and Coin Metrics histories. FRED timed out in that check. Rows marked *(FRED)* rely on the earlier MARK-7 check pending MARK-9 re-verification. Section A.1 records the separate MARK-11 download.
 
@@ -126,7 +126,7 @@ Use `IWM` for the small-cap forecast because it reflects fund distributions and 
 - **Currency.** Feeds are stored in their quote currency, exactly as published. USD-translated returns are derived from the stored FX, and each derived series carries the name of the conversion it used.
 - **Data quality.** The same loud gap, staleness and schema-drift checks as MARK-2, plus a cross-check wherever a second source exists.
 
-## How the library is used in v1 (ASSUMPTION, pending Chuan)
+## How the library is used in v1 (ASSUMPTION, pending the owner)
 
 1. **Dashboard "global and macro backdrop" panel.** It shows world equity, curve, policy, vol, FX and commodity readings next to the six labels.
 2. **Challenger return estimator.** Each market's forward 1-month return is regressed on its regime plus a small set of library features. After the frozen baseline's v1 verdict, MARK-4 scores the challenger with test-window C1 as selection evidence. The challenger is eligible to ship only for markets where it beats both registered estimators on that measure and clears the evaluation loop's release gates.
