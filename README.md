@@ -193,7 +193,6 @@ uv run market-regime-signal --data-dir data/raw/v04 --out-dir output \
     --scorecard reports/mark-4/scorecard.json   # the C5 verdicts (the default path)
 uv run market-regime-signal --data-dir data/raw/v04 --out-dir output --no-sleeves
 ```
-```
 
 `scripts/daily-signal.sh` is what the schedule runs: it ingests, then publishes,
 and still attempts the publisher when ingestion failed, so a broken feed cannot

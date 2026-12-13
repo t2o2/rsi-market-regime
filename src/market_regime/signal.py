@@ -405,6 +405,7 @@ def publish(
     lock_timeout: float | None = LOCK_TIMEOUT,
     sleeves: bool = True,
     scorecard: Path | str | None = sleeve_signal.DEFAULT_SCORECARD,
+    known_at: datetime | None = None,
 ) -> Run:
     """Label every market for ``as_of`` and publish the signal files.
 
@@ -412,6 +413,11 @@ def publish(
     lock, as one release with the market rows: the sleeve history is written after
     the market history and before ``latest.json``. ``sleeves=False`` publishes the
     market files alone.
+
+    ``known_at`` bounds the price vintages the sleeve cells may read; it defaults
+    to the publication instant, which is what a live run needs. A replay passes
+    the simulated session's 19:00 New York cutoff so a version retrieved later
+    cannot reach it (see ``sleeve_signal.plan_sleeves``).
 
     The cost of a run scales with what is new, not with the length of the history:
     the monthly fits come from ``ModelCache`` unless an input moved, and a band is
@@ -431,7 +437,7 @@ def publish(
         return _publish(
             store, directory, specs, as_of=as_of, now=now, config=config,
             model_version=model_version, workers=workers, write=write,
-            sleeves=sleeves, scorecard=scorecard,
+            sleeves=sleeves, scorecard=scorecard, known_at=known_at,
         )
 
 
@@ -448,6 +454,7 @@ def _publish(
     write: bool = True,
     sleeves: bool = True,
     scorecard: Path | str | None = sleeve_signal.DEFAULT_SCORECARD,
+    known_at: datetime | None = None,
 ) -> Run:
     """Publish under the caller's lock; the public entry point is :func:`publish`."""
     if now.utcoffset() is None:
@@ -546,6 +553,7 @@ def _publish(
                 as_of=as_of,
                 published_at=published_at,
                 version=version,
+                known_at=known_at,
                 withheld_markets=withheld,
                 scorecard=scorecard,
             )

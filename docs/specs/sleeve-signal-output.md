@@ -105,11 +105,13 @@ Until a matching scorecard is available, every cell publishes `NOT_SCORED`, `for
 - **Lineage fields may differ without drift.** `model_version`, `sleeve_method_version`, `input_snapshot_id` and `published_at` describe the run that produced the row; each row records its own. A new sleeve method version therefore leaves earlier rows labelled with the method that produced them.
 - **The start of the history is a backfill.** The first run publishes a cell for every session from the first archived `US_EQ` label, stamped with that run's time: nobody could have read those rows earlier.
 
-`published_at` is when the row entered these files, not the session it describes. A row-level vintage of the *inputs* is not claimed; the store keeps one latest version per (series, date) for the price path, so a revised print is replayed with its revision, and `input_snapshot_id` names the download the row was computed from.
+`published_at` is when the row entered these files, not the session it describes.
+
+The price path is read as a **vintage**, not as a coverage snapshot. The store is append-only on `(series, date, retrieved_at)`: a corrected print, or the re-adjusted path a corporate action implies, is a *new version* of an old row, never an overwrite. A run reads the newest version of each print retrieved at or before its own instant — called `known_at` in the code — and never a version retrieved after it. A live run's instant is its publication time; a replay passes that session's 19:00 New York cutoff. The same instant selects `input_snapshot_id`, so the identity on a row names the download the prices actually came from. This is the rule that keeps a correction published after a run out of that run's replay.
 
 ## `input_snapshot_id`
 
-The identity of the download that produced the sleeve's adjusted closes, from `snapshots.csv` (Catalogue §A.1). It is the identity the run knew at publication: the latest one at or before the run, or the earliest if the store has no earlier one. `unrecorded` says the store carries no download identity for that sleeve, which is a store that was filled by hand rather than by `market-regime-ingest`; it is an explicit value, never a silent default.
+The identity of the download that produced the sleeve's adjusted closes, from `snapshots.csv` (Catalogue §A.1). It is the identity the run knew at its `known_at` instant — the same instant the prices were read at, so the identity and the prices cannot come from different downloads. `unrecorded` says the store carries no download identity for that sleeve, which is a store that was filled by hand rather than by `market-regime-ingest`; it is an explicit value, never a silent default.
 
 ## Withheld views
 
@@ -123,9 +125,15 @@ The reason is a note in `latest.json`, on stderr, and (for the first two) it doe
 
 ## Point-in-time replay
 
-A replay for a run date `t` with the store truncated at `t` and the published `US_EQ` history truncated at `t` reproduces every analytical field of `t`'s forty-five cells, all three regimes included. This is the D2 rule applied to the sleeves: no window in a cell at `t` ends after `t`, no label is a refit from after `t`, and the scorecard used is the one available at `t` — which is why a scorecard's verdict is frozen into the row rather than recomputed at read time.
+A replay for a run date `t` reproduces every analytical field of `t`'s forty-five cells, all three regimes included, when it is given:
 
-Catalogue §A.1's limits still apply: the store is a coverage replay, not a replay of what the vendor published on each old date. A store rebuilt today cannot prove what Yahoo showed on a 2005 session, and `input_snapshot_id` is where that is recorded. Archived vendor vintages would be needed to certify it.
+- the store truncated at `t` **by date and by vintage** — only prints dated on or before `t` whose version was retrieved by `t`'s 19:00 New York cutoff;
+- the published `US_EQ` history up to `t`;
+- `known_at` set to that cutoff, and the scorecard that was available at `t`.
+
+This is the D2 rule applied to the sleeves: no window in a cell at `t` ends after `t`, no label is a refit from after `t`, no corrected price retrieved after `t` reaches a cell, and the scorecard used is the one available at `t` — which is why a scorecard's verdict is frozen into the row rather than recomputed at read time. A test replays a session after appending a late correction and a late corporate-action restatement, and requires all forty-five cells to be identical.
+
+The remaining Catalogue §A.1 limit is the store's own history. A store filled by a single backfill carries one vintage — the backfill's retrieval time — so a replay before that vintage has no usable prices and marks its cells `INPUT_UNAVAILABLE` rather than pretending to know what the vendor showed. Certifying an old replay needs the versions to have been stored live, or archived vendor vintages.
 
 ## What this contract does not cover
 

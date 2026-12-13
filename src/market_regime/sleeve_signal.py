@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import os
 from bisect import bisect_left, insort
 from dataclasses import dataclass, field
@@ -73,11 +74,12 @@ from .sleeves import (
     SleeveStatus,
     benchmark_sleeve,
     held_snapshots,
+    held_versions,
     manifest_id,
     sleeve_universe,
 )
 from .sources import DataError
-from .storage import CsvStore, SnapshotStore, latest_observations
+from .storage import CsvStore, SnapshotStore
 
 LATEST = "latest_sleeves.json"
 HISTORY_CSV = "sleeve_history.csv"
@@ -303,6 +305,21 @@ def key(record: Record) -> tuple[date, str, str]:
     return (record.as_of_date, record.sleeve, record.conditioning_regime)
 
 
+def same(left, right) -> bool:
+    """Whether two analytical values are the same for drift purposes.
+
+    Floats compare with a relative tolerance: a vendor's multiplicative
+    back-adjustment can move the last bits of a ratio without changing the return.
+    That must not be reported as drift, or the row would be rebuilt every night.
+    A real input change moves a cell by orders of magnitude more.
+    """
+    if left is None or right is None:
+        return left is right
+    if isinstance(left, float) or isinstance(right, float):
+        return math.isclose(left, right, rel_tol=1e-12, abs_tol=1e-15)
+    return left == right
+
+
 def _order(record: Record) -> tuple[date, str, int]:
     return (record.as_of_date, record.sleeve, REGIMES.index(record.conditioning_regime))
 
@@ -415,7 +432,7 @@ def merge_history(computed: Iterable[Record], existing: Iterable[Record]) -> Mer
         differing = tuple(
             name
             for name in ANALYTICAL_FIELDS
-            if getattr(previous, name) != getattr(record, name)
+            if not same(getattr(previous, name), getattr(record, name))
         )
         if differing:
             drift.append(
@@ -866,9 +883,21 @@ def unavailable(
 
 
 def _spot_values(
-    rows: Iterable, as_of: date, entries: Sequence[Sleeve]
+    rows: Iterable,
+    as_of: date,
+    entries: Sequence[Sleeve],
+    known_at: datetime,
 ) -> dict[str, dict[date, float]]:
-    held = latest_observations(list(rows), as_of)
+    """The adjusted closes a run at ``known_at`` knew, on their own sessions.
+
+    This is a vintage read, not a coverage read. The store keeps every
+    ``(series, date, retrieved_at)`` version, so a correction (including one that
+    arrives with a corporate action) is a *new version* of an old print, and a
+    replay must not see a version retrieved after its run. ``held_versions`` is the
+    point-in-time reader the sleeve ingestion uses: it takes the newest version of
+    each print retrieved at or before ``known_at`` and drops every later one.
+    """
+    held = held_versions(list(rows), as_of, known_at=known_at)
     return {
         entry.ticker: {
             day: float(observation.value)
@@ -895,6 +924,7 @@ def plan_sleeves(
     as_of: date,
     published_at: datetime,
     version: str,
+    known_at: datetime | None = None,
     withheld_markets: Mapping[str, str] | Sequence[tuple[str, str]] = (),
     scorecard: Mapping | Path | str | None = DEFAULT_SCORECARD,
     policy: SleevePolicy = DEFAULT_POLICY,
@@ -908,7 +938,20 @@ def plan_sleeves(
     win; a run appends only the sessions the history does not hold yet. Nothing is
     written here: :func:`write_sleeves` does that under the market publisher's
     lock, so both files are one release.
+
+    ``known_at`` is the instant the run knew its data — the live run's retrieval
+    instant, or the 19:00 New York cutoff of the simulated session for a replay.
+    Prices are read as of that instant, so a version of an old print retrieved
+    later (a correction, or the re-adjusted path behind a corporate action) cannot
+    reach a replay. It defaults to ``published_at``, which is what a live run
+    needs: everything in the store was retrieved before the files were written.
+    The snapshot identity uses the same instant, so it names the download the
+    prices came from.
     """
+    if known_at is None:
+        known_at = published_at
+    if known_at.utcoffset() is None:
+        raise ValueError("known_at must include a timezone")
     if policy.horizon != HORIZON_DAYS or policy.lag != 1:
         raise DataError(
             f"the published cell is the {HORIZON_DAYS}-session target from the next close "
@@ -942,7 +985,7 @@ def plan_sleeves(
         raise DataError("the sleeve publication needs at least one sleeve")
     registry = universe + (benchmark_sleeve(),)
     rows = store.read()
-    prices = _spot_values(rows, as_of, registry)
+    prices = _spot_values(rows, as_of, registry, known_at)
     if not any(prices[entry.ticker] for entry in universe):
         return unavailable(
             as_of=as_of,
@@ -964,14 +1007,14 @@ def plan_sleeves(
     )
     sweeps = {axis.ticker: sweep(panel, axis, policy) for axis in panel.sleeves}
 
-    # The live view of the run's own session. The estimator's input is the adjusted
-    # path, so that is what the publication checks: a missing same-day adjusted close
-    # (§A.1 forbids forward filling) or a missing SPY close makes the dependent cells
-    # INPUT_UNAVAILABLE. Historical rows use price presence on their own session,
-    # which is what the store can prove about each of those sessions.
+    # The live view of the run's own session, checked against the §A.1 rules: the
+    # close must have been released by the run's instant, it must be that session's
+    # close (never forward filled), and a SPY failure takes every live sleeve with it.
+    # Historical rows use price presence on their own session, on the vintage read
+    # above, which is what the store can prove about each of those sessions.
     data_dir = store.path.parent
     snapshots = SnapshotStore(data_dir).read()
-    identities_by_series = held_snapshots(snapshots, as_of, known_at=published_at)
+    identities_by_series = held_snapshots(snapshots, as_of, known_at=known_at)
     identities = {
         entry.ticker: identities_by_series.get(entry.adjusted) or UNRECORDED_SNAPSHOT
         for entry in universe
@@ -980,9 +1023,15 @@ def plan_sleeves(
     benchmark_live = np.isfinite(panel.benchmark[live_origin])
     live_failure: dict[str, str] = {}
     for axis in panel.sleeves:
-        if axis.sleeve.status_on(as_of) is not SleeveStatus.AVAILABLE:
+        entry = axis.sleeve
+        if entry.status_on(as_of) is not SleeveStatus.AVAILABLE:
             continue
-        if not benchmark_live:
+        if entry.released_at(as_of) > known_at:
+            live_failure[axis.ticker] = (
+                f"the {as_of} close was not released by {known_at.isoformat()}, so the "
+                "run cannot use it (Catalogue §A.1)"
+            )
+        elif not benchmark_live:
             live_failure[axis.ticker] = (
                 f"the {BENCHMARK} benchmark has no adjusted close on {as_of}"
             )
@@ -1065,9 +1114,11 @@ def _notes(
     return notes
 
 
-def _analytical(previous: Record) -> tuple:
-    """A published row's analytical fields, in the order :func:`_values` builds them."""
-    return tuple(getattr(previous, name) for name in ANALYTICAL_FIELDS)
+def _unchanged(previous: Record, values: tuple) -> bool:
+    return all(
+        same(getattr(previous, name), value)
+        for name, value in zip(ANALYTICAL_FIELDS, values)
+    )
 
 
 def _values(
@@ -1204,7 +1255,7 @@ def _cells(
     rows: list[Record] = []
     for values in _values(archive, panel, axis, origin, sweep.at(origin), live_failure):
         previous = published.get((day, entry.ticker, values[2]))
-        if day != always and previous is not None and _analytical(previous) == values:
+        if day != always and previous is not None and _unchanged(previous, values):
             continue
         rows.append(
             _record(

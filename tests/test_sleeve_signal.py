@@ -18,7 +18,7 @@ import csv
 import json
 import zlib
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 
@@ -28,6 +28,7 @@ import pytest
 
 from market_regime import sleeve_signal
 from market_regime.calendars import sessions
+from market_regime.library import cutoff_at
 from market_regime.sleeve_forecast import DEFAULT_POLICY, build_panel
 from market_regime.sleeves import (
     Sleeve,
@@ -79,25 +80,80 @@ def price_path(ticker: str, days, *, start=None, stop=None, drift=0.0002, vol=0.
     return dict(zip(chosen, (float(level) for level in levels)))
 
 
-def store_with(directory: Path, prices: dict[str, dict[date, float]]) -> CsvStore:
-    """A store holding each ticker's close and *adjusted* close, retrieved now."""
+def session_close(day: date) -> datetime:
+    """When a session's close was released in New York, in UTC.
+
+    16:00 New York is 20:00 or 21:00 UTC; 21:00 is the later of the two and still
+    precedes every 19:00 New York cutoff, so it is the timestamp a live ingest
+    would carry for that print.
+    """
+    return datetime.combine(day, time(21, 0), tzinfo=UTC)
+
+
+def cutoff_on(day: date) -> datetime:
+    """The 19:00 New York cutoff of a session, in UTC (the run instant for a replay)."""
+    return cutoff_at(day)
+
+
+def store_with(directory: Path, prices: dict[str, dict[date, float]], *, retrieved_at=None) -> CsvStore:
+    """A store holding each ticker's close and *adjusted* close.
+
+    ``retrieved_at`` decides each print's vintage: left out, the session's own
+    close (a live ingest); a datetime, that instant for every print; a callable
+    ``(ticker, day) -> datetime``, one instant per print so a test can model a
+    correction that arrived after a run.
+    """
     from market_regime.sleeves import sleeve_registry
 
     series_for = {
         entry.ticker: (entry.series, entry.adjusted) for entry in sleeve_registry()
     }
-    stamp = datetime.now(UTC)
     directory.mkdir(parents=True, exist_ok=True)
     store = CsvStore(directory)
+    stamp = (lambda ticker, day: session_close(day)) if retrieved_at is None else retrieved_at
     store.replace(
         [
-            Observation(series, day, value, "test", stamp)
+            Observation(
+                series,
+                day,
+                value,
+                "test",
+                stamp(ticker, day) if callable(stamp) else stamp,
+            )
             for ticker, series in prices.items()
             for day, value in series.items()
             for series in series_for.get(ticker, (Series(ticker),))
         ]
     )
     return store
+
+
+def store_observations(directory: Path, rows) -> CsvStore:
+    """A store over existing observations, keeping their vintages."""
+    directory.mkdir(parents=True, exist_ok=True)
+    store = CsvStore(directory)
+    store.replace(list(rows))
+    return store
+
+
+def revised_versions(store: CsvStore, versions):
+    """Append later *versions* of existing prints in one write, as a correction does.
+
+    The store is append-only in production: the earlier version stays, so a run
+    bounded at the earlier instant reads it and a later run reads the revision.
+    Rewriting the whole store instead would delete the history the replay needs.
+    """
+    observations = [
+        Observation(series, day, value, "test", retrieved_at)
+        for entry, day, value, retrieved_at in versions
+        for series in (entry.series, entry.adjusted)
+    ]
+    store.replace(store.read() + observations)
+    return store
+
+
+def revised_version(store: CsvStore, entry, day: date, value: float, retrieved_at: datetime):
+    return revised_versions(store, [(entry, day, value, retrieved_at)])
 
 
 def full_prices(days, *, skip=(), extra=None):
@@ -124,13 +180,17 @@ def directory(tmp_path):
     return out
 
 
-def plan(store, directory, records, *, as_of, scorecard=None, entries=None, stamp=STAMP):
+def plan(
+    store, directory, records, *, as_of, scorecard=None, entries=None, stamp=STAMP,
+    known_at=None,
+):
     return sleeve_signal.plan_sleeves(
         store,
         directory,
         records=records,
         as_of=as_of,
         published_at=stamp,
+        known_at=known_at,
         version=VERSION,
         scorecard=scorecard,
         entries=entries,
@@ -428,36 +488,141 @@ def test_the_incremental_sweep_matches_the_reference(days):
 
 
 def test_a_truncated_replay_reproduces_every_cell(days, tmp_path):
-    prices = full_prices(days)
-    first_directory = tmp_path / "first"
-    first_directory.mkdir()
-    store = store_with(tmp_path / "data", prices)
-    published = plan(store, first_directory, label_path(days), as_of=days[-1])
-    sleeve_signal.write_sleeves(published, first_directory)
+    """A replay frozen at a date, and at the vintages of that date, is identical.
 
+    The store is versioned by ``(series, date, retrieved_at)``. The replay therefore
+    has to be cut twice: by observation date *and* by the vintage a run on that date
+    could have seen. The store here also carries a later revision of an old print —
+    the shape a source correction or a corporate action's re-adjusted path takes — so
+    a replay that read the newest version regardless of its retrieval time would
+    disagree.
+    """
+    prices = full_prices(days)
+    entries = {entry.ticker: entry for entry in sleeve_universe()}
     cut = days[400]
-    truncated = store_with(
-        tmp_path / "truncated",
-        {ticker: {day: value for day, value in series.items() if day <= cut}
-         for ticker, series in prices.items()},
+    run_at = cutoff_on(cut)
+    corrected = days[300]
+
+    report_directory = tmp_path / "report"
+    report_directory.mkdir()
+    store = store_with(tmp_path / "data", prices)
+    published = plan(
+        store, report_directory, label_path(days), as_of=cut, known_at=run_at,
+    )
+    sleeve_signal.write_sleeves(published, report_directory)
+
+    # The revision arrives after the simulated run as a new version of an old print.
+    revised_version(
+        store, entries["XLE"], corrected, prices["XLE"][corrected] * 1.7,
+        session_close(days[500]),
     )
     replay_directory = tmp_path / "replay"
     replay_directory.mkdir()
     replay = plan(
-        truncated,
+        store,
         replay_directory,
         [record for record in label_path(days) if record.as_of_date <= cut],
         as_of=cut,
+        known_at=run_at,
+    )
+
+    # A store truncated by date and by vintage, which is what a real replay holds.
+    truncated = store_observations(
+        tmp_path / "truncated",
+        [row for row in store.read() if row.date <= cut and row.retrieved_at <= run_at],
+    )
+    cut_directory = tmp_path / "cut"
+    cut_directory.mkdir()
+    again = plan(
+        truncated,
+        cut_directory,
+        [record for record in label_path(days) if record.as_of_date <= cut],
+        as_of=cut,
+        known_at=run_at,
         stamp=datetime(2021, 1, 4, 22, 0, tzinfo=UTC),
     )
+
     original = [record for record in published.history if record.as_of_date == cut]
-    replayed = [record for record in replay.history if record.as_of_date == cut]
-    assert len(original) == len(replayed) == 45
-    for before, after in zip(original, replayed):
-        for name in sleeve_signal.ANALYTICAL_FIELDS:
-            assert getattr(before, name) == getattr(after, name), name
-        assert before.conditioning_regime == after.conditioning_regime
-        assert before.current_regime == after.current_regime
+    assert len(original) == 45
+    for replayed in (
+        [record for record in replay.history if record.as_of_date == cut],
+        [record for record in again.history if record.as_of_date == cut],
+    ):
+        assert len(replayed) == 45
+        for before, after in zip(original, replayed):
+            for name in sleeve_signal.ANALYTICAL_FIELDS:
+                assert getattr(before, name) == getattr(after, name), name
+            assert before.conditioning_regime == after.conditioning_regime
+            assert before.current_regime == after.current_regime
+
+
+def test_a_revision_retrieved_after_the_run_cannot_move_the_replay(days, tmp_path):
+    """The blocking case: a re-adjusted close that arrived after the run is invisible.
+
+    The revision is a new version of XLE's adjusted path for an old session, as a
+    vendor correction or a corporate action's back-adjustment appears. Before the
+    run's cutoff it must be ignored; a later run's instant must see it, or the
+    filter would be untestable.
+    """
+    prices = full_prices(days)
+    entries = {entry.ticker: entry for entry in sleeve_universe()}
+    cut = days[400]
+    run_at = cutoff_on(cut)
+    corrected = days[300]
+    later = session_close(days[500])
+
+    clean = store_with(tmp_path / "clean", prices)
+    revised = store_with(tmp_path / "revised", prices)
+    revised_version(revised, entries["XLE"], corrected, prices["XLE"][corrected] * 1.7, later)
+    ActionStore(tmp_path / "revised").replace([
+        StoredAction(
+            Series.XLE, corrected, ActionKind.SPLIT, None,
+            numerator=Decimal(17), denominator=Decimal(10),
+            source="test", snapshot="late", retrieved_at=later,
+        )
+    ])
+
+    records = label_path(days)
+    before = plan(clean, tmp_path / "before", records, as_of=cut, known_at=run_at)
+    replay = plan(revised, tmp_path / "replay", records, as_of=cut, known_at=run_at)
+    assert replay.history == before.history
+    assert replay.run.cells == before.run.cells
+
+    live = plan(
+        revised, tmp_path / "live", records, as_of=cut, known_at=session_close(days[501])
+    )
+    assert live.run.cells != before.run.cells, (
+        "the revision must be visible to a run whose instant includes it"
+    )
+
+
+def test_a_store_without_sleeves_withholds_the_view(days, tmp_path):
+    directory = tmp_path / "out"
+    store = store_with(tmp_path / "data", {"SPY": price_path("SPY", days)})
+    result = plan(store, directory, label_path(days), as_of=days[-1])
+    assert result.run.cells == [] and result.run.exit_code == 0
+    assert "no US equity sleeve adjusted closes" in result.run.notes[0]
+    sleeve_signal.write_sleeves(result, directory)
+    assert json.loads((directory / sleeve_signal.LATEST).read_text(encoding="utf-8")) == []
+
+
+def test_the_input_snapshot_id_is_the_download_identity(days, tmp_path):
+    from market_regime.sleeves import sleeve_universe
+    from market_regime.storage import SnapshotStore, StoredSnapshot
+
+    directory = tmp_path / "out"
+    data = tmp_path / "data"
+    store = store_with(data, full_prices(days))
+    entry = next(row for row in sleeve_universe() if row.ticker == "XLE")
+    SnapshotStore(data).replace([
+        StoredSnapshot(entry.adjusted, "snapshot-xle-1", session_close(days[-1])),
+    ])
+    result = plan(store, directory, label_path(days), as_of=days[-1])
+    cells = by_key(result.run.cells)
+    assert {cells[("XLE", regime)].input_snapshot_id for regime in ("BULL", "BEAR", "TURBULENT")} == {
+        "snapshot-xle-1"
+    }
+    assert cells[("XLF", "BULL")].input_snapshot_id == sleeve_signal.UNRECORDED_SNAPSHOT
 
 
 def test_a_later_scorecard_leaves_published_rows_unchanged(days, tmp_path):
@@ -571,53 +736,56 @@ def test_a_revised_label_after_publication_does_not_move_a_published_row(days, t
 
 
 def test_an_action_first_retrieved_after_the_run_leaves_the_replay_alone(days, tmp_path):
-    """A corporate action published after a simulated run cannot reach back into it."""
-    directory = tmp_path / "out"
-    data = tmp_path / "data"
-    store = store_with(data, full_prices(days))
-    records = label_path(days)
-    cut = days[400]
-    before = plan(store, directory, records, as_of=cut)
+    """A corporate action published after a simulated run cannot reach back into it.
 
+    An action reaches this publisher as re-adjusted closes with a later retrieval
+    instant, so the test writes both: the action row and the version of every
+    pre-ex-date XLE print it implies, appended after the run. The replay, bounded at
+    the run cutoff, must reproduce the pre-action cells; a run whose instant includes
+    the action must see them.
+    """
+    prices = full_prices(days)
+    entries = {entry.ticker: entry for entry in sleeve_universe()}
+    cut = days[400]
+    run_at = cutoff_on(cut)
+    effective = days[300]
     later = datetime(2021, 6, 1, 12, tzinfo=UTC)
+
+    before = plan(
+        store_with(tmp_path / "before", prices),
+        tmp_path / "before-out",
+        label_path(days),
+        as_of=cut,
+        known_at=run_at,
+    )
+
+    data = tmp_path / "after"
+    store = store_with(data, prices)
+    # A 2:1 split restates the closes before its ex-date; the originals stay.
+    revised_versions(store, [
+        (entries["XLE"], day, value / 2.0, later)
+        for day, value in prices["XLE"].items()
+        if day < effective
+    ])
     ActionStore(data).replace([
         StoredAction(
-            Series.XLE, days[300], ActionKind.SPLIT, None,
+            Series.XLE, effective, ActionKind.SPLIT, None,
             numerator=Decimal(2), denominator=Decimal(1),
             source="test", snapshot="late", retrieved_at=later,
         )
     ])
-    after = plan(store, directory, records, as_of=cut)
+
+    after = plan(store, tmp_path / "after-out", label_path(days), as_of=cut, known_at=run_at)
     assert after.history == before.history
+    assert after.run.cells == before.run.cells
 
-
-def test_a_store_without_sleeves_withholds_the_view(days, tmp_path):
-    directory = tmp_path / "out"
-    store = store_with(tmp_path / "data", {"SPY": price_path("SPY", days)})
-    result = plan(store, directory, label_path(days), as_of=days[-1])
-    assert result.run.cells == [] and result.run.exit_code == 0
-    assert "no US equity sleeve adjusted closes" in result.run.notes[0]
-    sleeve_signal.write_sleeves(result, directory)
-    assert json.loads((directory / sleeve_signal.LATEST).read_text(encoding="utf-8")) == []
-
-
-def test_the_input_snapshot_id_is_the_download_identity(days, tmp_path):
-    from market_regime.sleeves import sleeve_universe
-    from market_regime.storage import SnapshotStore, StoredSnapshot
-
-    directory = tmp_path / "out"
-    data = tmp_path / "data"
-    store = store_with(data, full_prices(days))
-    entry = next(row for row in sleeve_universe() if row.ticker == "XLE")
-    SnapshotStore(data).replace([
-        StoredSnapshot(entry.adjusted, "snapshot-xle-1", STAMP),
-    ])
-    result = plan(store, directory, label_path(days), as_of=days[-1])
-    cells = by_key(result.run.cells)
-    assert {cells[("XLE", regime)].input_snapshot_id for regime in ("BULL", "BEAR", "TURBULENT")} == {
-        "snapshot-xle-1"
-    }
-    assert cells[("XLF", "BULL")].input_snapshot_id == sleeve_signal.UNRECORDED_SNAPSHOT
+    live = plan(
+        store, tmp_path / "live-out", label_path(days), as_of=cut,
+        known_at=datetime(2021, 6, 2, 12, tzinfo=UTC),
+    )
+    assert live.run.cells != before.run.cells, (
+        "a run whose instant includes the action must see the restated path"
+    )
 
 
 def test_a_rerun_is_a_no_op(days, tmp_path):

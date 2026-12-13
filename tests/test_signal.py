@@ -64,19 +64,43 @@ def price_path(count=900, seed=5):
     return days, 100 * np.exp(np.cumsum(returns))
 
 
-def store_with(directory, rows):
-    """``rows`` maps a series to ``(day, value)`` pairs, all retrieved at one time."""
-    stamp = datetime.now(UTC)
+def store_with(directory, rows, retrieved_at=None):
+    """``rows`` maps a series to ``(day, value)`` pairs.
+
+    ``retrieved_at`` is the vintage of every row: left out, the wall clock (the
+    market tests never read by vintage); a callable ``(series, day) -> datetime``
+    when a test needs each print dated to its own session.
+    """
+    stamp = datetime.now(UTC) if retrieved_at is None else retrieved_at
     directory.mkdir(parents=True, exist_ok=True)
     store = CsvStore(directory)
     store.replace(
         [
-            Observation(series, day, float(value), "test", stamp)
+            Observation(
+                series,
+                day,
+                float(value),
+                "test",
+                stamp(series, day) if callable(stamp) else stamp,
+            )
             for series, pairs in rows.items()
             for day, value in pairs
         ]
     )
     return store
+
+
+def store_observations(directory, rows):
+    """A store over existing observations, keeping their vintages."""
+    directory.mkdir(parents=True, exist_ok=True)
+    store = CsvStore(directory)
+    store.replace(list(rows))
+    return store
+
+
+def session_close(day):
+    """A session's close, in UTC: after 16:00 New York and before its 19:00 cutoff."""
+    return datetime.combine(day, time(21, 0), tzinfo=UTC)
 
 
 @pytest.fixture(scope="module")
@@ -692,7 +716,9 @@ def sleeve_market(tmp_path_factory):
         returns = 0.0002 + 0.01 * rng.standard_normal(len(days))
         levels = 100 * np.exp(np.cumsum(returns))
         rows[entry.adjusted] = list(zip(days, (float(level) for level in levels)))
-    store = store_with(directory, rows)
+    # Every print carries the vintage of its own session, as a live ingest does,
+    # so the publisher's `known_at` bound can be tested.
+    store = store_with(directory, rows, retrieved_at=lambda series, day: session_close(day))
     return store, days[-1]
 
 
@@ -737,18 +763,13 @@ def test_a_missing_etf_leaves_the_market_files_alone(sleeve_market, tmp_path):
     good = publish(store, complete, as_of=as_of)
 
     rows = store.read()
-    trimmed = store_with(
-        tmp_path / "data-missing",
-        {
-            spec: [(row.date, row.value) for row in rows if row.series is spec]
-            for spec in {row.series for row in rows}
-        },
-    )
-    # Drop XLE's adjusted closes from the second store, leaving every other feed intact.
+    # Drop XLE's adjusted closes, leaving every other feed and every vintage intact.
     from market_regime.sleeves import sleeve_universe
 
     xle = next(entry for entry in sleeve_universe() if entry.ticker == "XLE")
-    trimmed.replace([row for row in trimmed.read() if row.series is not xle.adjusted])
+    trimmed = store_observations(
+        tmp_path / "data-missing", [row for row in rows if row.series is not xle.adjusted]
+    )
     bad = publish(trimmed, broken, as_of=as_of)
 
     assert bad.records == good.records, "the market rows do not read sleeve data"
@@ -782,12 +803,9 @@ def test_a_missing_spy_leaves_the_market_files_alone(sleeve_market, tmp_path):
     broken = tmp_path / "broken"
     good = publish(store, complete, as_of=as_of)
 
-    without_spy = store_with(
+    without_spy = store_observations(
         tmp_path / "data-no-spy",
-        {
-            spec: [(row.date, row.value) for row in store.read() if row.series is spec]
-            for spec in {row.series for row in store.read() if row.series is not Series.SPY_ADJ}
-        },
+        [row for row in store.read() if row.series is not Series.SPY_ADJ],
     )
     bad = publish(without_spy, broken, as_of=as_of)
 
@@ -810,17 +828,13 @@ def test_a_missing_same_date_us_eq_print_withholds_the_sleeve_view(sleeve_market
     store, as_of = sleeve_market
     out = tmp_path / "out"
     rows = store.read()
-    missing = store_with(
+    missing = store_observations(
         tmp_path / "data-no-last",
-        {
-            spec: [
-                (row.date, row.value)
-                for row in rows
-                if row.series is spec
-                and not (row.series is Series.EQUITY and row.date == as_of)
-            ]
-            for spec in {row.series for row in rows}
-        },
+        [
+            row
+            for row in rows
+            if not (row.series is Series.EQUITY and row.date == as_of)
+        ],
     )
     run = publish(missing, out, as_of=as_of, specs=(US_EQ, USD))
     assert [market for market, _ in run.withheld] == ["US_EQ"]
