@@ -45,7 +45,6 @@ import pyarrow.parquet as pq
 from .calendars import PUBLICATION_CUTOFF, last_completed_session
 from .classify import selection
 from .regime import (
-    BTC,
     DEFAULT_CONFIG,
     FIELDS,
     MARKET_BY_NAME,
@@ -349,11 +348,6 @@ def run_notes(
 ) -> list[str]:
     """Standing caveats a consumer should read next to the records."""
     notes: list[str] = []
-    if BTC.market not in {spec.market for spec in specs}:
-        notes.append(
-            f"{BTC.market}: not ingested (MARK-2 retired the series), so spec §1's seven markets "
-            f"publish as six"
-        )
     notes.append(
         "forecast: headline_estimator is unset and forecast_validated is false because MARK-4 has "
         "published no evaluation report; the estimate is unvalidated, not rejected"

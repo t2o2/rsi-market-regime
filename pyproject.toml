@@ -1,27 +1,48 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "market-regime"
 version = "0.1.0"
+description = "Daily point-in-time market-regime labels and regime-conditional 1-month return expectations."
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
+    "jsonschema>=4.26.0",
     "numpy>=2.4.6",
     "pandas-market-calendars>=5.7.1,<6",
     "pyarrow>=26.0.1",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<10"]
+dev = [
+    "pytest>=8,<10",
+    "pyyaml>=6,<7",
+]
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9,<10",
+]
+
+# The docs group is installed by default so a plain `uv sync` is enough to run
+# the build command the Pages workflow (and the acceptance criteria) use:
+# `uv run --frozen mkdocs build --strict`.
+[tool.uv]
+default-groups = ["dev", "docs"]
 
 [project.scripts]
 market-regime-ingest = "market_regime.cli:main"
 market-regime-classify = "market_regime.classify:main"
 market-regime-signal = "market_regime.signal:main"
+market-regime-harness = "market_regime.harness.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+market_regime = ["harness/schema/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

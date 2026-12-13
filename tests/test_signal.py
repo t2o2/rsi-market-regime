@@ -163,11 +163,15 @@ def test_the_forecast_is_published_as_unvalidated(market, tmp_path):
     assert any("MARK-4" in note for note in latest(tmp_path / "out")["notes"])
 
 
-def test_an_untested_market_the_spec_lists_is_reported_missing(market, tmp_path):
-    """BTC is in spec §1 but MARK-2 never ingested it; the signal says so."""
+def test_the_retired_crypto_market_is_no_longer_reported(market, tmp_path):
+    """MARK-16 took crypto out of v1, so the classifier has no BTC spec to report.
+
+    The note used to name a market the classifier defined; once it stopped
+    defining one, a note about it would describe nothing.
+    """
     store, as_of = market
     run = publish(store, tmp_path / "out", as_of=as_of)
-    assert any("BTC" in note for note in run.notes)
+    assert not [note for note in run.notes if "BTC" in note]
 
 
 # --- latest.json ----------------------------------------------------------

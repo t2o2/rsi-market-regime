@@ -1,0 +1,6331 @@
+{
+  "schema_version": "1.2",
+  "trial_id": "MARK-4/fe1a4a762427/test",
+  "epoch_id": "epoch-0",
+  "hypothesis_id": "mark3-baseline-taxonomy",
+  "source": "market-regime/MARK-4",
+  "family": "baseline-taxonomy",
+  "policy_hash": "fe1a4a762427a2a1152f38c40694d09a19d2acc4d95b7970535acb17a33f0717",
+  "harness_sha": "4567813473b426e6a74f70456767dd43887cab219b928d04f28dc6eac985016e",
+  "harness_release": "mr-harness-v1.0",
+  "split": "test",
+  "created_at": "2026-12-12T23:56:37.965785+00:00",
+  "candidate": {
+    "id": "mark3-hmm/COMMOD,GOLD,OIL,USD,UST10Y,US_EQ",
+    "artifact_hash": "fd096be0da07ebf2e4732e09801543a0009c422065dfb2f01b3b627c1a09104b",
+    "config_hash": "fe1a4a762427a2a1152f38c40694d09a19d2acc4d95b7970535acb17a33f0717"
+  },
+  "comparator": {
+    "id": "no-regime-expanding-mean",
+    "artifact_hash": "21a266496303d2d1abf95fceef634dafb8d3427835ccffed19e0ecb9cd2bd37f",
+    "config_hash": "fe1a4a762427a2a1152f38c40694d09a19d2acc4d95b7970535acb17a33f0717"
+  },
+  "reference": {
+    "id": "mark3-hmm-baseline",
+    "artifact_hash": "fd096be0da07ebf2e4732e09801543a0009c422065dfb2f01b3b627c1a09104b",
+    "config_hash": "fe1a4a762427a2a1152f38c40694d09a19d2acc4d95b7970535acb17a33f0717"
+  },
+  "data": {
+    "manifest_hash": "021e00a808cbf3e5f0d00dad2a3ca542560c3c4c16e62b4ab22e4d8e2b636b7a",
+    "seed": 20260101,
+    "market_windows": [
+      {
+        "market": "US_EQ",
+        "origin_start": "2015-02-27",
+        "origin_end": "2020-10-30",
+        "target_end": "2020-12-01",
+        "horizon": 21,
+        "horizon_unit": "trading_session",
+        "eligible_origins": 51,
+        "coverage_exclusions": [],
+        "first_label": "2005-02-02",
+        "last_label": "2020-12-31",
+        "records": 4007,
+        "refits": 191,
+        "headline_estimator": "exp_ret_1m"
+      },
+      {
+        "market": "UST10Y",
+        "origin_start": "2015-02-27",
+        "origin_end": "2020-10-30",
+        "target_end": "2020-12-02",
+        "horizon": 21,
+        "horizon_unit": "trading_session",
+        "eligible_origins": 50,
+        "coverage_exclusions": [],
+        "first_label": "2005-02-02",
+        "last_label": "2020-12-31",
+        "records": 3983,
+        "refits": 191,
+        "headline_estimator": "exp_ret_1m"
+      },
+      {
+        "market": "USD",
+        "origin_start": "2015-02-27",
+        "origin_end": "2020-10-30",
+        "target_end": "2020-12-01",
+        "horizon": 21,
+        "horizon_unit": "trading_session",
+        "eligible_origins": 50,
+        "coverage_exclusions": [],
+        "first_label": "2005-02-02",
+        "last_label": "2020-12-31",
+        "records": 4005,
+        "refits": 191,
+        "headline_estimator": "exp_ret_1m"
+      },
+      {
+        "market": "GOLD",
+        "origin_start": "2015-02-27",
+        "origin_end": "2020-10-30",
+        "target_end": "2020-12-02",
+        "horizon": 21,
+        "horizon_unit": "trading_session",
+        "eligible_origins": 45,
+        "coverage_exclusions": [
+          "GOLD: 78 of 5284 sessions have no print and are omitted"
+        ],
+        "first_label": "2005-02-02",
+        "last_label": "2020-12-31",
+        "records": 3934,
+        "refits": 191,
+        "headline_estimator": "exp_ret_1m"
+      },
+      {
+        "market": "OIL",
+        "origin_start": "2015-02-27",
+        "origin_end": "2020-10-30",
+        "target_end": "2020-12-01",
+        "horizon": 21,
+        "horizon_unit": "trading_session",
+        "eligible_origins": 47,
+        "coverage_exclusions": [
+          "OIL: 336 of 5280 sessions have no print and are omitted"
+        ],
+        "first_label": "2005-02-08",
+        "last_label": "2020-12-31",
+        "records": 3919,
+        "refits": 191,
+        "headline_estimator": "exp_ret_1m"
+      },
+      {
+        "market": "COMMOD",
+        "origin_start": "2015-02-27",
+        "origin_end": "2020-10-30",
+        "target_end": "2020-12-01",
+        "horizon": 21,
+        "horizon_unit": "trading_session",
+        "eligible_origins": 51,
+        "coverage_exclusions": [],
+        "first_label": "2005-02-02",
+        "last_label": "2020-12-31",
+        "records": 4007,
+        "refits": 191,
+        "headline_estimator": "exp_ret_1m"
+      }
+    ],
+    "snapshot": {
+      "directory": "data/raw/v04-pre2021",
+      "cutoff": "2020-12-31",
+      "manifest_hash": "021e00a808cbf3e5f0d00dad2a3ca542560c3c4c16e62b4ab22e4d8e2b636b7a",
+      "source_hash": "8b16d6fea20a784a46045e5f545822f064707701413820ec0e7e434caef1686f",
+      "series": {
+        "CL=F": {
+          "rows": 5107,
+          "last": "2020-12-31"
+        },
+        "DCOILBRENTEU": {
+          "rows": 4947,
+          "last": "2020-12-31"
+        },
+        "DCOILWTICO": {
+          "rows": 4885,
+          "last": "2020-12-31"
+        },
+        "DGS10": {
+          "rows": 5253,
+          "last": "2020-12-31"
+        },
+        "DTB3": {
+          "rows": 5253,
+          "last": "2020-12-31"
+        },
+        "DTWEXBGS": {
+          "rows": 3724,
+          "last": "2020-12-31"
+        },
+        "DX-Y.NYB": {
+          "rows": 5282,
+          "last": "2020-12-31"
+        },
+        "GC=F": {
+          "rows": 5098,
+          "last": "2020-12-31"
+        },
+        "GLD": {
+          "rows": 4058,
+          "last": "2020-12-31"
+        },
+        "GOLD": {
+          "rows": 5206,
+          "last": "2020-12-31"
+        },
+        "GSG": {
+          "rows": 3638,
+          "last": "2020-12-31"
+        },
+        "IEF": {
+          "rows": 4640,
+          "last": "2020-12-31"
+        },
+        "SP500": {
+          "rows": 1021,
+          "last": "2020-12-31"
+        },
+        "UST10Y_RETURN": {
+          "rows": 5252,
+          "last": "2020-12-31"
+        },
+        "^GSPC": {
+          "rows": 5284,
+          "last": "2020-12-31"
+        },
+        "^SPGSCI": {
+          "rows": 5284,
+          "last": "2020-12-31"
+        }
+      }
+    }
+  },
+  "primary": {
+    "rfs_candidate": -0.01260849367247685,
+    "rfs_comparator": 0.0,
+    "delta_rfs": -0.012608493672476996,
+    "lower95": -0.03893281984171749,
+    "lower95_one_sided": -0.0347765463787073,
+    "upper95": 0.01716326642328262,
+    "se_boot": 0.014271772217601597,
+    "bootstrap_seed": 20260101,
+    "bootstrap_paths": 10000,
+    "bootstrap_mean_block": 3,
+    "z_ref": -0.883457,
+    "n_trials": 2,
+    "z_star": 2.164755,
+    "delta_min": 0.005,
+    "per_market": {
+      "US_EQ": {
+        "rfs_candidate": -0.00037745788884535614,
+        "rfs_comparator": 0.0,
+        "delta_rfs": -0.0003774578888457474,
+        "n": 51,
+        "origins": 51
+      },
+      "UST10Y": {
+        "rfs_candidate": -0.010316203780315725,
+        "rfs_comparator": 0.0,
+        "delta_rfs": -0.010316203780315924,
+        "n": 50,
+        "origins": 50
+      },
+      "USD": {
+        "rfs_candidate": 0.011495866242733577,
+        "rfs_comparator": 0.0,
+        "delta_rfs": 0.011495866242733436,
+        "n": 50,
+        "origins": 50
+      },
+      "GOLD": {
+        "rfs_candidate": -0.008477765265707315,
+        "rfs_comparator": 0.0,
+        "delta_rfs": -0.008477765265707824,
+        "n": 45,
+        "origins": 45
+      },
+      "OIL": {
+        "rfs_candidate": -0.05723625867154247,
+        "rfs_comparator": 0.0,
+        "delta_rfs": -0.05723625867154208,
+        "n": 47,
+        "origins": 47
+      },
+      "COMMOD": {
+        "rfs_candidate": -0.01073914267118381,
+        "rfs_comparator": 0.0,
+        "delta_rfs": -0.010739142671183836,
+        "n": 51,
+        "origins": 51
+      }
+    },
+    "per_year": {
+      "2015": -0.05885544935563124,
+      "2016": -0.037496265343285935,
+      "2017": 0.09198777235659933,
+      "2018": 0.002504299011414242,
+      "2019": -0.022656515287405175,
+      "2020": -0.03044527518923832
+    },
+    "sample": "month-end non-overlapping origins, matured and purged at both cuts",
+    "origins": 58
+  },
+  "guardrails": [
+    {
+      "id": "A1",
+      "criterion": "A1",
+      "market": "US_EQ",
+      "window": "2008-09-15 to 2009-03-09",
+      "value": 1.0,
+      "threshold": 0.7,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 121,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "GFC",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 0,
+          "TURBULENT": 121
+        }
+      }
+    },
+    {
+      "id": "A2",
+      "criterion": "A2",
+      "market": "US_EQ",
+      "window": "2020-03-02 to 2020-04-09",
+      "value": 1.0,
+      "threshold": 0.8,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 29,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "reached_by_window_open": true,
+        "case": "COVID",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 0,
+          "TURBULENT": 29
+        }
+      }
+    },
+    {
+      "id": "A3",
+      "criterion": "A3",
+      "market": "US_EQ",
+      "window": "2022-02-01 to 2022-10-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2022 rate shock"
+      }
+    },
+    {
+      "id": "A3",
+      "criterion": "A3",
+      "market": "UST10Y",
+      "window": "2022-02-01 to 2022-10-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2022 rate shock"
+      }
+    },
+    {
+      "id": "A4",
+      "criterion": "A4",
+      "market": "US_EQ",
+      "window": "2013-01-01 to 2013-12-31",
+      "value": 0.662698,
+      "threshold": 0.8,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 252,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "66.3% of 252 days carried BULL",
+      "detail": {
+        "labels": [
+          "BULL"
+        ],
+        "case": "calm 2013",
+        "label_counts": {
+          "BULL": 167,
+          "BEAR": 85,
+          "TURBULENT": 0
+        }
+      }
+    },
+    {
+      "id": "A4",
+      "criterion": "A4",
+      "market": "US_EQ",
+      "window": "2017-01-01 to 2017-12-31",
+      "value": 1.0,
+      "threshold": 0.8,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 251,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "BULL"
+        ],
+        "case": "calm 2017",
+        "label_counts": {
+          "BULL": 251,
+          "BEAR": 0,
+          "TURBULENT": 0
+        }
+      }
+    },
+    {
+      "id": "A5",
+      "criterion": "A5",
+      "market": "OIL",
+      "window": "2008-07-14 to 2008-12-31",
+      "value": 0.925,
+      "threshold": 0.7,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 120,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2008 collapse",
+        "label_counts": {
+          "BULL": 9,
+          "BEAR": 26,
+          "TURBULENT": 85
+        }
+      }
+    },
+    {
+      "id": "A5",
+      "criterion": "A5",
+      "market": "OIL",
+      "window": "2020-03-06 to 2020-04-30",
+      "value": 1.0,
+      "threshold": 0.7,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 38,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "COVID",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 0,
+          "TURBULENT": 38
+        }
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "US_EQ",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 5.9712,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 95,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "US_EQ",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 10,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 95,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "US_EQ",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 25.5,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 96,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "US_EQ",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.0208,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 96,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "US_EQ",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 1.0,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 4007,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "UST10Y",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 5.8455,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 93,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "UST10Y",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 9,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 93,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "UST10Y",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 27.0,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 94,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "UST10Y",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.0532,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 94,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "UST10Y",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 1.0,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 3983,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "USD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 7.354,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 117,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "USD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 15,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 117,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "USD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 20.0,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 118,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "USD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.0932,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 118,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "USD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.999501,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 4005,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "GOLD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 6.0969,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 97,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "GOLD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 12,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 97,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "GOLD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 23.5,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 98,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "GOLD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.0408,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 98,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "GOLD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.940264,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 3934,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "agreement on 3934 shared dates",
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "OIL",
+      "window": "2005-02-08 to 2020-12-31",
+      "value": 5.3482,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 85,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "OIL",
+      "window": "2005-02-08 to 2020-12-31",
+      "value": 12,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 85,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "OIL",
+      "window": "2005-02-08 to 2020-12-31",
+      "value": 21.0,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 86,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "OIL",
+      "window": "2005-02-08 to 2020-12-31",
+      "value": 0.0581,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 86,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "OIL",
+      "window": "2005-02-08 to 2020-12-31",
+      "value": 0.981373,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 3919,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "COMMOD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 7.4797,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 119,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "COMMOD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 15,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 119,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "COMMOD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 21.0,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 120,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "COMMOD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.0833,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 120,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "COMMOD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.982031,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 4007,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "US_EQ",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.843137,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 51,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "US_EQ",
+      "window": "judgment",
+      "value": 1.526614,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 40,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 14,
+        "bull_months": 26,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "UST10Y",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.84,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 50,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "UST10Y",
+      "window": "judgment",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 19,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs at least 10 month-end origins per state; got 4 TURBULENT and 15 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "USD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.82,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 50,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "USD",
+      "window": "judgment",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 21,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs at least 10 month-end origins per state; got 8 TURBULENT and 13 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "GOLD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.8,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 45,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "GOLD",
+      "window": "judgment",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 19,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs at least 10 month-end origins per state; got 7 TURBULENT and 12 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "OIL",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.829787,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 47,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "OIL",
+      "window": "judgment",
+      "value": 1.73629,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 36,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 15,
+        "bull_months": 21,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "COMMOD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.784314,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 51,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "COMMOD",
+      "window": "judgment",
+      "value": 1.082426,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 29,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "TURBULENT/BULL realised volatility 1.08 on 13 vs 16 months",
+      "detail": {
+        "turbulent_months": 13,
+        "bull_months": 16,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1/aggregate",
+      "criterion": "C1",
+      "market": null,
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0,
+      "threshold": 4,
+      "comparator_value": false,
+      "unit": "markets_with_positive_r2_os",
+      "n": 6,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "0 of 6 scored markets beat the expanding mean",
+      "detail": {
+        "positive": [],
+        "required": 4,
+        "us_equity_positive": false,
+        "unavailable_markets": []
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "US_EQ",
+      "window": "full window",
+      "value": 0.425741,
+      "threshold": {
+        "sharpe_floor": 0.353291,
+        "drawdown_cap": 0.454203
+      },
+      "comparator_value": 0.567754,
+      "unit": "sharpe",
+      "n": 4005,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-04",
+        "end": "2020-12-31",
+        "sessions": 4005,
+        "switches": 47,
+        "cost_bps": 5.0,
+        "time_in_market": 0.48314606741573035,
+        "sharpe": 0.4257409355015891,
+        "max_drawdown": 0.17957601988101357,
+        "cagr": 0.04514193705813363,
+        "volatility": 0.08353657315362674,
+        "sortino": 0.3631977077387577,
+        "calmar": 0.25138065253949005,
+        "buy_hold": {
+          "sharpe": 0.4032910754370526,
+          "max_drawdown": 0.567753877427729,
+          "cagr": 0.0750088200173904,
+          "volatility": 0.198244040616787
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "US_EQ",
+      "window": "hold-out",
+      "value": 0.344489,
+      "threshold": {
+        "sharpe_floor": 0.531259,
+        "drawdown_cap": 0.2714
+      },
+      "comparator_value": 0.33925,
+      "unit": "sharpe",
+      "n": 1511,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "Sharpe 0.34 vs buy-and-hold 0.58 (margin 0.05)",
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1511,
+        "switches": 18,
+        "cost_bps": 5.0,
+        "time_in_market": 0.7538054268696228,
+        "sharpe": 0.34448868493247525,
+        "max_drawdown": 0.17957601988101368,
+        "cagr": 0.04076404032923309,
+        "volatility": 0.10497178565014857,
+        "sortino": 0.34894704815985556,
+        "calmar": 0.22700158047963848,
+        "buy_hold": {
+          "sharpe": 0.5812591122930857,
+          "max_drawdown": 0.3392496000265327,
+          "cagr": 0.10546553828536132,
+          "volatility": 0.18658471852517297
+        }
+      }
+    },
+    {
+      "id": "D1",
+      "criterion": "D1",
+      "market": null,
+      "window": "20-session live trial",
+      "value": null,
+      "threshold": 1.0,
+      "comparator_value": null,
+      "unit": "share_of_sessions_on_time",
+      "n": 0,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs a scheduled 20-session live trial against the 19:00 New York deadline; the research harness scores stored history and cannot run it",
+      "detail": {}
+    },
+    {
+      "id": "D2",
+      "criterion": "D2",
+      "market": null,
+      "window": "54 seeded (date, market) pairs",
+      "value": 1.0,
+      "threshold": 1.0,
+      "comparator_value": null,
+      "unit": "share_reproduced",
+      "n": 54,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "requested": 50,
+        "checked": 54,
+        "mismatches": []
+      }
+    },
+    {
+      "id": "D3",
+      "criterion": "D3",
+      "market": null,
+      "window": "full recompute of COMMOD, GOLD, OIL, USD, UST10Y, US_EQ",
+      "value": 6,
+      "threshold": 6,
+      "comparator_value": null,
+      "unit": "identical_artifacts",
+      "n": 6,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "runs": [
+          {
+            "market": "US_EQ",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "71166b7131a512509f3bdaaea192fa24f81edb583946f4277bc074d236cdf78a",
+            "expected_hash": "71166b7131a512509f3bdaaea192fa24f81edb583946f4277bc074d236cdf78a"
+          },
+          {
+            "market": "UST10Y",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "ac1b074ee673e0227e245c038e7482f180894403b61fb23340ff0affb017cee0",
+            "expected_hash": "ac1b074ee673e0227e245c038e7482f180894403b61fb23340ff0affb017cee0"
+          },
+          {
+            "market": "USD",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "cf98711ce430c11b777dc92757e886387b350ae0572556c14879c89184f6406f",
+            "expected_hash": "cf98711ce430c11b777dc92757e886387b350ae0572556c14879c89184f6406f"
+          },
+          {
+            "market": "GOLD",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "642a5df1ede50a7bf0fbccc19b22d570cef1777ce99f351401793763cfb98974",
+            "expected_hash": "642a5df1ede50a7bf0fbccc19b22d570cef1777ce99f351401793763cfb98974"
+          },
+          {
+            "market": "OIL",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "d8f2583ff2e6fa77afd64e55ae2ba72c1228ee81f8c9f6a359a3d9a0479cbefd",
+            "expected_hash": "d8f2583ff2e6fa77afd64e55ae2ba72c1228ee81f8c9f6a359a3d9a0479cbefd"
+          },
+          {
+            "market": "COMMOD",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "cbe54c9f965cd8bda38c9ef4c919d02fddd9177791d9293793fac37145455a23",
+            "expected_hash": "cbe54c9f965cd8bda38c9ef4c919d02fddd9177791d9293793fac37145455a23"
+          }
+        ],
+        "markets_recomputed": [
+          "COMMOD",
+          "GOLD",
+          "OIL",
+          "USD",
+          "UST10Y",
+          "US_EQ"
+        ]
+      }
+    },
+    {
+      "id": "D4",
+      "criterion": "D4",
+      "market": null,
+      "window": "one market's input removed",
+      "value": 1,
+      "threshold": 1,
+      "comparator_value": null,
+      "unit": "withheld_markets",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "drills": {
+          "US_EQ": {
+            "market": "US_EQ",
+            "status": "PASS",
+            "reason": "US_EQ: 5 missing session(s), first 2010-07-07, last 2010-07-13",
+            "sessions_removed": 5,
+            "first_removed": "2010-07-07"
+          }
+        },
+        "other_markets_scored": [
+          "COMMOD",
+          "GOLD",
+          "OIL",
+          "USD",
+          "UST10Y",
+          "US_EQ"
+        ]
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "id": "A-R1",
+      "criterion": "A-R1",
+      "market": "GOLD",
+      "window": "2008-10-01 to 2008-10-31",
+      "value": 1.0,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 23,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2008-10",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 0,
+          "TURBULENT": 23
+        }
+      }
+    },
+    {
+      "id": "A-R1",
+      "criterion": "A-R1",
+      "market": "GOLD",
+      "window": "2013-04-01 to 2013-04-30",
+      "value": 0.590909,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 22,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": "59.1% of 22 days carried TURBULENT",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2013-04",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 9,
+          "TURBULENT": 13
+        }
+      }
+    },
+    {
+      "id": "A-R2",
+      "criterion": "A-R2",
+      "market": "USD",
+      "window": "2008-07-01 to 2008-12-31",
+      "value": 0.8125,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 128,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2008 H2",
+        "label_counts": {
+          "BULL": 20,
+          "BEAR": 4,
+          "TURBULENT": 104
+        }
+      }
+    },
+    {
+      "id": "A-R2",
+      "criterion": "A-R2",
+      "market": "USD",
+      "window": "2022-01-01 to 2022-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2022"
+      }
+    },
+    {
+      "id": "A-R3",
+      "criterion": "A-R3",
+      "market": "COMMOD",
+      "window": "2008-07-01 to 2008-12-31",
+      "value": 1.0,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 128,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2008 H2",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 0,
+          "TURBULENT": 128
+        }
+      }
+    },
+    {
+      "id": "A-R3",
+      "criterion": "A-R3",
+      "market": "COMMOD",
+      "window": "2014-01-01 to 2015-12-31",
+      "value": 0.668651,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 504,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": "66.9% of 504 days carried BEAR or TURBULENT",
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2014-15",
+        "label_counts": {
+          "BULL": 167,
+          "BEAR": 208,
+          "TURBULENT": 129
+        }
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "US_EQ",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "UST10Y",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "USD",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "GOLD",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "OIL",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "COMMOD",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "US_EQ",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.118733,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 51,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.1187 on 51 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "US_EQ",
+      "window": "full window",
+      "value": 2.027583,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 106,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 39,
+        "bull_months": 67,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "UST10Y",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.015638,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 50,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.0156 on 50 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "UST10Y",
+      "window": "full window",
+      "value": 1.455302,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 80,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 31,
+        "bull_months": 49,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "USD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.016859,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 50,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.0169 on 50 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "USD",
+      "window": "full window",
+      "value": 1.300065,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 81,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 28,
+        "bull_months": 53,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "GOLD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.035905,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 45,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.0359 on 45 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "GOLD",
+      "window": "full window",
+      "value": 1.481789,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 78,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 40,
+        "bull_months": 38,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "OIL",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.071855,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 47,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.0719 on 47 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "OIL",
+      "window": "full window",
+      "value": 1.950519,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 87,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 23,
+        "bull_months": 64,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "COMMOD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.024567,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 51,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.0246 on 51 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "COMMOD",
+      "window": "full window",
+      "value": 1.381892,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 78,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 43,
+        "bull_months": 35,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "UST10Y",
+      "window": "full window",
+      "value": 0.427796,
+      "threshold": {
+        "sharpe_floor": 0.426306,
+        "drawdown_cap": 0.112374
+      },
+      "comparator_value": 0.140468,
+      "unit": "sharpe",
+      "n": 3981,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-04",
+        "end": "2020-12-31",
+        "sessions": 3981,
+        "switches": 10,
+        "cost_bps": 5.0,
+        "time_in_market": 0.9929665913087165,
+        "sharpe": 0.42779645650817777,
+        "max_drawdown": 0.14046787401099714,
+        "cagr": 0.042344332803596174,
+        "volatility": 0.07525267260835788,
+        "sortino": 0.6553365746756273,
+        "calmar": 0.30145208006978924,
+        "buy_hold": {
+          "sharpe": 0.4763057023948973,
+          "max_drawdown": 0.14046787401099747,
+          "cagr": 0.04631129739487361,
+          "volatility": 0.07562757398349076
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "UST10Y",
+      "window": "hold-out",
+      "value": 0.481752,
+      "threshold": {
+        "sharpe_floor": 0.431752,
+        "drawdown_cap": 0.086023
+      },
+      "comparator_value": 0.107529,
+      "unit": "sharpe",
+      "n": 1501,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1501,
+        "switches": 0,
+        "cost_bps": 5.0,
+        "time_in_market": 1.0,
+        "sharpe": 0.4817515601494669,
+        "max_drawdown": 0.10752894446153693,
+        "cagr": 0.03943262537586434,
+        "volatility": 0.06536502863171433,
+        "sortino": 0.741101864607384,
+        "calmar": 0.3667163810946677,
+        "buy_hold": {
+          "sharpe": 0.4817515601494669,
+          "max_drawdown": 0.10752894446153693,
+          "cagr": 0.03943262537586434,
+          "volatility": 0.06536502863171433
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "USD",
+      "window": "full window",
+      "value": -0.096015,
+      "threshold": {
+        "sharpe_floor": -0.112615,
+        "drawdown_cap": 0.181956
+      },
+      "comparator_value": 0.227445,
+      "unit": "sharpe",
+      "n": 4003,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-04",
+        "end": "2020-12-31",
+        "sessions": 4003,
+        "switches": 34,
+        "cost_bps": 5.0,
+        "time_in_market": 0.12340744441668748,
+        "sharpe": -0.09601499204857862,
+        "max_drawdown": 0.17545314733001016,
+        "cagr": 0.0077600778060604725,
+        "volatility": 0.037958140731354034,
+        "sortino": -0.049987201796751875,
+        "calmar": 0.04422877516961567,
+        "buy_hold": {
+          "sharpe": -0.0626147922771343,
+          "max_drawdown": 0.22744502960614976,
+          "cagr": 0.004333159966670053,
+          "volatility": 0.07688402356245976
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "USD",
+      "window": "hold-out",
+      "value": 0.092543,
+      "threshold": {
+        "sharpe_floor": -0.159804,
+        "drawdown_cap": 0.113854
+      },
+      "comparator_value": 0.142318,
+      "unit": "sharpe",
+      "n": 1509,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1509,
+        "switches": 18,
+        "cost_bps": 5.0,
+        "time_in_market": 0.1550695825049702,
+        "sharpe": 0.09254272727906117,
+        "max_drawdown": 0.07166353344150744,
+        "cagr": 0.012042039192295961,
+        "volatility": 0.035044233532070916,
+        "sortino": 0.0616193461362496,
+        "calmar": 0.16803580027385623,
+        "buy_hold": {
+          "sharpe": -0.10980377253663964,
+          "max_drawdown": 0.14231778920845195,
+          "cagr": -0.0006114154454123222,
+          "volatility": 0.068984330776637
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "GOLD",
+      "window": "full window",
+      "value": 0.398625,
+      "threshold": {
+        "sharpe_floor": 0.509695,
+        "drawdown_cap": 0.356769
+      },
+      "comparator_value": 0.445962,
+      "unit": "sharpe",
+      "n": 3932,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-04",
+        "end": "2020-12-31",
+        "sessions": 3932,
+        "switches": 68,
+        "cost_bps": 5.0,
+        "time_in_market": 0.845116988809766,
+        "sharpe": 0.3986251344945808,
+        "max_drawdown": 0.45200486652468874,
+        "cagr": 0.06324935929777875,
+        "volatility": 0.15254968745795777,
+        "sortino": 0.4780443846084171,
+        "calmar": 0.13993070425122078,
+        "buy_hold": {
+          "sharpe": 0.5596948185036829,
+          "max_drawdown": 0.4459615475857843,
+          "cagr": 0.10202061044306121,
+          "volatility": 0.18115546136570124
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "GOLD",
+      "window": "hold-out",
+      "value": 0.51066,
+      "threshold": {
+        "sharpe_floor": 0.531368,
+        "drawdown_cap": 0.15429
+      },
+      "comparator_value": 0.192862,
+      "unit": "sharpe",
+      "n": 1474,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1474,
+        "switches": 12,
+        "cost_bps": 5.0,
+        "time_in_market": 0.9328358208955224,
+        "sharpe": 0.5106601449831137,
+        "max_drawdown": 0.1903735796372773,
+        "cagr": 0.06887719452046004,
+        "volatility": 0.1283388741217403,
+        "sortino": 0.6985281755635229,
+        "calmar": 0.36180017548492377,
+        "buy_hold": {
+          "sharpe": 0.5813684027673476,
+          "max_drawdown": 0.19286213490826143,
+          "cagr": 0.08400887060302908,
+          "volatility": 0.13946831025359915
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "OIL",
+      "window": "full window",
+      "value": 0.231431,
+      "threshold": {
+        "sharpe_floor": 0.165041,
+        "drawdown_cap": 0.749316
+      },
+      "comparator_value": 0.936645,
+      "unit": "sharpe",
+      "n": 3917,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-11",
+        "end": "2020-12-31",
+        "sessions": 3917,
+        "switches": 40,
+        "cost_bps": 5.0,
+        "time_in_market": 0.8200153178452898,
+        "sharpe": 0.2314305327302788,
+        "max_drawdown": 0.7674602369530793,
+        "cagr": 0.038496319050536076,
+        "volatility": 0.2675747875367702,
+        "sortino": 0.30223576335501284,
+        "calmar": 0.05016066917469452,
+        "buy_hold": {
+          "sharpe": 0.21504149147282253,
+          "max_drawdown": 0.9366446682876,
+          "cagr": 0.009763980967121055,
+          "volatility": 0.43354161136907415
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "OIL",
+      "window": "hold-out",
+      "value": -0.218109,
+      "threshold": {
+        "sharpe_floor": 0.196511,
+        "drawdown_cap": 0.715232
+      },
+      "comparator_value": 0.89404,
+      "unit": "sharpe",
+      "n": 1500,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1500,
+        "switches": 35,
+        "cost_bps": 5.0,
+        "time_in_market": 0.6586666666666666,
+        "sharpe": -0.21810922358261817,
+        "max_drawdown": 0.5233449620953436,
+        "cagr": -0.08030754251355143,
+        "volatility": 0.2650988848824606,
+        "sortino": -0.2491680893435292,
+        "calmar": -0.1534504931355791,
+        "buy_hold": {
+          "sharpe": 0.24651094008682634,
+          "max_drawdown": 0.8940397350993375,
+          "cagr": -0.012703452313186259,
+          "volatility": 0.5600847868870472
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "COMMOD",
+      "window": "full window",
+      "value": 0.009251,
+      "threshold": {
+        "sharpe_floor": 0.08266,
+        "drawdown_cap": 0.594907
+      },
+      "comparator_value": 0.743634,
+      "unit": "sharpe",
+      "n": 4005,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-04",
+        "end": "2020-12-31",
+        "sessions": 4005,
+        "switches": 94,
+        "cost_bps": 5.0,
+        "time_in_market": 0.62896379525593,
+        "sharpe": 0.009250796417739486,
+        "max_drawdown": 0.7455975707108125,
+        "cagr": 0.00045195303163092504,
+        "volatility": 0.1618219955116215,
+        "sortino": 0.010249376010950285,
+        "calmar": 0.000606162156885862,
+        "buy_hold": {
+          "sharpe": 0.13266027910602382,
+          "max_drawdown": 0.74363408425771,
+          "cagr": 0.015452718302176427,
+          "volatility": 0.2371479259510822
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "COMMOD",
+      "window": "hold-out",
+      "value": -0.58965,
+      "threshold": {
+        "sharpe_floor": 0.010055,
+        "drawdown_cap": 0.436669
+      },
+      "comparator_value": 0.545836,
+      "unit": "sharpe",
+      "n": 1511,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1511,
+        "switches": 47,
+        "cost_bps": 5.0,
+        "time_in_market": 0.4870946393117141,
+        "sharpe": -0.5896499418718251,
+        "max_drawdown": 0.5662913395780684,
+        "cagr": -0.09197163345648462,
+        "volatility": 0.1580760119135326,
+        "sortino": -0.5437126009886025,
+        "calmar": -0.16241045382225114,
+        "buy_hold": {
+          "sharpe": 0.060055233816809016,
+          "max_drawdown": 0.5458362132381751,
+          "cagr": -0.0034844343360806995,
+          "volatility": 0.230119081535522
+        }
+      }
+    },
+    {
+      "id": "RFS/exp_ret_1m",
+      "criterion": "RFS",
+      "market": "US_EQ",
+      "window": "test",
+      "value": -0.000377,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 51,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": true
+      }
+    },
+    {
+      "id": "RFS/hist_ret_1m_label",
+      "criterion": "RFS",
+      "market": "US_EQ",
+      "window": "test",
+      "value": 0.021551,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 51,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": false
+      }
+    },
+    {
+      "id": "RFS/mean_only",
+      "criterion": "RFS",
+      "market": "US_EQ",
+      "window": "test",
+      "value": -0.051817,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 51,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "RFS/spread_only",
+      "criterion": "RFS",
+      "market": "US_EQ",
+      "window": "test",
+      "value": 0.037518,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 51,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/diebold_mariano",
+      "criterion": "diagnostic",
+      "market": "US_EQ",
+      "window": "test",
+      "value": -0.014489,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "t_statistic_hac",
+      "n": 51,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/label_structure",
+      "criterion": "diagnostic",
+      "market": "US_EQ",
+      "window": "full window",
+      "value": 0.046169,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "ambiguous_share",
+      "n": 4007,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "counts": {
+          "BULL": 1910,
+          "BEAR": 1048,
+          "TURBULENT": 1049
+        },
+        "headline": "exp_ret_1m",
+        "selection": {
+          "rule": "pre_2015",
+          "segment": "selection",
+          "segment_start": "2005-01-01",
+          "segment_end": "2014-12-31",
+          "origins": 2474,
+          "rfs": {
+            "exp_ret_1m": 0.0208883035,
+            "hist_ret_1m_label": -0.0003811427
+          },
+          "test_rfs": {
+            "exp_ret_1m": -0.0092091271,
+            "hist_ret_1m_label": 0.0071794363
+          },
+          "test_origins": 1489,
+          "fallback": null,
+          "chosen": "exp_ret_1m",
+          "alternative": "hist_ret_1m_label",
+          "alternative_would_differ": true
+        }
+      }
+    },
+    {
+      "id": "RFS/exp_ret_1m",
+      "criterion": "RFS",
+      "market": "UST10Y",
+      "window": "test",
+      "value": -0.010316,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 50,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": true
+      }
+    },
+    {
+      "id": "RFS/hist_ret_1m_label",
+      "criterion": "RFS",
+      "market": "UST10Y",
+      "window": "test",
+      "value": 0.00495,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 50,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": false
+      }
+    },
+    {
+      "id": "RFS/mean_only",
+      "criterion": "RFS",
+      "market": "UST10Y",
+      "window": "test",
+      "value": -0.012091,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 50,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "RFS/spread_only",
+      "criterion": "RFS",
+      "market": "UST10Y",
+      "window": "test",
+      "value": 0.005266,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 50,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/diebold_mariano",
+      "criterion": "diagnostic",
+      "market": "UST10Y",
+      "window": "test",
+      "value": -0.853599,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "t_statistic_hac",
+      "n": 50,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/label_structure",
+      "criterion": "diagnostic",
+      "market": "UST10Y",
+      "window": "full window",
+      "value": 0.047703,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "ambiguous_share",
+      "n": 3983,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "counts": {
+          "BULL": 1477,
+          "BEAR": 1671,
+          "TURBULENT": 835
+        },
+        "headline": "exp_ret_1m",
+        "selection": {
+          "rule": "pre_2015",
+          "segment": "selection",
+          "segment_start": "2005-01-01",
+          "segment_end": "2014-12-31",
+          "origins": 2460,
+          "rfs": {
+            "exp_ret_1m": 0.0166968724,
+            "hist_ret_1m_label": -0.0291723396
+          },
+          "test_rfs": {
+            "exp_ret_1m": -0.0115907295,
+            "hist_ret_1m_label": 0.0048731027
+          },
+          "test_origins": 1479,
+          "fallback": null,
+          "chosen": "exp_ret_1m",
+          "alternative": "hist_ret_1m_label",
+          "alternative_would_differ": true
+        }
+      }
+    },
+    {
+      "id": "RFS/exp_ret_1m",
+      "criterion": "RFS",
+      "market": "USD",
+      "window": "test",
+      "value": 0.011496,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 50,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": true
+      }
+    },
+    {
+      "id": "RFS/hist_ret_1m_label",
+      "criterion": "RFS",
+      "market": "USD",
+      "window": "test",
+      "value": 0.016804,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 50,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": false
+      }
+    },
+    {
+      "id": "RFS/mean_only",
+      "criterion": "RFS",
+      "market": "USD",
+      "window": "test",
+      "value": -0.009346,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 50,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "RFS/spread_only",
+      "criterion": "RFS",
+      "market": "USD",
+      "window": "test",
+      "value": 0.024211,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 50,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/diebold_mariano",
+      "criterion": "diagnostic",
+      "market": "USD",
+      "window": "test",
+      "value": 0.517569,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "t_statistic_hac",
+      "n": 50,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/label_structure",
+      "criterion": "diagnostic",
+      "market": "USD",
+      "window": "full window",
+      "value": 0.059675,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "ambiguous_share",
+      "n": 4005,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "counts": {
+          "BULL": 1511,
+          "BEAR": 1651,
+          "TURBULENT": 843
+        },
+        "headline": "exp_ret_1m",
+        "selection": {
+          "rule": "pre_2015",
+          "segment": "selection",
+          "segment_start": "2005-01-01",
+          "segment_end": "2014-12-31",
+          "origins": 2474,
+          "rfs": {
+            "exp_ret_1m": 0.015296259,
+            "hist_ret_1m_label": -0.0148335409
+          },
+          "test_rfs": {
+            "exp_ret_1m": 0.0198618305,
+            "hist_ret_1m_label": 0.0096966903
+          },
+          "test_origins": 1487,
+          "fallback": null,
+          "chosen": "exp_ret_1m",
+          "alternative": "hist_ret_1m_label",
+          "alternative_would_differ": false
+        }
+      }
+    },
+    {
+      "id": "RFS/exp_ret_1m",
+      "criterion": "RFS",
+      "market": "GOLD",
+      "window": "test",
+      "value": -0.008478,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 45,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": true
+      }
+    },
+    {
+      "id": "RFS/hist_ret_1m_label",
+      "criterion": "RFS",
+      "market": "GOLD",
+      "window": "test",
+      "value": -0.017478,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 45,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": false
+      }
+    },
+    {
+      "id": "RFS/mean_only",
+      "criterion": "RFS",
+      "market": "GOLD",
+      "window": "test",
+      "value": -0.015394,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 45,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "RFS/spread_only",
+      "criterion": "RFS",
+      "market": "GOLD",
+      "window": "test",
+      "value": 0.009093,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 45,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/diebold_mariano",
+      "criterion": "diagnostic",
+      "market": "GOLD",
+      "window": "test",
+      "value": -0.311403,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "t_statistic_hac",
+      "n": 45,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/label_structure",
+      "criterion": "diagnostic",
+      "market": "GOLD",
+      "window": "full window",
+      "value": 0.051601,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "ambiguous_share",
+      "n": 3934,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "counts": {
+          "BULL": 1237,
+          "BEAR": 1510,
+          "TURBULENT": 1187
+        },
+        "headline": "exp_ret_1m",
+        "selection": {
+          "rule": "pre_2015",
+          "segment": "selection",
+          "segment_start": "2005-01-01",
+          "segment_end": "2014-12-31",
+          "origins": 2438,
+          "rfs": {
+            "exp_ret_1m": 0.0050732524,
+            "hist_ret_1m_label": -0.0375154254
+          },
+          "test_rfs": {
+            "exp_ret_1m": 0.0159691093,
+            "hist_ret_1m_label": 0.009107216
+          },
+          "test_origins": 1452,
+          "fallback": null,
+          "chosen": "exp_ret_1m",
+          "alternative": "hist_ret_1m_label",
+          "alternative_would_differ": false
+        }
+      }
+    },
+    {
+      "id": "RFS/exp_ret_1m",
+      "criterion": "RFS",
+      "market": "OIL",
+      "window": "test",
+      "value": -0.057236,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 47,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": true
+      }
+    },
+    {
+      "id": "RFS/hist_ret_1m_label",
+      "criterion": "RFS",
+      "market": "OIL",
+      "window": "test",
+      "value": -0.061921,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 47,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": false
+      }
+    },
+    {
+      "id": "RFS/mean_only",
+      "criterion": "RFS",
+      "market": "OIL",
+      "window": "test",
+      "value": -0.036682,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 47,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "RFS/spread_only",
+      "criterion": "RFS",
+      "market": "OIL",
+      "window": "test",
+      "value": -0.026163,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 47,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/diebold_mariano",
+      "criterion": "diagnostic",
+      "market": "OIL",
+      "window": "test",
+      "value": -2.377693,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "t_statistic_hac",
+      "n": 47,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/label_structure",
+      "criterion": "diagnostic",
+      "market": "OIL",
+      "window": "full window",
+      "value": 0.041337,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "ambiguous_share",
+      "n": 3919,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "counts": {
+          "BULL": 1906,
+          "BEAR": 1279,
+          "TURBULENT": 734
+        },
+        "headline": "exp_ret_1m",
+        "selection": {
+          "rule": "pre_2015",
+          "segment": "selection",
+          "segment_start": "2005-01-01",
+          "segment_end": "2014-12-31",
+          "origins": 2397,
+          "rfs": {
+            "exp_ret_1m": 0.0396370334,
+            "hist_ret_1m_label": -0.0164907245
+          },
+          "test_rfs": {
+            "exp_ret_1m": -0.024836569,
+            "hist_ret_1m_label": -0.0278639369
+          },
+          "test_origins": 1478,
+          "fallback": null,
+          "chosen": "exp_ret_1m",
+          "alternative": "hist_ret_1m_label",
+          "alternative_would_differ": false
+        }
+      }
+    },
+    {
+      "id": "RFS/exp_ret_1m",
+      "criterion": "RFS",
+      "market": "COMMOD",
+      "window": "test",
+      "value": -0.010739,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 51,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": true
+      }
+    },
+    {
+      "id": "RFS/hist_ret_1m_label",
+      "criterion": "RFS",
+      "market": "COMMOD",
+      "window": "test",
+      "value": -0.005447,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 51,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "headline": false
+      }
+    },
+    {
+      "id": "RFS/mean_only",
+      "criterion": "RFS",
+      "market": "COMMOD",
+      "window": "test",
+      "value": -0.009144,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 51,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "RFS/spread_only",
+      "criterion": "RFS",
+      "market": "COMMOD",
+      "window": "test",
+      "value": -0.000636,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "rfs",
+      "n": 51,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/diebold_mariano",
+      "criterion": "diagnostic",
+      "market": "COMMOD",
+      "window": "test",
+      "value": -0.552972,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "t_statistic_hac",
+      "n": 51,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/label_structure",
+      "criterion": "diagnostic",
+      "market": "COMMOD",
+      "window": "full window",
+      "value": 0.057649,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "ambiguous_share",
+      "n": 4007,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "counts": {
+          "BULL": 1085,
+          "BEAR": 1791,
+          "TURBULENT": 1131
+        },
+        "headline": "exp_ret_1m",
+        "selection": {
+          "rule": "pre_2015",
+          "segment": "selection",
+          "segment_start": "2005-01-01",
+          "segment_end": "2014-12-31",
+          "origins": 2474,
+          "rfs": {
+            "exp_ret_1m": 0.0062503271,
+            "hist_ret_1m_label": -0.0013182486
+          },
+          "test_rfs": {
+            "exp_ret_1m": -0.0130635528,
+            "hist_ret_1m_label": -0.0047701402
+          },
+          "test_origins": 1489,
+          "fallback": null,
+          "chosen": "exp_ret_1m",
+          "alternative": "hist_ret_1m_label",
+          "alternative_would_differ": true
+        }
+      }
+    },
+    {
+      "id": "diagnostic/delta_rfs_year",
+      "criterion": "diagnostic",
+      "market": null,
+      "window": "2015",
+      "value": -0.058855,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "delta_rfs",
+      "n": 0,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/delta_rfs_year",
+      "criterion": "diagnostic",
+      "market": null,
+      "window": "2016",
+      "value": -0.037496,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "delta_rfs",
+      "n": 0,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/delta_rfs_year",
+      "criterion": "diagnostic",
+      "market": null,
+      "window": "2017",
+      "value": 0.091988,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "delta_rfs",
+      "n": 0,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/delta_rfs_year",
+      "criterion": "diagnostic",
+      "market": null,
+      "window": "2018",
+      "value": 0.002504,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "delta_rfs",
+      "n": 0,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/delta_rfs_year",
+      "criterion": "diagnostic",
+      "market": null,
+      "window": "2019",
+      "value": -0.022657,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "delta_rfs",
+      "n": 0,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "diagnostic/delta_rfs_year",
+      "criterion": "diagnostic",
+      "market": null,
+      "window": "2020",
+      "value": -0.030445,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "delta_rfs",
+      "n": 0,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {}
+    }
+  ],
+  "pbo": {
+    "value": null,
+    "n_comparable": 0,
+    "status": "NOT_ESTIMABLE",
+    "reason": "fewer than the eight comparable trials \u00a72.4 requires; the trial ledger and the PBO screen belong to the evaluation loop, not to this scorecard"
+  },
+  "decision": "REJECT_EFFECT",
+  "reason_codes": [
+    "RATCHET_NOT_APPLICABLE_EPOCH0",
+    "EFFECT_BELOW_DELTA_MIN"
+  ],
+  "review": "NOT_REQUIRED",
+  "champions": {
+    "previous": null,
+    "current": "mark3-hmm-baseline"
+  },
+  "terminal_event_id": null,
+  "artifacts": {
+    "daily_hash": "e25c0ffa2057cebf2adaa5062a00d63f08bc3167cbe0352d74b6372d52a6326c",
+    "labels_hash": "fd096be0da07ebf2e4732e09801543a0009c422065dfb2f01b3b627c1a09104b"
+  },
+  "environment": {
+    "lockfile_hash": "c027dae6f7ed19008e86d4d95873fc225176ae75066b07fd3a9d3eda87a535df",
+    "runtime_s": 5409.2,
+    "python": "3.11.13",
+    "platform": "macOS-15.5-arm64-arm-64bit"
+  },
+  "policy": {
+    "identifier": "v1-epoch0",
+    "version": "1.0",
+    "cutoff": "2020-12-31",
+    "sealed_start": "2021-01-04",
+    "verification_end": "2026-12-11",
+    "evaluation_from": "2005-01-01",
+    "selection_end": "2014-12-31",
+    "segments": {
+      "training": {
+        "name": "training",
+        "start": "2005-01-01",
+        "end": "2014-12-31"
+      },
+      "test": {
+        "name": "test",
+        "start": "2015-01-02",
+        "end": "2020-12-31"
+      },
+      "holdout": {
+        "name": "holdout",
+        "start": "2015-01-02",
+        "end": "2020-12-31"
+      },
+      "selection": {
+        "name": "selection",
+        "start": "2005-01-01",
+        "end": "2014-12-31"
+      }
+    },
+    "markets": [
+      "US_EQ",
+      "UST10Y",
+      "USD",
+      "GOLD",
+      "OIL",
+      "COMMOD"
+    ],
+    "horizons": {
+      "US_EQ": 21,
+      "UST10Y": 21,
+      "USD": 21,
+      "GOLD": 21,
+      "OIL": 21,
+      "COMMOD": 21
+    },
+    "model": {
+      "states": 3,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "max_iter": 100,
+      "tol": 1e-05,
+      "entry_probability": 0.6,
+      "confirm_closes": 3,
+      "ambiguous_below": 0.5,
+      "band_paths": 10000
+    },
+    "model_release": "mr-v0.1.0",
+    "robustness_seeds": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "thresholds": {
+      "episode_share": 0.7,
+      "covid_share": 0.8,
+      "calm_share": 0.8,
+      "changes_per_year": 12.0,
+      "worst_year_changes": 24,
+      "median_regime_days": 15.0,
+      "short_regime_share": 0.1,
+      "seed_agreement": 0.95,
+      "c1_markets": 4,
+      "coverage_low": 0.7,
+      "coverage_high": 0.9,
+      "volatility_ratio": 1.5,
+      "sharpe_margin": 0.05,
+      "drawdown_cut": 0.2,
+      "lookahead_pairs": 50,
+      "minimum_benchmark_windows": 20
+    },
+    "target_lag": 1,
+    "headline_candidates": [
+      "exp_ret_1m",
+      "hist_ret_1m_label"
+    ],
+    "headline_selection": "pre_2015",
+    "costs_bps": {
+      "default": 5.0,
+      "BTC": 20.0,
+      "per_market": {
+        "US_EQ": 5.0,
+        "UST10Y": 5.0,
+        "USD": 5.0,
+        "GOLD": 5.0,
+        "OIL": 5.0,
+        "COMMOD": 5.0
+      }
+    },
+    "bootstrap": {
+      "paths": 10000,
+      "mean_block": 3,
+      "seed": 20260101
+    },
+    "lookahead_seed": 4242,
+    "determinism_repeats": 1,
+    "determinism_markets": [
+      "US_EQ"
+    ],
+    "notes": [
+      "Segments follow eval loop \u00a72.1 and scope spec v0.6 \u00a74: training (development) is the first label through 2014-12-31, test is the judgment window 2015-01-02 through 2020-12-31, and 2021-01-04 onward is sealed verification.",
+      "Headline estimators are selected by RFS on the development segment and frozen (scope \u00a73, answered in v0.6 Q9); evaluating the alternative by judgment-window RFS is reported as a diagnostic but does not set the headline.",
+      "Warm-up (each input's first observation in 2000 to the first five-year fit) is unscored; the first label is 2005-02-02 for all six markets.",
+      "A scorecard run refuses any store holding observations after the cutoff; a separately provisioned pre-cutoff snapshot is required."
+    ]
+  },
+  "criteria": [
+    {
+      "id": "A1",
+      "criterion": "A1",
+      "market": "US_EQ",
+      "window": "2008-09-15 to 2009-03-09",
+      "value": 1.0,
+      "threshold": 0.7,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 121,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "GFC",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 0,
+          "TURBULENT": 121
+        }
+      }
+    },
+    {
+      "id": "A2",
+      "criterion": "A2",
+      "market": "US_EQ",
+      "window": "2020-03-02 to 2020-04-09",
+      "value": 1.0,
+      "threshold": 0.8,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 29,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "reached_by_window_open": true,
+        "case": "COVID",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 0,
+          "TURBULENT": 29
+        }
+      }
+    },
+    {
+      "id": "A3",
+      "criterion": "A3",
+      "market": "US_EQ",
+      "window": "2022-02-01 to 2022-10-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2022 rate shock"
+      }
+    },
+    {
+      "id": "A3",
+      "criterion": "A3",
+      "market": "UST10Y",
+      "window": "2022-02-01 to 2022-10-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": true,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2022 rate shock"
+      }
+    },
+    {
+      "id": "A4",
+      "criterion": "A4",
+      "market": "US_EQ",
+      "window": "2013-01-01 to 2013-12-31",
+      "value": 0.662698,
+      "threshold": 0.8,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 252,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "66.3% of 252 days carried BULL",
+      "detail": {
+        "labels": [
+          "BULL"
+        ],
+        "case": "calm 2013",
+        "label_counts": {
+          "BULL": 167,
+          "BEAR": 85,
+          "TURBULENT": 0
+        }
+      }
+    },
+    {
+      "id": "A4",
+      "criterion": "A4",
+      "market": "US_EQ",
+      "window": "2017-01-01 to 2017-12-31",
+      "value": 1.0,
+      "threshold": 0.8,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 251,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "BULL"
+        ],
+        "case": "calm 2017",
+        "label_counts": {
+          "BULL": 251,
+          "BEAR": 0,
+          "TURBULENT": 0
+        }
+      }
+    },
+    {
+      "id": "A5",
+      "criterion": "A5",
+      "market": "OIL",
+      "window": "2008-07-14 to 2008-12-31",
+      "value": 0.925,
+      "threshold": 0.7,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 120,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2008 collapse",
+        "label_counts": {
+          "BULL": 9,
+          "BEAR": 26,
+          "TURBULENT": 85
+        }
+      }
+    },
+    {
+      "id": "A5",
+      "criterion": "A5",
+      "market": "OIL",
+      "window": "2020-03-06 to 2020-04-30",
+      "value": 1.0,
+      "threshold": 0.7,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 38,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "COVID",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 0,
+          "TURBULENT": 38
+        }
+      }
+    },
+    {
+      "id": "A-R1",
+      "criterion": "A-R1",
+      "market": "GOLD",
+      "window": "2008-10-01 to 2008-10-31",
+      "value": 1.0,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 23,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2008-10",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 0,
+          "TURBULENT": 23
+        }
+      }
+    },
+    {
+      "id": "A-R1",
+      "criterion": "A-R1",
+      "market": "GOLD",
+      "window": "2013-04-01 to 2013-04-30",
+      "value": 0.590909,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 22,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": "59.1% of 22 days carried TURBULENT",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2013-04",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 9,
+          "TURBULENT": 13
+        }
+      }
+    },
+    {
+      "id": "A-R2",
+      "criterion": "A-R2",
+      "market": "USD",
+      "window": "2008-07-01 to 2008-12-31",
+      "value": 0.8125,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 128,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2008 H2",
+        "label_counts": {
+          "BULL": 20,
+          "BEAR": 4,
+          "TURBULENT": 104
+        }
+      }
+    },
+    {
+      "id": "A-R2",
+      "criterion": "A-R2",
+      "market": "USD",
+      "window": "2022-01-01 to 2022-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2022"
+      }
+    },
+    {
+      "id": "A-R3",
+      "criterion": "A-R3",
+      "market": "COMMOD",
+      "window": "2008-07-01 to 2008-12-31",
+      "value": 1.0,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 128,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2008 H2",
+        "label_counts": {
+          "BULL": 0,
+          "BEAR": 0,
+          "TURBULENT": 128
+        }
+      }
+    },
+    {
+      "id": "A-R3",
+      "criterion": "A-R3",
+      "market": "COMMOD",
+      "window": "2014-01-01 to 2015-12-31",
+      "value": 0.668651,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 504,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": "66.9% of 504 days carried BEAR or TURBULENT",
+      "detail": {
+        "labels": [
+          "BEAR",
+          "TURBULENT"
+        ],
+        "case": "2014-15",
+        "label_counts": {
+          "BULL": 167,
+          "BEAR": 208,
+          "TURBULENT": 129
+        }
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "US_EQ",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "UST10Y",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "USD",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "GOLD",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "OIL",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "A-R4",
+      "criterion": "A-R4",
+      "market": "COMMOD",
+      "window": "2025-01-01 to 2025-12-31",
+      "value": null,
+      "threshold": null,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 0,
+      "status": "OUT_OF_WINDOW",
+      "gate": false,
+      "reason": "inside the sealed verification block 2021-01-04 to 2026-12-11; the research harness does not read it",
+      "detail": {
+        "labels": [
+          "TURBULENT"
+        ],
+        "case": "2025 tariff shock"
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "US_EQ",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 5.9712,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 95,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "US_EQ",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 10,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 95,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "US_EQ",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 25.5,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 96,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "US_EQ",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.0208,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 96,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "US_EQ",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 1.0,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 4007,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "UST10Y",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 5.8455,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 93,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "UST10Y",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 9,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 93,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "UST10Y",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 27.0,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 94,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "UST10Y",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.0532,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 94,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "UST10Y",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 1.0,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 3983,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "USD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 7.354,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 117,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "USD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 15,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 117,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "USD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 20.0,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 118,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "USD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.0932,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 118,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "USD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.999501,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 4005,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "GOLD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 6.0969,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 97,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "GOLD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 12,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 97,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "GOLD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 23.5,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 98,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "GOLD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.0408,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 98,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "GOLD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.940264,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 3934,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "agreement on 3934 shared dates",
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "OIL",
+      "window": "2005-02-08 to 2020-12-31",
+      "value": 5.3482,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 85,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "OIL",
+      "window": "2005-02-08 to 2020-12-31",
+      "value": 12,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 85,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "OIL",
+      "window": "2005-02-08 to 2020-12-31",
+      "value": 21.0,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 86,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "OIL",
+      "window": "2005-02-08 to 2020-12-31",
+      "value": 0.0581,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 86,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "OIL",
+      "window": "2005-02-08 to 2020-12-31",
+      "value": 0.981373,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 3919,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "B1",
+      "criterion": "B1",
+      "market": "COMMOD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 7.4797,
+      "threshold": 12.0,
+      "comparator_value": null,
+      "unit": "changes_per_year",
+      "n": 119,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B2",
+      "criterion": "B2",
+      "market": "COMMOD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 15,
+      "threshold": 24,
+      "comparator_value": null,
+      "unit": "changes_in_a_calendar_year",
+      "n": 119,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B3",
+      "criterion": "B3",
+      "market": "COMMOD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 21.0,
+      "threshold": 15.0,
+      "comparator_value": null,
+      "unit": "sessions",
+      "n": 120,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B4",
+      "criterion": "B4",
+      "market": "COMMOD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.0833,
+      "threshold": 0.1,
+      "comparator_value": null,
+      "unit": "share_of_regimes",
+      "n": 120,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "B5",
+      "criterion": "B5",
+      "market": "COMMOD",
+      "window": "2005-02-02 to 2020-12-31",
+      "value": 0.982031,
+      "threshold": 0.95,
+      "comparator_value": null,
+      "unit": "share_of_days",
+      "n": 4007,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "robustness_seeds": [
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "US_EQ",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.118733,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 51,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.1187 on 51 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "US_EQ",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.843137,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 51,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "US_EQ",
+      "window": "judgment",
+      "value": 1.526614,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 40,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 14,
+        "bull_months": 26,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "US_EQ",
+      "window": "full window",
+      "value": 2.027583,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 106,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 39,
+        "bull_months": 67,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "UST10Y",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.015638,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 50,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.0156 on 50 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "UST10Y",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.84,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 50,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "UST10Y",
+      "window": "judgment",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 19,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs at least 10 month-end origins per state; got 4 TURBULENT and 15 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "UST10Y",
+      "window": "full window",
+      "value": 1.455302,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 80,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 31,
+        "bull_months": 49,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "USD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.016859,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 50,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.0169 on 50 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "USD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.82,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 50,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "USD",
+      "window": "judgment",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 21,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs at least 10 month-end origins per state; got 8 TURBULENT and 13 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "USD",
+      "window": "full window",
+      "value": 1.300065,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 81,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 28,
+        "bull_months": 53,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "GOLD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.035905,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 45,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.0359 on 45 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "GOLD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.8,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 45,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "GOLD",
+      "window": "judgment",
+      "value": null,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 19,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs at least 10 month-end origins per state; got 7 TURBULENT and 12 BULL",
+      "detail": {}
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "GOLD",
+      "window": "full window",
+      "value": 1.481789,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 78,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 40,
+        "bull_months": 38,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "OIL",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.071855,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 47,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.0719 on 47 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "OIL",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.829787,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 47,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "OIL",
+      "window": "judgment",
+      "value": 1.73629,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 36,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 15,
+        "bull_months": 21,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "OIL",
+      "window": "full window",
+      "value": 1.950519,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 87,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 23,
+        "bull_months": 64,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1",
+      "criterion": "C1",
+      "market": "COMMOD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": -0.024567,
+      "threshold": 0.0,
+      "comparator_value": null,
+      "unit": "r2_os",
+      "n": 51,
+      "status": "FAIL",
+      "gate": false,
+      "reason": "R2_OS -0.0246 on 51 month-end origins",
+      "detail": {
+        "headline_estimator": "exp_ret_1m",
+        "gates_via": "C1/aggregate"
+      }
+    },
+    {
+      "id": "C2",
+      "criterion": "C2",
+      "market": "COMMOD",
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0.784314,
+      "threshold": [
+        0.7,
+        0.9
+      ],
+      "comparator_value": null,
+      "unit": "share_in_band",
+      "n": 51,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {}
+    },
+    {
+      "id": "C3",
+      "criterion": "C3",
+      "market": "COMMOD",
+      "window": "judgment",
+      "value": 1.082426,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 29,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "TURBULENT/BULL realised volatility 1.08 on 13 vs 16 months",
+      "detail": {
+        "turbulent_months": 13,
+        "bull_months": 16,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C3/full",
+      "criterion": "C3",
+      "market": "COMMOD",
+      "window": "full window",
+      "value": 1.381892,
+      "threshold": 1.5,
+      "comparator_value": null,
+      "unit": "ratio",
+      "n": 78,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "turbulent_months": 43,
+        "bull_months": 35,
+        "measure": "mean annualised RMS of the daily returns inside each target window"
+      }
+    },
+    {
+      "id": "C1/aggregate",
+      "criterion": "C1",
+      "market": null,
+      "window": "hold-out 2015-01-02 to 2020-12-31",
+      "value": 0,
+      "threshold": 4,
+      "comparator_value": false,
+      "unit": "markets_with_positive_r2_os",
+      "n": 6,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "0 of 6 scored markets beat the expanding mean",
+      "detail": {
+        "positive": [],
+        "required": 4,
+        "us_equity_positive": false,
+        "unavailable_markets": []
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "US_EQ",
+      "window": "full window",
+      "value": 0.425741,
+      "threshold": {
+        "sharpe_floor": 0.353291,
+        "drawdown_cap": 0.454203
+      },
+      "comparator_value": 0.567754,
+      "unit": "sharpe",
+      "n": 4005,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-04",
+        "end": "2020-12-31",
+        "sessions": 4005,
+        "switches": 47,
+        "cost_bps": 5.0,
+        "time_in_market": 0.48314606741573035,
+        "sharpe": 0.4257409355015891,
+        "max_drawdown": 0.17957601988101357,
+        "cagr": 0.04514193705813363,
+        "volatility": 0.08353657315362674,
+        "sortino": 0.3631977077387577,
+        "calmar": 0.25138065253949005,
+        "buy_hold": {
+          "sharpe": 0.4032910754370526,
+          "max_drawdown": 0.567753877427729,
+          "cagr": 0.0750088200173904,
+          "volatility": 0.198244040616787
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "US_EQ",
+      "window": "hold-out",
+      "value": 0.344489,
+      "threshold": {
+        "sharpe_floor": 0.531259,
+        "drawdown_cap": 0.2714
+      },
+      "comparator_value": 0.33925,
+      "unit": "sharpe",
+      "n": 1511,
+      "status": "FAIL",
+      "gate": true,
+      "reason": "Sharpe 0.34 vs buy-and-hold 0.58 (margin 0.05)",
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1511,
+        "switches": 18,
+        "cost_bps": 5.0,
+        "time_in_market": 0.7538054268696228,
+        "sharpe": 0.34448868493247525,
+        "max_drawdown": 0.17957601988101368,
+        "cagr": 0.04076404032923309,
+        "volatility": 0.10497178565014857,
+        "sortino": 0.34894704815985556,
+        "calmar": 0.22700158047963848,
+        "buy_hold": {
+          "sharpe": 0.5812591122930857,
+          "max_drawdown": 0.3392496000265327,
+          "cagr": 0.10546553828536132,
+          "volatility": 0.18658471852517297
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "UST10Y",
+      "window": "full window",
+      "value": 0.427796,
+      "threshold": {
+        "sharpe_floor": 0.426306,
+        "drawdown_cap": 0.112374
+      },
+      "comparator_value": 0.140468,
+      "unit": "sharpe",
+      "n": 3981,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-04",
+        "end": "2020-12-31",
+        "sessions": 3981,
+        "switches": 10,
+        "cost_bps": 5.0,
+        "time_in_market": 0.9929665913087165,
+        "sharpe": 0.42779645650817777,
+        "max_drawdown": 0.14046787401099714,
+        "cagr": 0.042344332803596174,
+        "volatility": 0.07525267260835788,
+        "sortino": 0.6553365746756273,
+        "calmar": 0.30145208006978924,
+        "buy_hold": {
+          "sharpe": 0.4763057023948973,
+          "max_drawdown": 0.14046787401099747,
+          "cagr": 0.04631129739487361,
+          "volatility": 0.07562757398349076
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "UST10Y",
+      "window": "hold-out",
+      "value": 0.481752,
+      "threshold": {
+        "sharpe_floor": 0.431752,
+        "drawdown_cap": 0.086023
+      },
+      "comparator_value": 0.107529,
+      "unit": "sharpe",
+      "n": 1501,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1501,
+        "switches": 0,
+        "cost_bps": 5.0,
+        "time_in_market": 1.0,
+        "sharpe": 0.4817515601494669,
+        "max_drawdown": 0.10752894446153693,
+        "cagr": 0.03943262537586434,
+        "volatility": 0.06536502863171433,
+        "sortino": 0.741101864607384,
+        "calmar": 0.3667163810946677,
+        "buy_hold": {
+          "sharpe": 0.4817515601494669,
+          "max_drawdown": 0.10752894446153693,
+          "cagr": 0.03943262537586434,
+          "volatility": 0.06536502863171433
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "USD",
+      "window": "full window",
+      "value": -0.096015,
+      "threshold": {
+        "sharpe_floor": -0.112615,
+        "drawdown_cap": 0.181956
+      },
+      "comparator_value": 0.227445,
+      "unit": "sharpe",
+      "n": 4003,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-04",
+        "end": "2020-12-31",
+        "sessions": 4003,
+        "switches": 34,
+        "cost_bps": 5.0,
+        "time_in_market": 0.12340744441668748,
+        "sharpe": -0.09601499204857862,
+        "max_drawdown": 0.17545314733001016,
+        "cagr": 0.0077600778060604725,
+        "volatility": 0.037958140731354034,
+        "sortino": -0.049987201796751875,
+        "calmar": 0.04422877516961567,
+        "buy_hold": {
+          "sharpe": -0.0626147922771343,
+          "max_drawdown": 0.22744502960614976,
+          "cagr": 0.004333159966670053,
+          "volatility": 0.07688402356245976
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "USD",
+      "window": "hold-out",
+      "value": 0.092543,
+      "threshold": {
+        "sharpe_floor": -0.159804,
+        "drawdown_cap": 0.113854
+      },
+      "comparator_value": 0.142318,
+      "unit": "sharpe",
+      "n": 1509,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1509,
+        "switches": 18,
+        "cost_bps": 5.0,
+        "time_in_market": 0.1550695825049702,
+        "sharpe": 0.09254272727906117,
+        "max_drawdown": 0.07166353344150744,
+        "cagr": 0.012042039192295961,
+        "volatility": 0.035044233532070916,
+        "sortino": 0.0616193461362496,
+        "calmar": 0.16803580027385623,
+        "buy_hold": {
+          "sharpe": -0.10980377253663964,
+          "max_drawdown": 0.14231778920845195,
+          "cagr": -0.0006114154454123222,
+          "volatility": 0.068984330776637
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "GOLD",
+      "window": "full window",
+      "value": 0.398625,
+      "threshold": {
+        "sharpe_floor": 0.509695,
+        "drawdown_cap": 0.356769
+      },
+      "comparator_value": 0.445962,
+      "unit": "sharpe",
+      "n": 3932,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-04",
+        "end": "2020-12-31",
+        "sessions": 3932,
+        "switches": 68,
+        "cost_bps": 5.0,
+        "time_in_market": 0.845116988809766,
+        "sharpe": 0.3986251344945808,
+        "max_drawdown": 0.45200486652468874,
+        "cagr": 0.06324935929777875,
+        "volatility": 0.15254968745795777,
+        "sortino": 0.4780443846084171,
+        "calmar": 0.13993070425122078,
+        "buy_hold": {
+          "sharpe": 0.5596948185036829,
+          "max_drawdown": 0.4459615475857843,
+          "cagr": 0.10202061044306121,
+          "volatility": 0.18115546136570124
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "GOLD",
+      "window": "hold-out",
+      "value": 0.51066,
+      "threshold": {
+        "sharpe_floor": 0.531368,
+        "drawdown_cap": 0.15429
+      },
+      "comparator_value": 0.192862,
+      "unit": "sharpe",
+      "n": 1474,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1474,
+        "switches": 12,
+        "cost_bps": 5.0,
+        "time_in_market": 0.9328358208955224,
+        "sharpe": 0.5106601449831137,
+        "max_drawdown": 0.1903735796372773,
+        "cagr": 0.06887719452046004,
+        "volatility": 0.1283388741217403,
+        "sortino": 0.6985281755635229,
+        "calmar": 0.36180017548492377,
+        "buy_hold": {
+          "sharpe": 0.5813684027673476,
+          "max_drawdown": 0.19286213490826143,
+          "cagr": 0.08400887060302908,
+          "volatility": 0.13946831025359915
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "OIL",
+      "window": "full window",
+      "value": 0.231431,
+      "threshold": {
+        "sharpe_floor": 0.165041,
+        "drawdown_cap": 0.749316
+      },
+      "comparator_value": 0.936645,
+      "unit": "sharpe",
+      "n": 3917,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-11",
+        "end": "2020-12-31",
+        "sessions": 3917,
+        "switches": 40,
+        "cost_bps": 5.0,
+        "time_in_market": 0.8200153178452898,
+        "sharpe": 0.2314305327302788,
+        "max_drawdown": 0.7674602369530793,
+        "cagr": 0.038496319050536076,
+        "volatility": 0.2675747875367702,
+        "sortino": 0.30223576335501284,
+        "calmar": 0.05016066917469452,
+        "buy_hold": {
+          "sharpe": 0.21504149147282253,
+          "max_drawdown": 0.9366446682876,
+          "cagr": 0.009763980967121055,
+          "volatility": 0.43354161136907415
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "OIL",
+      "window": "hold-out",
+      "value": -0.218109,
+      "threshold": {
+        "sharpe_floor": 0.196511,
+        "drawdown_cap": 0.715232
+      },
+      "comparator_value": 0.89404,
+      "unit": "sharpe",
+      "n": 1500,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1500,
+        "switches": 35,
+        "cost_bps": 5.0,
+        "time_in_market": 0.6586666666666666,
+        "sharpe": -0.21810922358261817,
+        "max_drawdown": 0.5233449620953436,
+        "cagr": -0.08030754251355143,
+        "volatility": 0.2650988848824606,
+        "sortino": -0.2491680893435292,
+        "calmar": -0.1534504931355791,
+        "buy_hold": {
+          "sharpe": 0.24651094008682634,
+          "max_drawdown": 0.8940397350993375,
+          "cagr": -0.012703452313186259,
+          "volatility": 0.5600847868870472
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "criterion": "C4",
+      "market": "COMMOD",
+      "window": "full window",
+      "value": 0.009251,
+      "threshold": {
+        "sharpe_floor": 0.08266,
+        "drawdown_cap": 0.594907
+      },
+      "comparator_value": 0.743634,
+      "unit": "sharpe",
+      "n": 4005,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2005-02-04",
+        "end": "2020-12-31",
+        "sessions": 4005,
+        "switches": 94,
+        "cost_bps": 5.0,
+        "time_in_market": 0.62896379525593,
+        "sharpe": 0.009250796417739486,
+        "max_drawdown": 0.7455975707108125,
+        "cagr": 0.00045195303163092504,
+        "volatility": 0.1618219955116215,
+        "sortino": 0.010249376010950285,
+        "calmar": 0.000606162156885862,
+        "buy_hold": {
+          "sharpe": 0.13266027910602382,
+          "max_drawdown": 0.74363408425771,
+          "cagr": 0.015452718302176427,
+          "volatility": 0.2371479259510822
+        }
+      }
+    },
+    {
+      "id": "C4/holdout",
+      "criterion": "C4",
+      "market": "COMMOD",
+      "window": "hold-out",
+      "value": -0.58965,
+      "threshold": {
+        "sharpe_floor": 0.010055,
+        "drawdown_cap": 0.436669
+      },
+      "comparator_value": 0.545836,
+      "unit": "sharpe",
+      "n": 1511,
+      "status": "REPORTED",
+      "gate": false,
+      "reason": null,
+      "detail": {
+        "available": true,
+        "start": "2015-01-02",
+        "end": "2020-12-31",
+        "sessions": 1511,
+        "switches": 47,
+        "cost_bps": 5.0,
+        "time_in_market": 0.4870946393117141,
+        "sharpe": -0.5896499418718251,
+        "max_drawdown": 0.5662913395780684,
+        "cagr": -0.09197163345648462,
+        "volatility": 0.1580760119135326,
+        "sortino": -0.5437126009886025,
+        "calmar": -0.16241045382225114,
+        "buy_hold": {
+          "sharpe": 0.060055233816809016,
+          "max_drawdown": 0.5458362132381751,
+          "cagr": -0.0034844343360806995,
+          "volatility": 0.230119081535522
+        }
+      }
+    },
+    {
+      "id": "D1",
+      "criterion": "D1",
+      "market": null,
+      "window": "20-session live trial",
+      "value": null,
+      "threshold": 1.0,
+      "comparator_value": null,
+      "unit": "share_of_sessions_on_time",
+      "n": 0,
+      "status": "UNAVAILABLE",
+      "gate": true,
+      "reason": "needs a scheduled 20-session live trial against the 19:00 New York deadline; the research harness scores stored history and cannot run it",
+      "detail": {}
+    },
+    {
+      "id": "D2",
+      "criterion": "D2",
+      "market": null,
+      "window": "54 seeded (date, market) pairs",
+      "value": 1.0,
+      "threshold": 1.0,
+      "comparator_value": null,
+      "unit": "share_reproduced",
+      "n": 54,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "requested": 50,
+        "checked": 54,
+        "mismatches": []
+      }
+    },
+    {
+      "id": "D3",
+      "criterion": "D3",
+      "market": null,
+      "window": "full recompute of COMMOD, GOLD, OIL, USD, UST10Y, US_EQ",
+      "value": 6,
+      "threshold": 6,
+      "comparator_value": null,
+      "unit": "identical_artifacts",
+      "n": 6,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "runs": [
+          {
+            "market": "US_EQ",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "71166b7131a512509f3bdaaea192fa24f81edb583946f4277bc074d236cdf78a",
+            "expected_hash": "71166b7131a512509f3bdaaea192fa24f81edb583946f4277bc074d236cdf78a"
+          },
+          {
+            "market": "UST10Y",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "ac1b074ee673e0227e245c038e7482f180894403b61fb23340ff0affb017cee0",
+            "expected_hash": "ac1b074ee673e0227e245c038e7482f180894403b61fb23340ff0affb017cee0"
+          },
+          {
+            "market": "USD",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "cf98711ce430c11b777dc92757e886387b350ae0572556c14879c89184f6406f",
+            "expected_hash": "cf98711ce430c11b777dc92757e886387b350ae0572556c14879c89184f6406f"
+          },
+          {
+            "market": "GOLD",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "642a5df1ede50a7bf0fbccc19b22d570cef1777ce99f351401793763cfb98974",
+            "expected_hash": "642a5df1ede50a7bf0fbccc19b22d570cef1777ce99f351401793763cfb98974"
+          },
+          {
+            "market": "OIL",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "d8f2583ff2e6fa77afd64e55ae2ba72c1228ee81f8c9f6a359a3d9a0479cbefd",
+            "expected_hash": "d8f2583ff2e6fa77afd64e55ae2ba72c1228ee81f8c9f6a359a3d9a0479cbefd"
+          },
+          {
+            "market": "COMMOD",
+            "identical": true,
+            "source": "truncation replay (independent worker)",
+            "full_hash": "cbe54c9f965cd8bda38c9ef4c919d02fddd9177791d9293793fac37145455a23",
+            "expected_hash": "cbe54c9f965cd8bda38c9ef4c919d02fddd9177791d9293793fac37145455a23"
+          }
+        ],
+        "markets_recomputed": [
+          "COMMOD",
+          "GOLD",
+          "OIL",
+          "USD",
+          "UST10Y",
+          "US_EQ"
+        ]
+      }
+    },
+    {
+      "id": "D4",
+      "criterion": "D4",
+      "market": null,
+      "window": "one market's input removed",
+      "value": 1,
+      "threshold": 1,
+      "comparator_value": null,
+      "unit": "withheld_markets",
+      "n": 1,
+      "status": "PASS",
+      "gate": true,
+      "reason": null,
+      "detail": {
+        "drills": {
+          "US_EQ": {
+            "market": "US_EQ",
+            "status": "PASS",
+            "reason": "US_EQ: 5 missing session(s), first 2010-07-07, last 2010-07-13",
+            "sessions_removed": 5,
+            "first_removed": "2010-07-07"
+          }
+        },
+        "other_markets_scored": [
+          "COMMOD",
+          "GOLD",
+          "OIL",
+          "USD",
+          "UST10Y",
+          "US_EQ"
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "verdict": "FAIL",
+    "sections": {
+      "A": {
+        "title": "Episode alignment (gating)",
+        "status": "FAIL",
+        "counts": {
+          "PASS": 5,
+          "FAIL": 1,
+          "UNAVAILABLE": 0,
+          "OUT_OF_WINDOW": 2
+        },
+        "total": 8
+      },
+      "B": {
+        "title": "Stability and turnover",
+        "status": "FAIL",
+        "counts": {
+          "PASS": 29,
+          "FAIL": 1,
+          "UNAVAILABLE": 0,
+          "OUT_OF_WINDOW": 0
+        },
+        "total": 30
+      },
+      "C": {
+        "title": "Return-expectation quality",
+        "status": "FAIL",
+        "counts": {
+          "PASS": 9,
+          "FAIL": 3,
+          "UNAVAILABLE": 3,
+          "OUT_OF_WINDOW": 0
+        },
+        "total": 15
+      },
+      "D": {
+        "title": "Operations",
+        "status": "INCOMPLETE",
+        "counts": {
+          "PASS": 3,
+          "FAIL": 0,
+          "UNAVAILABLE": 1,
+          "OUT_OF_WINDOW": 0
+        },
+        "total": 4
+      }
+    },
+    "criteria_scored": 57,
+    "criteria_passed": 46,
+    "criteria_failed": 5
+  },
+  "coverage": {
+    "snapshot": {
+      "directory": "data/raw/v04-pre2021",
+      "cutoff": "2020-12-31",
+      "manifest_hash": "021e00a808cbf3e5f0d00dad2a3ca542560c3c4c16e62b4ab22e4d8e2b636b7a",
+      "source_hash": "8b16d6fea20a784a46045e5f545822f064707701413820ec0e7e434caef1686f",
+      "series": {
+        "CL=F": {
+          "rows": 5107,
+          "last": "2020-12-31"
+        },
+        "DCOILBRENTEU": {
+          "rows": 4947,
+          "last": "2020-12-31"
+        },
+        "DCOILWTICO": {
+          "rows": 4885,
+          "last": "2020-12-31"
+        },
+        "DGS10": {
+          "rows": 5253,
+          "last": "2020-12-31"
+        },
+        "DTB3": {
+          "rows": 5253,
+          "last": "2020-12-31"
+        },
+        "DTWEXBGS": {
+          "rows": 3724,
+          "last": "2020-12-31"
+        },
+        "DX-Y.NYB": {
+          "rows": 5282,
+          "last": "2020-12-31"
+        },
+        "GC=F": {
+          "rows": 5098,
+          "last": "2020-12-31"
+        },
+        "GLD": {
+          "rows": 4058,
+          "last": "2020-12-31"
+        },
+        "GOLD": {
+          "rows": 5206,
+          "last": "2020-12-31"
+        },
+        "GSG": {
+          "rows": 3638,
+          "last": "2020-12-31"
+        },
+        "IEF": {
+          "rows": 4640,
+          "last": "2020-12-31"
+        },
+        "SP500": {
+          "rows": 1021,
+          "last": "2020-12-31"
+        },
+        "UST10Y_RETURN": {
+          "rows": 5252,
+          "last": "2020-12-31"
+        },
+        "^GSPC": {
+          "rows": 5284,
+          "last": "2020-12-31"
+        },
+        "^SPGSCI": {
+          "rows": 5284,
+          "last": "2020-12-31"
+        }
+      }
+    },
+    "markets": {
+      "COMMOD": {
+        "primary": {
+          "market": "COMMOD",
+          "seed_set": "primary",
+          "status": "SCORED",
+          "reason": null,
+          "records": 4007,
+          "first": "2005-02-02",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "cbe54c9f965cd8bda38c9ef4c919d02fddd9177791d9293793fac37145455a23",
+          "notes": [],
+          "model_version": "mr-v0.1.0+287177b33b97"
+        },
+        "robustness": {
+          "market": "COMMOD",
+          "seed_set": "robustness",
+          "status": "SCORED",
+          "reason": null,
+          "records": 4007,
+          "first": "2005-02-02",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "806b9aecbb262b04863ae489ed82eabf2b6024acb9819c83e903118a9b4faf15",
+          "notes": [],
+          "model_version": "mr-v0.1.0+1c42574120ac"
+        }
+      },
+      "GOLD": {
+        "primary": {
+          "market": "GOLD",
+          "seed_set": "primary",
+          "status": "SCORED",
+          "reason": null,
+          "records": 3934,
+          "first": "2005-02-02",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "642a5df1ede50a7bf0fbccc19b22d570cef1777ce99f351401793763cfb98974",
+          "notes": [
+            "GOLD: 78 of 5284 sessions have no print and are omitted"
+          ],
+          "model_version": "mr-v0.1.0+287177b33b97"
+        },
+        "robustness": {
+          "market": "GOLD",
+          "seed_set": "robustness",
+          "status": "SCORED",
+          "reason": null,
+          "records": 3934,
+          "first": "2005-02-02",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "31102837e34f660ffb8f9588f6246f2fbd3380892a83a008d321ca0263533cb8",
+          "notes": [
+            "GOLD: 78 of 5284 sessions have no print and are omitted"
+          ],
+          "model_version": "mr-v0.1.0+1c42574120ac"
+        }
+      },
+      "OIL": {
+        "primary": {
+          "market": "OIL",
+          "seed_set": "primary",
+          "status": "SCORED",
+          "reason": null,
+          "records": 3919,
+          "first": "2005-02-08",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "d8f2583ff2e6fa77afd64e55ae2ba72c1228ee81f8c9f6a359a3d9a0479cbefd",
+          "notes": [
+            "OIL: 336 of 5280 sessions have no print and are omitted"
+          ],
+          "model_version": "mr-v0.1.0+287177b33b97"
+        },
+        "robustness": {
+          "market": "OIL",
+          "seed_set": "robustness",
+          "status": "SCORED",
+          "reason": null,
+          "records": 3919,
+          "first": "2005-02-08",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "933fa235113088e4d7cafd6ffbd4a5f4c418ce7e7d337ba91bf7409c776a8538",
+          "notes": [
+            "OIL: 336 of 5280 sessions have no print and are omitted"
+          ],
+          "model_version": "mr-v0.1.0+1c42574120ac"
+        }
+      },
+      "USD": {
+        "primary": {
+          "market": "USD",
+          "seed_set": "primary",
+          "status": "SCORED",
+          "reason": null,
+          "records": 4005,
+          "first": "2005-02-02",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "cf98711ce430c11b777dc92757e886387b350ae0572556c14879c89184f6406f",
+          "notes": [],
+          "model_version": "mr-v0.1.0+287177b33b97"
+        },
+        "robustness": {
+          "market": "USD",
+          "seed_set": "robustness",
+          "status": "SCORED",
+          "reason": null,
+          "records": 4005,
+          "first": "2005-02-02",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "bfbda9ca7bd6769e8ddb2330a717d554ec5c4c081e8c2ce58943088c6733a0b6",
+          "notes": [],
+          "model_version": "mr-v0.1.0+1c42574120ac"
+        }
+      },
+      "UST10Y": {
+        "primary": {
+          "market": "UST10Y",
+          "seed_set": "primary",
+          "status": "SCORED",
+          "reason": null,
+          "records": 3983,
+          "first": "2005-02-02",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "ac1b074ee673e0227e245c038e7482f180894403b61fb23340ff0affb017cee0",
+          "notes": [],
+          "model_version": "mr-v0.1.0+287177b33b97"
+        },
+        "robustness": {
+          "market": "UST10Y",
+          "seed_set": "robustness",
+          "status": "SCORED",
+          "reason": null,
+          "records": 3983,
+          "first": "2005-02-02",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "96ace219bb6b0a640a0d44b1c5b1f465fde8d6e5ab2efd810bfc83e2c1c67695",
+          "notes": [],
+          "model_version": "mr-v0.1.0+1c42574120ac"
+        }
+      },
+      "US_EQ": {
+        "primary": {
+          "market": "US_EQ",
+          "seed_set": "primary",
+          "status": "SCORED",
+          "reason": null,
+          "records": 4007,
+          "first": "2005-02-02",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "71166b7131a512509f3bdaaea192fa24f81edb583946f4277bc074d236cdf78a",
+          "notes": [],
+          "model_version": "mr-v0.1.0+287177b33b97"
+        },
+        "robustness": {
+          "market": "US_EQ",
+          "seed_set": "robustness",
+          "status": "SCORED",
+          "reason": null,
+          "records": 4007,
+          "first": "2005-02-02",
+          "last": "2020-12-31",
+          "refits": 191,
+          "artifact_hash": "37d1be4c95c772a0dc38419ac0c9d9d087de4dd9cb53e434d4044231c2d99c9d",
+          "notes": [],
+          "model_version": "mr-v0.1.0+1c42574120ac"
+        }
+      }
+    },
+    "unavailable_markets": []
+  },
+  "segments": {
+    "training": {
+      "US_EQ": {
+        "rfs_headline": 0.04487986452658255,
+        "origins": 88
+      },
+      "UST10Y": {
+        "rfs_headline": 0.004407018827064402,
+        "origins": 87
+      },
+      "USD": {
+        "rfs_headline": 0.0057263028999333665,
+        "origins": 88
+      },
+      "GOLD": {
+        "rfs_headline": 0.0027115590993851413,
+        "origins": 78
+      },
+      "OIL": {
+        "rfs_headline": 0.03533134200470067,
+        "origins": 82
+      },
+      "COMMOD": {
+        "rfs_headline": 0.0061736313085482,
+        "origins": 88
+      }
+    },
+    "selection": {
+      "US_EQ": {
+        "rfs_headline": 0.04487986452658255,
+        "origins": 88
+      },
+      "UST10Y": {
+        "rfs_headline": 0.004407018827064402,
+        "origins": 87
+      },
+      "USD": {
+        "rfs_headline": 0.0057263028999333665,
+        "origins": 88
+      },
+      "GOLD": {
+        "rfs_headline": 0.0027115590993851413,
+        "origins": 78
+      },
+      "OIL": {
+        "rfs_headline": 0.03533134200470067,
+        "origins": 82
+      },
+      "COMMOD": {
+        "rfs_headline": 0.0061736313085482,
+        "origins": 88
+      }
+    },
+    "holdout": {
+      "US_EQ": {
+        "rfs_headline": -0.00037745788884535614,
+        "origins": 51
+      },
+      "UST10Y": {
+        "rfs_headline": -0.010316203780315725,
+        "origins": 50
+      },
+      "USD": {
+        "rfs_headline": 0.011495866242733577,
+        "origins": 50
+      },
+      "GOLD": {
+        "rfs_headline": -0.008477765265707315,
+        "origins": 45
+      },
+      "OIL": {
+        "rfs_headline": -0.05723625867154247,
+        "origins": 47
+      },
+      "COMMOD": {
+        "rfs_headline": -0.01073914267118381,
+        "origins": 51
+      }
+    }
+  },
+  "training_delta_rfs": 0.016538286444369058,
+  "determinism": [],
+  "truncation": [
+    {
+      "market": "US_EQ",
+      "seed_set": "primary",
+      "status": "SCORED",
+      "pairs": [
+        {
+          "market": "US_EQ",
+          "date": "2006-09-22",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "US_EQ",
+          "date": "2007-12-10",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "US_EQ",
+          "date": "2008-11-10",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "US_EQ",
+          "date": "2012-08-15",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "US_EQ",
+          "date": "2015-10-06",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "US_EQ",
+          "date": "2016-06-03",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "US_EQ",
+          "date": "2017-07-10",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "US_EQ",
+          "date": "2018-08-15",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "US_EQ",
+          "date": "2018-09-10",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        }
+      ],
+      "full_hash": "71166b7131a512509f3bdaaea192fa24f81edb583946f4277bc074d236cdf78a",
+      "expected_hash": "71166b7131a512509f3bdaaea192fa24f81edb583946f4277bc074d236cdf78a",
+      "identical": true
+    },
+    {
+      "market": "UST10Y",
+      "seed_set": "primary",
+      "status": "SCORED",
+      "pairs": [
+        {
+          "market": "UST10Y",
+          "date": "2006-09-22",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "UST10Y",
+          "date": "2009-04-14",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "UST10Y",
+          "date": "2009-10-21",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "UST10Y",
+          "date": "2009-12-30",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "UST10Y",
+          "date": "2010-07-22",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "UST10Y",
+          "date": "2013-04-17",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "UST10Y",
+          "date": "2013-10-01",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "UST10Y",
+          "date": "2014-11-20",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "UST10Y",
+          "date": "2017-07-05",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        }
+      ],
+      "full_hash": "ac1b074ee673e0227e245c038e7482f180894403b61fb23340ff0affb017cee0",
+      "expected_hash": "ac1b074ee673e0227e245c038e7482f180894403b61fb23340ff0affb017cee0",
+      "identical": true
+    },
+    {
+      "market": "USD",
+      "seed_set": "primary",
+      "status": "SCORED",
+      "pairs": [
+        {
+          "market": "USD",
+          "date": "2007-03-26",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "USD",
+          "date": "2008-11-26",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "USD",
+          "date": "2010-07-02",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "USD",
+          "date": "2011-02-07",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "USD",
+          "date": "2011-07-12",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "USD",
+          "date": "2012-08-16",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "USD",
+          "date": "2013-09-10",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "USD",
+          "date": "2015-10-13",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "USD",
+          "date": "2019-01-24",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        }
+      ],
+      "full_hash": "cf98711ce430c11b777dc92757e886387b350ae0572556c14879c89184f6406f",
+      "expected_hash": "cf98711ce430c11b777dc92757e886387b350ae0572556c14879c89184f6406f",
+      "identical": true
+    },
+    {
+      "market": "GOLD",
+      "seed_set": "primary",
+      "status": "SCORED",
+      "pairs": [
+        {
+          "market": "GOLD",
+          "date": "2008-02-01",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "GOLD",
+          "date": "2008-05-05",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "GOLD",
+          "date": "2008-05-30",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "GOLD",
+          "date": "2012-06-18",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "GOLD",
+          "date": "2016-02-05",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "GOLD",
+          "date": "2018-05-18",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "GOLD",
+          "date": "2020-06-26",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "GOLD",
+          "date": "2020-09-11",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "GOLD",
+          "date": "2020-11-13",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        }
+      ],
+      "full_hash": "642a5df1ede50a7bf0fbccc19b22d570cef1777ce99f351401793763cfb98974",
+      "expected_hash": "642a5df1ede50a7bf0fbccc19b22d570cef1777ce99f351401793763cfb98974",
+      "identical": true
+    },
+    {
+      "market": "OIL",
+      "seed_set": "primary",
+      "status": "SCORED",
+      "pairs": [
+        {
+          "market": "OIL",
+          "date": "2006-08-09",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "OIL",
+          "date": "2013-01-09",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "OIL",
+          "date": "2014-03-21",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "OIL",
+          "date": "2014-08-28",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "OIL",
+          "date": "2015-08-04",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "OIL",
+          "date": "2018-12-04",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "OIL",
+          "date": "2019-02-25",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "OIL",
+          "date": "2019-07-31",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "OIL",
+          "date": "2020-06-18",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        }
+      ],
+      "full_hash": "d8f2583ff2e6fa77afd64e55ae2ba72c1228ee81f8c9f6a359a3d9a0479cbefd",
+      "expected_hash": "d8f2583ff2e6fa77afd64e55ae2ba72c1228ee81f8c9f6a359a3d9a0479cbefd",
+      "identical": true
+    },
+    {
+      "market": "COMMOD",
+      "seed_set": "primary",
+      "status": "SCORED",
+      "pairs": [
+        {
+          "market": "COMMOD",
+          "date": "2008-03-27",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "COMMOD",
+          "date": "2008-10-27",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "COMMOD",
+          "date": "2009-12-09",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "COMMOD",
+          "date": "2012-02-09",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        },
+        {
+          "market": "COMMOD",
+          "date": "2014-01-28",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "COMMOD",
+          "date": "2017-03-20",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "COMMOD",
+          "date": "2018-10-05",
+          "matches": true,
+          "expected_label": "BEAR",
+          "actual_label": "BEAR",
+          "reason": null
+        },
+        {
+          "market": "COMMOD",
+          "date": "2019-10-08",
+          "matches": true,
+          "expected_label": "TURBULENT",
+          "actual_label": "TURBULENT",
+          "reason": null
+        },
+        {
+          "market": "COMMOD",
+          "date": "2020-10-05",
+          "matches": true,
+          "expected_label": "BULL",
+          "actual_label": "BULL",
+          "reason": null
+        }
+      ],
+      "full_hash": "cbe54c9f965cd8bda38c9ef4c919d02fddd9177791d9293793fac37145455a23",
+      "expected_hash": "cbe54c9f965cd8bda38c9ef4c919d02fddd9177791d9293793fac37145455a23",
+      "identical": true
+    }
+  ],
+  "withholding": {
+    "US_EQ": {
+      "market": "US_EQ",
+      "status": "PASS",
+      "reason": "US_EQ: 5 missing session(s), first 2010-07-07, last 2010-07-13",
+      "sessions_removed": 5,
+      "first_removed": "2010-07-07"
+    }
+  },
+  "headline_estimators": {
+    "US_EQ": {
+      "rule": "pre_2015",
+      "segment": "selection",
+      "segment_start": "2005-01-01",
+      "segment_end": "2014-12-31",
+      "origins": 2474,
+      "rfs": {
+        "exp_ret_1m": 0.0208883035,
+        "hist_ret_1m_label": -0.0003811427
+      },
+      "test_rfs": {
+        "exp_ret_1m": -0.0092091271,
+        "hist_ret_1m_label": 0.0071794363
+      },
+      "test_origins": 1489,
+      "fallback": null,
+      "chosen": "exp_ret_1m",
+      "alternative": "hist_ret_1m_label",
+      "alternative_would_differ": true
+    },
+    "UST10Y": {
+      "rule": "pre_2015",
+      "segment": "selection",
+      "segment_start": "2005-01-01",
+      "segment_end": "2014-12-31",
+      "origins": 2460,
+      "rfs": {
+        "exp_ret_1m": 0.0166968724,
+        "hist_ret_1m_label": -0.0291723396
+      },
+      "test_rfs": {
+        "exp_ret_1m": -0.0115907295,
+        "hist_ret_1m_label": 0.0048731027
+      },
+      "test_origins": 1479,
+      "fallback": null,
+      "chosen": "exp_ret_1m",
+      "alternative": "hist_ret_1m_label",
+      "alternative_would_differ": true
+    },
+    "USD": {
+      "rule": "pre_2015",
+      "segment": "selection",
+      "segment_start": "2005-01-01",
+      "segment_end": "2014-12-31",
+      "origins": 2474,
+      "rfs": {
+        "exp_ret_1m": 0.015296259,
+        "hist_ret_1m_label": -0.0148335409
+      },
+      "test_rfs": {
+        "exp_ret_1m": 0.0198618305,
+        "hist_ret_1m_label": 0.0096966903
+      },
+      "test_origins": 1487,
+      "fallback": null,
+      "chosen": "exp_ret_1m",
+      "alternative": "hist_ret_1m_label",
+      "alternative_would_differ": false
+    },
+    "GOLD": {
+      "rule": "pre_2015",
+      "segment": "selection",
+      "segment_start": "2005-01-01",
+      "segment_end": "2014-12-31",
+      "origins": 2438,
+      "rfs": {
+        "exp_ret_1m": 0.0050732524,
+        "hist_ret_1m_label": -0.0375154254
+      },
+      "test_rfs": {
+        "exp_ret_1m": 0.0159691093,
+        "hist_ret_1m_label": 0.009107216
+      },
+      "test_origins": 1452,
+      "fallback": null,
+      "chosen": "exp_ret_1m",
+      "alternative": "hist_ret_1m_label",
+      "alternative_would_differ": false
+    },
+    "OIL": {
+      "rule": "pre_2015",
+      "segment": "selection",
+      "segment_start": "2005-01-01",
+      "segment_end": "2014-12-31",
+      "origins": 2397,
+      "rfs": {
+        "exp_ret_1m": 0.0396370334,
+        "hist_ret_1m_label": -0.0164907245
+      },
+      "test_rfs": {
+        "exp_ret_1m": -0.024836569,
+        "hist_ret_1m_label": -0.0278639369
+      },
+      "test_origins": 1478,
+      "fallback": null,
+      "chosen": "exp_ret_1m",
+      "alternative": "hist_ret_1m_label",
+      "alternative_would_differ": false
+    },
+    "COMMOD": {
+      "rule": "pre_2015",
+      "segment": "selection",
+      "segment_start": "2005-01-01",
+      "segment_end": "2014-12-31",
+      "origins": 2474,
+      "rfs": {
+        "exp_ret_1m": 0.0062503271,
+        "hist_ret_1m_label": -0.0013182486
+      },
+      "test_rfs": {
+        "exp_ret_1m": -0.0130635528,
+        "hist_ret_1m_label": -0.0047701402
+      },
+      "test_origins": 1489,
+      "fallback": null,
+      "chosen": "exp_ret_1m",
+      "alternative": "hist_ret_1m_label",
+      "alternative_would_differ": true
+    }
+  },
+  "payload_hash": "245d561a41cb5ee56ccc16d2b3f5d4a895ca8c2fb24c0410532165dbbc04eaf6"
+}

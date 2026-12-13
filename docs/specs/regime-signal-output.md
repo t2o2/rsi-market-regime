@@ -35,7 +35,7 @@ An object, not a bare list, so the run's provenance travels with the records:
 | `model_version` | string | `regime.Config.model_version`: code release plus a digest of the frozen thresholds |
 | `records` | array | One record per market that published. Each record's own `as_of_date` is the session it describes, which for a sparse feed such as Brent can trail the run's session (§1 of the scope spec: a date with no print is not filled) |
 | `withheld` | array | `{market, reason}` for every market that was withheld, and the failing check |
-| `notes` | array of strings | Standing caveats: the unvalidated forecast, the missing `BTC`, sparse-feed print counts, and each withheld reason |
+| `notes` | array of strings | Standing caveats: the unvalidated forecast, sparse-feed print counts, and each withheld reason |
 
 A run in which every market is withheld still writes `latest.json`, with `records: []` and the reasons in `withheld`, and exits non-zero. An explicit empty signal is more honest than a file that looks current but is not; a dashboard must read `as_of_date` and `withheld` rather than assume the file is good.
 
@@ -46,7 +46,7 @@ Spec §3's fields, in this order, in both history files and in `latest.json`:
 | Field | Type | Null? | Meaning |
 |---|---|---|---|
 | `as_of_date` | date | no | Trading date the record describes |
-| `market` | string | no | `US_EQ`, `UST10Y`, `USD`, `GOLD`, `OIL`, `COMMOD` (see `BTC` below) |
+| `market` | string | no | `US_EQ`, `UST10Y`, `USD`, `GOLD`, `OIL`, `COMMOD` |
 | `label` | string | no | `BULL`, `BEAR` or `TURBULENT` after the §2 persistence rule |
 | `confidence` | float | no | `p_t(published label)`, in `[0, 1]` |
 | `ambiguous` | bool | no | `confidence < 0.5`. The label is still emitted |
@@ -59,17 +59,13 @@ Spec §3's fields, in this order, in both history files and in `latest.json`:
 | `hist_n_label` | int | no | How many elapsed windows that mean is over; 0 when the estimate is null |
 | `headline_estimator` | string | yes | Which of the two estimates MARK-4 chose. **Unset (`null`) until MARK-4 publishes a report** |
 | `forecast_validated` | bool | no | Whether the headline estimate passed the §4 C1 hold-out test. **`false` until MARK-4 publishes a report** — unvalidated, not rejected |
-| `horizon_days` | int | no | 21 sessions, or 30 for `BTC` |
+| `horizon_days` | int | no | 21 sessions |
 | `close` | float | yes | Reference-series value on `as_of_date`, in that series' own units. Null for `UST10Y`, whose input is a derived daily return rather than a price |
 | `model_version` | string | no | As in `latest.json`; also the row's version in the history |
 | `fit_date` | date | no | Date of the monthly refit whose parameters produced this row |
 | `published_at` | timestamp (UTC) | no | When this row entered the published files. It never changes once the row is out, so a rerun publishes the history's stamp, not the rerun's clock |
 
 `headline_estimator` and `forecast_validated` are the two fields MARK-4 owns. Until it reports, the signal publishes them as null and false and says so in `notes`. It does not pick an estimator on MARK-4's behalf, and it does not claim the estimate failed: no test has been run. MARK-6 must grey the estimate out while `forecast_validated` is false, which is the §3 behaviour for a failed C1 anyway.
-
-### `BTC`
-
-Spec §1 lists seven markets; MARK-2 retired Bitcoin's series and no feed fetches it, so six markets publish and `notes` says why on every run. `BTC` is otherwise fully defined in `regime.py` (30-session window, 365-day annualisation, 30-session horizon, 3-year warm-up) and covered by tests. Restoring it is ingestion work, not a change to this contract.
 
 ## History semantics
 
@@ -135,7 +131,7 @@ There is no queue to drain and no state to repair: the store and the published h
 ## What this contract does not cover
 
 - **Forecast quality.** No §4 C test has been run on either estimator (MARK-4).
-- **`BTC`.** No feed, so no records.
+- **Crypto.** v1 labels six markets; BTC and ETH are out of scope for ingestion and labelling (§1), so nothing crypto is published.
 - **The dashboard.** MARK-6 consumes these files; the output directory has no retention or rotation policy beyond "grow", and a full history at six markets is tens of thousands of rows per model version.
 - **Input vintage.** See `published_at` above.
 - **No writer lock on the output directory.** The store takes `CsvStore.writer_lock`; `market-regime-signal` takes nothing. Two runs on one `--out-dir` race, and although every file is replaced atomically, the last writer decides what `history.csv` holds. Seen on 2026-12-12, when two of my own runs shared a directory. A lock file beside `latest.json` would close it; it is not added here.

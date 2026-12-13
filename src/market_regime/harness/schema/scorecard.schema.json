@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://market-regime.local/schemas/mark4-scorecard.schema.json",
+  "title": "MARK-4 research scorecard",
+  "description": "The trial scorecard of docs/specs/self-improvement-metrics-and-evaluation-loop.md §5, extended with the v1 §4 criteria table that the MARK-4 report renders. Unknown properties are allowed so a scorecard can carry diagnostics without a schema revision; the required set is fixed.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "trial_id",
+    "epoch_id",
+    "hypothesis_id",
+    "source",
+    "family",
+    "policy_hash",
+    "harness_sha",
+    "split",
+    "created_at",
+    "candidate",
+    "comparator",
+    "reference",
+    "data",
+    "primary",
+    "guardrails",
+    "diagnostics",
+    "pbo",
+    "decision",
+    "reason_codes",
+    "review",
+    "champions",
+    "terminal_event_id",
+    "artifacts",
+    "environment"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.2"},
+    "trial_id": {"type": "string", "minLength": 1},
+    "epoch_id": {"type": "string", "minLength": 1},
+    "hypothesis_id": {"type": "string", "minLength": 1},
+    "source": {"type": "string", "minLength": 1},
+    "family": {"type": "string", "minLength": 1},
+    "policy_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "harness_sha": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "harness_release": {"type": "string"},
+    "split": {"enum": ["train", "test"]},
+    "created_at": {"type": "string", "format": "date-time"},
+    "candidate": {"$ref": "#/$defs/model"},
+    "comparator": {"$ref": "#/$defs/model"},
+    "reference": {"$ref": "#/$defs/model"},
+    "data": {
+      "type": "object",
+      "required": ["manifest_hash", "market_windows", "seed"],
+      "properties": {
+        "manifest_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "market_windows": {"type": "array", "items": {"$ref": "#/$defs/window"}},
+        "seed": {"type": "integer"},
+        "snapshot": {"type": "object"}
+      }
+    },
+    "primary": {
+      "type": "object",
+      "required": [
+        "rfs_candidate",
+        "rfs_comparator",
+        "delta_rfs",
+        "lower95",
+        "se_boot",
+        "bootstrap_seed",
+        "z_ref",
+        "n_trials",
+        "z_star",
+        "delta_min",
+        "per_market",
+        "per_year"
+      ],
+      "properties": {
+        "rfs_candidate": {"type": ["number", "null"]},
+        "rfs_comparator": {"type": ["number", "null"]},
+        "delta_rfs": {"type": ["number", "null"]},
+        "lower95": {"type": ["number", "null"]},
+        "lower95_one_sided": {"type": ["number", "null"]},
+        "upper95": {"type": ["number", "null"]},
+        "se_boot": {"type": ["number", "null"]},
+        "bootstrap_seed": {"type": "integer"},
+        "bootstrap_paths": {"type": "integer", "minimum": 1},
+        "bootstrap_mean_block": {"type": "integer", "minimum": 1},
+        "z_ref": {"type": ["number", "null"]},
+        "n_trials": {"type": "integer", "minimum": 0},
+        "z_star": {"type": ["number", "null"]},
+        "delta_min": {"type": "number", "minimum": 0},
+        "per_market": {"type": "object"},
+        "per_year": {"type": "object"},
+        "sample": {"type": "string"},
+        "origins": {"type": "integer", "minimum": 0}
+      }
+    },
+    "guardrails": {"type": "array", "items": {"$ref": "#/$defs/metric"}},
+    "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/metric"}},
+    "pbo": {
+      "type": "object",
+      "required": ["value", "n_comparable", "status"],
+      "properties": {
+        "value": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "n_comparable": {"type": "integer", "minimum": 0},
+        "status": {"enum": ["ESTIMATED", "NOT_ESTIMABLE"]},
+        "reason": {"type": ["string", "null"]}
+      }
+    },
+    "decision": {
+      "enum": [
+        "ACCEPT",
+        "ACCEPT_SIMPLER",
+        "REJECT_GUARDRAIL",
+        "REJECT_EFFECT",
+        "REJECT_SIGNIFICANCE",
+        "REJECT_CONSISTENCY",
+        "INVALID"
+      ]
+    },
+    "reason_codes": {"type": "array", "items": {"type": "string"}},
+    "review": {"enum": ["PENDING", "APPROVED", "INVALID", "NOT_REQUIRED"]},
+    "champions": {
+      "type": "object",
+      "required": ["previous", "current"],
+      "properties": {
+        "previous": {"type": ["string", "null"]},
+        "current": {"type": ["string", "null"]}
+      }
+    },
+    "terminal_event_id": {"type": ["string", "null"]},
+    "artifacts": {
+      "type": "object",
+      "required": ["daily_hash", "labels_hash"],
+      "properties": {
+        "daily_hash": {"type": ["string", "null"]},
+        "labels_hash": {"type": ["string", "null"]}
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": ["lockfile_hash", "runtime_s"],
+      "properties": {
+        "lockfile_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "runtime_s": {"type": "number", "minimum": 0},
+        "python": {"type": "string"},
+        "platform": {"type": "string"}
+      }
+    },
+    "policy": {"type": "object"},
+    "criteria": {"type": "array", "items": {"$ref": "#/$defs/metric"}},
+    "summary": {"type": "object"},
+    "coverage": {"type": "object"},
+    "segments": {"type": "object"},
+    "training_delta_rfs": {"type": ["number", "null"]},
+    "determinism": {"type": "array", "items": {"type": "object"}},
+    "truncation": {"type": "array", "items": {"type": "object"}},
+    "withholding": {"type": "object"},
+    "headline_estimators": {"type": "object"},
+    "sleeves": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {"enum": ["SCORED", "NOT_SCORED"]},
+        "reason": {"type": ["string", "null"]},
+        "method_version": {"type": "string"},
+        "policy_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "scorecard_id": {"type": ["string", "null"]}
+      }
+    },
+    "payload_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "$defs": {
+    "model": {
+      "type": "object",
+      "required": ["id", "artifact_hash", "config_hash"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "artifact_hash": {"type": "string", "minLength": 1},
+        "config_hash": {"type": "string", "minLength": 1}
+      }
+    },
+    "window": {
+      "type": "object",
+      "required": [
+        "market",
+        "origin_start",
+        "origin_end",
+        "target_end",
+        "horizon",
+        "horizon_unit",
+        "eligible_origins",
+        "coverage_exclusions"
+      ],
+      "properties": {
+        "market": {"type": "string", "minLength": 1},
+        "origin_start": {"type": ["string", "null"], "format": "date"},
+        "origin_end": {"type": ["string", "null"], "format": "date"},
+        "target_end": {"type": ["string", "null"], "format": "date"},
+        "horizon": {"type": "integer", "minimum": 1},
+        "horizon_unit": {"enum": ["trading_session", "calendar_day"]},
+        "eligible_origins": {"type": "integer", "minimum": 0},
+        "coverage_exclusions": {"type": "array", "items": {"type": "string"}},
+        "first_label": {"type": ["string", "null"], "format": "date"},
+        "last_label": {"type": ["string", "null"], "format": "date"},
+        "records": {"type": "integer", "minimum": 0},
+        "refits": {"type": ["integer", "null"], "minimum": 0},
+        "headline_estimator": {"type": ["string", "null"]}
+      }
+    },
+    "metric": {
+      "type": "object",
+      "required": ["id", "market", "value", "threshold", "comparator_value", "unit", "n", "status"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "criterion": {"type": "string"},
+        "market": {"type": ["string", "null"]},
+        "window": {"type": ["string", "null"]},
+        "value": {},
+        "threshold": {},
+        "comparator_value": {},
+        "unit": {"type": "string"},
+        "n": {"type": "integer", "minimum": 0},
+        "status": {"enum": ["PASS", "FAIL", "OUT_OF_WINDOW", "UNAVAILABLE", "REPORTED", "INSUFFICIENT_EVIDENCE"]},
+        "gate": {"type": "boolean"},
+        "reason": {"type": ["string", "null"]},
+        "detail": {"type": "object"}
+      }
+    }
+  }
+}

@@ -2,7 +2,7 @@
 
 > Imported from Multica doc `91dccd05-74db-4983-bbb3-d31d99f9612e` (revision 5) on 2026-12-12. This file is now the source of truth.
 
-**Status:** draft for review · **Owner:** Chuan Bai · **Project:** Market Regime v1 · **Version:** 0.6 (2026-12-12)
+**Status:** draft for review · **Owner:** project maintainer · **Project:** Market Regime v1 · **Version:** 0.6 (2026-12-12)
 
 Each later issue builds on this spec: data (MARK-2), classifier (MARK-3), backtest (MARK-4), signal output (MARK-5) and dashboard (MARK-6).
 
@@ -10,15 +10,15 @@ Each later issue builds on this spec: data (MARK-2), classifier (MARK-3), backte
 
 **What changed in 0.5.** MARK-11 adds US equity sectors and style, size and equal-weight sleeves to v1. Their 1-month total-return estimates are conditioned on the published `US_EQ` regime. The seven labelled markets and three states carry forward.
 
-**What changed in 0.4.** Chuan removed Europe and Japan from v1. European and Japanese equities (Euro Stoxx 50, STOXX 600, DAX, CAC 40, FTSE 100, SMI, Nikkei 225, TOPIX) and their government curves (Bund, euro-area 10y, JGB) are dropped from the raw feed library. The ECB EUR-cross feed goes with them; the USD majors (EURUSD, USDJPY and others) stay as FX inputs from Yahoo. Open question 7 is answered: there are no European or Japanese labels, so v1 keeps seven markets.
+**What changed in 0.4.** The owner removed Europe and Japan from v1. European and Japanese equities (Euro Stoxx 50, STOXX 600, DAX, CAC 40, FTSE 100, SMI, Nikkei 225, TOPIX) and their government curves (Bund, euro-area 10y, JGB) are dropped from the raw feed library. The ECB EUR-cross feed goes with them; the USD majors (EURUSD, USDJPY and others) stay as FX inputs from Yahoo. Open question 7 is answered: there are no European or Japanese labels, so v1 keeps seven markets.
 
-**What changed in 0.3.** Chuan asked for a wide range of feeds as raw material: European and Japanese stocks, fed funds, 10y–2y and others. There are three changes:
+**What changed in 0.3.** The owner asked for a wide range of feeds as raw material: European and Japanese stocks, fed funds, 10y–2y and others. There are three changes:
 
 - A **raw feed library** of global equities, non-US rates, US macro indicators, volatility, FX pairs, extra commodities and ETH is ingested as inputs (§1.1, with the full list in the [Raw Feed Catalogue](mention://doc/49e8b598-220b-41b7-bf94-a2305968770b)). The seven labelled markets are unchanged.
-- All data starts in 2000-01, as Chuan set on MARK-2. "Evaluation from" moves to 2005-01 where it was earlier.
+- All data starts in 2000-01, as the owner set on MARK-2. "Evaluation from" moves to 2005-01 where it was earlier.
 - Open question 7 is new.
 
-**What changed from 0.1.** Version 0.2 applies Chuan's answers to the eight open questions:
+**What changed from 0.1.** Version 0.2 applies the owner's answers to the eight open questions:
 
 - the signal is for internal use
 - it covers seven markets
@@ -103,7 +103,7 @@ Besides the six labelled markets, the data layer ingests a wide library of free 
 - single stocks
 - **labels** for non-US equities and individual FX pairs. They are ingested as library inputs (§1.1) but not labelled
 - crypto of any kind (BTC, ETH), neither labelled nor ingested
-- European and Japanese feeds of any kind: equities, government curves and volatility. Removed by Chuan in v0.4 "for now"; they can be added back to the catalogue later. Global aggregates (MSCI World, ACWI) stay, although Europe and Japan are a large share of them
+- European and Japanese feeds of any kind: equities, government curves and volatility. Removed by the owner in v0.4 "for now"; they can be added back to the catalogue later. Global aggregates (MSCI World, ACWI) stay, although Europe and Japan are a large share of them
 - a cross-asset composite regime
 - position sizing and trade advice
 - an HTTP API
@@ -159,13 +159,13 @@ A separate **3-state Gaussian hidden Markov model (HMM)** is fitted to each mark
 
 ## 3. Users, use cases and output
 
-**Audience:** internal only (Chuan and the investment team). That rules out external redistribution, so no S&amp;P, Cboe or vendor redistribution licence is needed.
+**Audience:** internal only (portfolio managers and the investment team). That rules out external redistribution, so no S&amp;P, Cboe or vendor redistribution licence is needed.
 
 
 | User                | Decision                                                                                                                       | What they need most                                                                  |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Chuan / PMs         | Tilt allocation across the six markets toward those with better regime-conditional expected returns; cut risk in `TURBULENT` | Per-market label, confidence, **expected 1-month return with a band**, history chart |
-| Chuan / PMs         | Compare US equity sleeves under the current `US_EQ` regime | Ranked 1-month expected excess returns, bands, sample counts and validation status |
+| Portfolio manager   | Tilt allocation across the six markets toward those with better regime-conditional expected returns; cut risk in `TURBULENT` | Per-market label, confidence, **expected 1-month return with a band**, history chart |
+| Portfolio manager   | Compare US equity sleeves under the current `US_EQ` regime | Ranked 1-month expected excess returns, bands, sample counts and validation status |
 | Systematic research | Regime and expected return as conditioning features                                                                            | Machine-readable, point-in-time, immutable history                                   |
 
 
@@ -358,7 +358,7 @@ All coverage below was checked by direct download on 2026-12-12.
 - **Cross-checks:** every primary series is cross-checked against the independent series in §1. MARK-2 data-quality checks must fail loudly on gaps, staleness, schema drift or a cross-check divergence beyond tolerance.
 - **Fallback if Yahoo breaks:** Norgate Data (about $270–790/yr) or Tiingo (about $50/mo). Either would need a budget decision.
 
-## 6. Open questions for Chuan
+## 6. Open questions for the owner
 
 1. **Horizon:** is a 1-month return expectation right, or do you want 1 week or 3 months, or several horizons?
 2. **Per-market vs cross-asset:** v0.2 labels each of the seven markets separately. Do you also want a single cross-asset "risk-on / risk-off / crisis" headline?
@@ -367,7 +367,7 @@ All coverage below was checked by direct download on 2026-12-12.
 5. **Hosting:** files go to the repo's `output/` directory on the job machine for now. Should they live somewhere shared instead?
 6. **Unvalidated forecasts:** where C1 fails for a market, should the forecast be published greyed out (`forecast_validated = false`, the default here) or suppressed?
 7. ~~**Global labels:** should Europe and Japan get their own label?~~ **Answered in v0.4:** no. Europe and Japan are removed from v1 entirely.
-8. ~~**Sleeve display (MARK-11).** Should numeric but unvalidated sleeve estimates stay visible in grey or be suppressed for PMs?~~ **Answered in v0.6:** Chuan confirmed that numeric but unvalidated sleeve estimates stay visible in grey (§3). They remain in the scorecard for research.
+8. ~~**Sleeve display (MARK-11).** Should numeric but unvalidated sleeve estimates stay visible in grey or be suppressed for portfolio managers?~~ **Answered in v0.6:** The owner confirmed that numeric but unvalidated sleeve estimates stay visible in grey (§3). They remain in the scorecard for research.
 9. ~~**Existing evaluation policy (MARK-7).** Confirm the market-level C1/C4 split reconciliation with MARK-8.~~ **Answered in v0.6:** select on development through 2014-12-31, judge the frozen baseline once on 2015-01-01 through 2020-12-31, and score 2021-01-04 through 2026-12-11 only in sealed verification (§4).
 10. ~~**Existing crypto coverage.** Should v1 include BTC?~~ **Answered in v0.6:** v1 labels six markets (§1). BTC and ETH are out of scope for both ingestion and labelling.
 
@@ -382,4 +382,4 @@ These additions can be filed as follow-ups under the corresponding implementatio
 | MARK-5 | Publish daily sleeve forecasts and regime matrix cells | MARK-11, MARK-9 sleeve inputs and MARK-4 estimator/scorecard contract | Emit §3 files and schema with point-in-time versions and isolated input failures. Test pre-inception and weak support, separate bands on paired samples, and immutability on a later scorecard or source correction. Truncated replay must reproduce all same-date analytical fields, including all three cells, using only the vintages and scorecard then available |
 | MARK-6 | Display ranked sleeves and the regime matrix | MARK-11 and MARK-5 sleeve files | Render the current label, ranked table, matrix and MARK-4 validation status. Test tie sorting, unavailable cells, grey styling for unvalidated values and stale-date suppression |
 
-Include a fixture in which a historically eligible fund is subsequently discontinued, a label is later revised, and an action is published after the simulated run. The replay must keep the historical eligibility and published label and ignore the unavailable action. Exercise leakage and short sample cases with recorded or isolated fixtures. §6 lists the outstanding decisions for Chuan.
+Include a fixture in which a historically eligible fund is subsequently discontinued, a label is later revised, and an action is published after the simulated run. The replay must keep the historical eligibility and published label and ignore the unavailable action. Exercise leakage and short sample cases with recorded or isolated fixtures. §6 lists the outstanding decisions for the owner.

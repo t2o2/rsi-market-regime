@@ -439,3 +439,17 @@ def test_published_close_is_the_close_on_the_record_date(tmp_path):
     # A close from the warm-up tail would be 21 sessions early, so make sure the
     # first record is not simply reading the series start either.
     assert labelled.records[0].close != pytest.approx(float(values[0]))
+
+
+def test_the_universe_is_the_six_daily_markets_of_spec_one():
+    """MARK-16 settled six markets with no crypto and one daily parameter set.
+
+    The window and horizon are 21 sessions, annualisation is 252 and the first
+    fit needs 5 years. This fails if a per-market or crypto branch comes back.
+    """
+    assert [spec.market for spec in regime.MARKETS] == list(regime.MARKET_BY_NAME)
+    assert {spec.window for spec in regime.MARKETS} == {21}
+    assert {spec.annualisation for spec in regime.MARKETS} == {252.0}
+    assert {spec.horizon for spec in regime.MARKETS} == {21}
+    assert {spec.minimum_history_years for spec in regime.MARKETS} == {5}
+    assert not hasattr(regime, "BTC")

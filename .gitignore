@@ -9,6 +9,9 @@ __pycache__/
 # The daily signal's published files (see docs/specs/regime-signal-output.md).
 /output/
 
+# Generated MkDocs site (see mkdocs.yml). Built in CI, never committed.
+/site/
+
 # Generated reports. Commit one only when the issue asks, with `git add -f` (see reports/README.md).
 /reports/*
 !/reports/README.md

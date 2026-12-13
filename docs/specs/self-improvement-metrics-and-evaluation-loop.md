@@ -2,14 +2,14 @@
 
 > Imported from Multica doc `e2a27262-d123-4db3-9247-c4139023e7d2` (revision 14) on 2026-12-12. This file is now the source of truth.
 
-**Status** · draft for review | **Owner** · Chuan Bai | **Issue** · MARK-8 | **Harness** · MARK-4 | **Version** · 0.3 (2026-12-12)
+**Status** · draft for review | **Owner** · project maintainer | **Issue** · MARK-8 | **Harness** · MARK-4 | **Version** · 0.3 (2026-12-12)
 
-The system pre-registers and tests changes to published per-regime return forecasts. A Reviewer agent checks for leakage before the test champion advances. An isolated verifier evaluates each production nominee on a sealed time window. The ledger drives the next research iteration and tracks verified improvement for Chuan.
+The system pre-registers and tests changes to published per-regime return forecasts. A Reviewer agent checks for leakage before the test champion advances. An isolated verifier evaluates each production nominee on a sealed time window. The ledger drives the next research iteration and tracks verified improvement for the owner.
 
 ## 0. Decisions and scope alignment
 
 - **Evaluation** uses three chronological segments. Training is for exploration, test is for candidate selection, and sealed verification gates production promotion. Defaults (MARK-16): training from each market's first label through 2014-12-31, test 2015-01-01 through 2020-12-31, verification from 2021-01-04 (§2.1). Scope v0.6 §4 states the same segments.
-- **Operations** run unattended under a versioned policy. The Reviewer agent checks candidates, and the verifier and deployment service enforce the release gates. Chuan owns policy changes. This supersedes the per-promotion approval and Chuan-only hold-out access in the original MARK-8 description.
+- **Operations** run unattended under a versioned policy. The Reviewer agent checks candidates, and the verifier and deployment service enforce the release gates. The owner sets policy changes. This supersedes the per-promotion approval and owner-only hold-out access in the original MARK-8 description.
 - **Flexible defaults** The initial horizon remains 21 NYSE trading sessions. Split dates, supported horizons, trial budgets, and thresholds are configurable in the evaluation policy and fixed during a run. The first market remains `US_EQ`, with equal weighting as MARK-2 adds eligible markets. The data budget is $0.
 - **Scope alignment (resolved in MARK-16).** Scope v0.6 selects the headline estimator on pre-2015 data (this spec's training segment), judges C1–C4 on 2015-01-01 to 2020-12-31 (this spec's test segment), and leaves 2021-01-04 to 2026-12-11 to sealed verification (§2.5). The v1 verdict is the first test scoring of the frozen epoch-0 baseline. Later test results are selection evidence.
 
@@ -45,7 +45,7 @@ RFS scores **exactly what users read** on each record: the headline estimate and
 
 **Why this objective:**
 
-1. **It is Chuan's "per-regime return forecast", scored as published.** Optimising a forecast the dashboard doesn't show would be a design hole.
+1. **It is the owner's "per-regime return forecast", scored as published.** Optimising a forecast the dashboard doesn't show would be a design hole.
 2. **CRPS is strictly proper.** It rewards an accurate point estimate (what C1's R²\_OS measures) and an honest band (what C2's coverage measures) in a single number. A forecast cannot game it by misstating its distribution.
 3. **It uses every scored day.** Max drawdown is set by two or three episodes; optimising it would fit 2008 and 2020.
 4. **It works for any market**, and the paired daily differences make the test statistic straightforward (§2.4).
@@ -115,7 +115,7 @@ Guardrails are evaluated per loop market on the windows listed below. Verificati
 
 The v1 split applies to all six markets. The testing loader cuts off all raw series at 2020-12-31. Market boundaries use the first and last eligible sessions on the NYSE calendar, so the first test session is 2015-01-02. Research scores, reports and logs stop at 2020-12-31. 'Full window' means first label through 2020-12-31. **ASSUMPTION** Require 252 eligible forecast origins in each applicable historical segment as an initial coverage floor. Short-history markets can produce diagnostics before entering the aggregate comparison. Register and report coverage exclusions before candidate scoring.
 
-Pre-register the universe, source manifests, horizon, segment boundaries, coverage floors, gates, budgets and harness version in the evaluation policy. Validate the boundaries per calendar and score each pair on the same policy. Archive previous results with their policy hash. Changes require Chuan's approval outside routine runs. A horizon change also updates target construction, purging, coverage and horizon-dependent success criteria before use. A finalized verification block stays spent under future policies.
+Pre-register the universe, source manifests, horizon, segment boundaries, coverage floors, gates, budgets and harness version in the evaluation policy. Validate the boundaries per calendar and score each pair on the same policy. Archive previous results with their policy hash. Changes require the owner's approval outside routine runs. A horizon change also updates target construction, purging, coverage and horizon-dependent success criteria before use. A finalized verification block stays spent under future policies.
 
 ### 2.2 Walk-forward and boundary purging
 
@@ -181,7 +181,7 @@ The PBO limits and δ\_min are **ASSUMPTION** pending baseline measurement. Test
 - Only an isolated verifier service account reads verification data. It executes reviewed artifacts offline with read-only, as-of inputs and fixed output fields. It provides the candidate no credentials, persistent writable storage or access to research outputs. The research ledger and prompts omit verification outcomes, metrics and rows. Public historical events may already be known to proposers. Forward blocks score timestamped shadow forecasts.
 - **ASSUMPTION** The first verification opportunity uses the historical block once. Schedule later opportunities in successive, disjoint blocks of 504 US\_EQ sessions. Freeze the block, policy and candidate/comparator hashes before the first forecast origin. If there is no eligible nominee at the cutoff, skip that opportunity. Store shadow forecasts at generation and score after the included targets mature. Apply the same time interval on each eligible market's calendar.
 - Reserve one candidate–comparator pair per block in a durable transaction. Interrupted executions may retry the identical pair, snapshot and policy under the same reservation. Finalize a block once. Failure, insufficient coverage or a failed gate leaves the incumbent active. The next nomination uses a new block.
-- The verifier sends a signed decision to deployment and writes a restricted audit report for Chuan. The research loop advances its own test champion from test results. Repeated adaptive decisions on the same hold-out can compromise inference even when the rows stay hidden. [Dwork et al., The Reusable Holdout](https://pubmed.ncbi.nlm.nih.gov/26250683/)
+- The verifier sends a signed decision to deployment and writes a restricted audit report for the owner. The research loop advances its own test champion from test results. Repeated adaptive decisions on the same hold-out can compromise inference even when the rows stay hidden. [Dwork et al., The Reusable Holdout](https://pubmed.ncbi.nlm.nih.gov/26250683/)
 
 ## 3. Acceptance rule (mechanical; no override)
 
@@ -243,7 +243,7 @@ Nominate the current reviewer-approved test champion at the scheduled cutoff if 
 | 7. Monitor            | Release monitor                 | Report release health and rollback automatically on the defined operational trigger.                                                                                                                                     |
 
 
-The next hypothesis uses test-only evidence such as poor regime-specific forecast skill and the outcomes of prior hypothesis families. Chuan's read-only progress report includes verification and release outcomes. Separate access keeps those outcomes out of proposer context. Candidate code cannot modify evaluation policy, metrics, thresholds, splits or ledger history.
+The next hypothesis uses test-only evidence such as poor regime-specific forecast skill and the outcomes of prior hypothesis families. The owner's read-only progress report includes verification and release outcomes. Separate access keeps those outcomes out of proposer context. Candidate code cannot modify evaluation policy, metrics, thresholds, splits or ledger history.
 
 Each iteration records the hypothesis, code and policy hashes, tested variants, paired scores, verdicts, reviewer outcome, runtime and cost. **ASSUMPTION** Keep the training/test ledger on the dedicated append-only `ledger` branch and keep verification results in a separately permissioned store. Orchestration subscribes to terminal ledger events, with a durable Multica wakeup as one possible implementation. MARK-4 outputs the event contract. Wiring the workers, credentials, scheduler and release monitor is a proposed implementation follow-up.
 
@@ -341,7 +341,7 @@ Render one chronological row per completed iteration even when a candidate is re
 
 The v1 report shows improvement only when scores support it. Test champion gains are selection evidence. A positive lower bound on a sealed block is verification evidence for that pair and period. Compare production releases on their paired block results because absolute scores can move with market conditions.
 
-## 7. Questions for Chuan
+## 7. Questions for the owner
 
 - **MARK-7 alignment.** **Answered (MARK-16):** no. Selection uses training (pre-2015), C1 and C4 are judged on test (2015–2020), and verification starts on 2021-01-04.
 - **Rollout ownership.** Who owns the unattended orchestration and release wiring once MARK-4 ships the event and verifier contracts? The research and one-command harness deliverables can proceed.
