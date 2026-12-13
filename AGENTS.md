@@ -1,6 +1,6 @@
 # Working rules for agents (and humans)
 
-The GitHub repository `https://github.com/t2o2/rsi-market-regime` is the single home for all Market Regime work: code, specs, design notes and reports. Multica issues track ownership and status; they are not where the work is stored. Chuan's Mac copy is not where work happens; it only follows `main` with `git pull`.
+The GitHub repository `https://github.com/t2o2/rsi-market-regime` is the single home for all Market Regime work: code, specs, design notes and reports. Multica issues track ownership and status; they are not where the work is stored. The project owner's Mac copy is not where work happens; it only follows `main` with `git pull`.
 
 ## Where things go
 | What | Where |
@@ -22,8 +22,8 @@ The files in `docs/specs/` are the source of truth. If a Multica doc and a file 
 - Never rebase, amend or reset a pushed branch, and never force-push. To pick up newer `main`, or another branch's tip, merge it: `git fetch origin`, then `git merge origin/main` (or `git merge <sha>`).
 
 ## Data
-- Data is not in the repo and is never committed: `data/` is gitignored. Download it from the public sources the code uses, into a local `data/` directory, for example `uv run market-regime-ingest backfill --data-dir data/raw/v03`. The cloud runner has none of Chuan's local files.
-- The gold export `data/FX_IDC_XAUUSD, 1D.csv` is downloaded by hand from a charting platform and only Chuan has it. It is unavailable on the cloud runner. If an issue needs it (or any other data only Chuan has), say so on the issue and set the issue to `blocked`. Never substitute another series, skip the input silently, or point at a path on Chuan's Mac.
+- Data is not in the repo and is never committed: `data/` is gitignored. Download it from the public sources the code uses, into a local `data/` directory, for example `uv run market-regime-ingest backfill --data-dir data/raw/v03`. The cloud runner has none of the project owner's local files.
+- The gold export `data/FX_IDC_XAUUSD, 1D.csv` is downloaded by hand from a charting platform and only the project owner has it. It is unavailable on the cloud runner. If an issue needs it (or any other data only the project owner has), say so on the issue and set the issue to `blocked`. Never substitute another series, skip the input silently, or point at a path on the project owner's Mac.
 
 ## The repo is public
 Everything pushed is public at once. Never commit outcomes, statistics, price levels or spot checks from the sealed verification window 2021-01-04 to 2026-12-11, in code, tests, fixtures, reports or docs. Test data after 2020-12-31 must be synthetic. Never commit data files, secrets or a token.
@@ -67,14 +67,14 @@ The project workflow "Market Regime: review and auto-merge" drives the handoffs:
 | `todo` | Ready. The assignee's run starts. Rework also comes back here, assigned to the author. |
 | `in_progress` | The assignee is working. |
 | `in_review` | Handed off. The Reviewer's run starts automatically. |
-| `blocked` | Waiting on Chuan: a decision, or data only he has (for example the gold export). The comment says what is needed. |
+| `blocked` | Waiting on the project owner: a decision, or data only the project owner has (for example the gold export). The comment says what is needed. |
 | `done` | Set by the Reviewer after it fast-forwards `main`. |
 | `cancelled` | — |
 
 - **Handing off for review:** `git fetch origin`, then `git merge origin/main` (never rebase), and check that `git merge-base --is-ancestor origin/main HEAD` succeeds. Run `uv run pytest -q`. Push the branch to `agent/<agent>/<issue>` and check `git ls-remote` against `HEAD`. Comment with the branch, the tip SHA and the test summary line, then move the issue to `in_review`. Don't mention the Reviewer: the status change already starts its run.
-- **Reviewer:** tests the branch tip. If it passes, fast-forwards `main` on GitHub by pushing the tip to `refs/heads/main` (never force), deletes `agent/<agent>/<issue>` on GitHub and sets the issue to `done`. Chuan's Mac copy follows with `git pull`. Otherwise the Reviewer comments what must change and sends the issue back to the author in `todo`.
+- **Reviewer:** tests the branch tip. If it passes, fast-forwards `main` on GitHub by pushing the tip to `refs/heads/main` (never force), deletes `agent/<agent>/<issue>` on GitHub and sets the issue to `done`. The project owner's Mac copy follows with `git pull`. Otherwise the Reviewer comments what must change and sends the issue back to the author in `todo`.
 - **Quant Researcher → Engineer:** commit the design note on your branch, push it, comment with the branch and tip SHA, and reassign the issue to the Engineer in `todo`. The Engineer starts by merging that tip.
-- Only the Reviewer sets `done`. To reach Chuan, for example when `blocked`, copy `[@Chuan Bai](mention://member/68846771-2713-4afe-8aad-29cfa00ab21b)` into the comment without the backticks: inside backticks or a code block it doesn't fire.
+- Only the Reviewer sets `done`. To reach the project owner, for example when `blocked`, mention the project owner as your instructions describe.
 
 Agent ids for `multica issue assign <issue> --to-id <id>`: Quant Researcher `e93aae58-c42d-466d-9209-012288c77569`, Engineer `81987f24-e3e1-4f13-9834-476b21633b06`, Reviewer `cfcd79cc-9222-4580-823d-206b9462e49e`.
 

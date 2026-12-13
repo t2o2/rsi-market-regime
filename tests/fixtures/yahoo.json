@@ -6,113 +6,35 @@
           "currency": "USD",
           "symbol": "^GSPC",
           "exchangeName": "SNP",
-          "isCMEFuture": false,
           "fullExchangeName": "SNP",
           "instrumentType": "INDEX",
-          "firstTradeDate": -1325583000,
-          "regularMarketTime": 1797025192,
-          "hasPrePostMarketData": false,
-          "gmtoffset": -18000,
-          "timezone": "EST",
           "exchangeTimezoneName": "America/New_York",
-          "regularMarketPrice": 7066.17,
-          "regularMarketChangePercent": 0.278,
-          "fulldayPrice": 7066.17,
-          "fulldayChange": 19.6,
-          "fulldayChangePercent": 0.278,
-          "fiftyTwoWeekHigh": 7844.52,
-          "fiftyTwoWeekLow": 6316.91,
-          "regularMarketDayHigh": 7124.74,
-          "regularMarketDayLow": 7029.13,
-          "regularMarketVolume": 3638493000,
-          "longName": "S&P 500",
-          "shortName": "S&P 500",
-          "chartPreviousClose": 353.4,
-          "priceHint": 2,
-          "currentTradingPeriod": {
-            "pre": {
-              "timezone": "EST",
-              "start": 1796979600,
-              "end": 1796999400,
-              "gmtoffset": -18000
-            },
-            "regular": {
-              "timezone": "EST",
-              "start": 1796999400,
-              "end": 1797022800,
-              "gmtoffset": -18000
-            },
-            "post": {
-              "timezone": "EST",
-              "start": 1797022800,
-              "end": 1797037200,
-              "gmtoffset": -18000
-            }
-          },
-          "dataGranularity": "1d",
-          "range": "",
-          "validRanges": [
-            "1d",
-            "5d",
-            "1mo",
-            "3mo",
-            "6mo",
-            "1y",
-            "2y",
-            "5y",
-            "10y",
-            "ytd",
-            "max"
-          ]
+          "dataGranularity": "1d"
         },
         "timestamp": [
-          1704205800,
-          1704292200,
-          1704378600,
-          1704465000
+          1578407400,
+          1578493800,
+          1578580200,
+          1578666600
         ],
         "indicators": {
           "quote": [
             {
-              "open": [
-                4745.2001953125,
-                4725.06982421875,
-                4697.419921875,
-                4690.56982421875
-              ],
-              "high": [
-                4754.330078125,
-                4729.2900390625,
-                4726.77978515625,
-                4721.490234375
-              ],
-              "volume": [
-                3743050000,
-                3950760000,
-                3715480000,
-                3844370000
-              ],
-              "low": [
-                4722.669921875,
-                4699.7099609375,
-                4687.52978515625,
-                4682.10986328125
-              ],
               "close": [
-                4742.830078125,
-                4704.81005859375,
-                4688.68017578125,
-                4697.240234375
+                3250.5,
+                3245.25,
+                3258.75,
+                3262.5
               ]
             }
           ],
           "adjclose": [
             {
               "adjclose": [
-                4742.830078125,
-                4704.81005859375,
-                4688.68017578125,
-                4697.240234375
+                3250.5,
+                3245.25,
+                3258.75,
+                3262.5
               ]
             }
           ]

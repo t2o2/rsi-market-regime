@@ -795,8 +795,10 @@ def test_the_report_lists_the_sleeves_and_their_lifecycle_status():
 def test_total_return_refuses_a_missing_endpoint():
     closes = {date(2020, 12, 30): Decimal("100"), date(2020, 12, 31): Decimal("101")}
     assert total_return(closes, date(2020, 12, 30), date(2020, 12, 31)) == Decimal("0.01")
-    with pytest.raises(DataError, match="2021-01-04"):
-        total_return(closes, date(2020, 12, 30), date(2021, 1, 4))
+    # A missing endpoint is a data error, never a skipped window. The missing date is a
+    # real NYSE session that the fixture does not quote, so no post-2020 data appears here.
+    with pytest.raises(DataError, match="2020-12-24"):
+        total_return(closes, date(2020, 12, 30), date(2020, 12, 24))
 
 
 def test_the_action_tolerance_is_tighter_than_a_missed_dividend():
