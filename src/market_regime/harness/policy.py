@@ -29,16 +29,32 @@ from types import MappingProxyType
 from typing import Mapping
 
 from .. import hmm
-from ..regime import BTC, DEFAULT_CONFIG, MARKET_BY_NAME, Config, MarketSpec
-from ..sources import DataError
+from ..features import Metric
+from ..regime import DEFAULT_CONFIG, MARKET_BY_NAME, Config, MarketSpec
+from ..sources import DataError, Series
 
 # Bumped when the harness's own scoring definitions change, so old scorecards
 # can be told apart from new ones even under the same policy digest.
 HARNESS_RELEASE = "mr-harness-v1.0"
 
-# The classifier still defines a `BTC` spec, but v1 labels six markets and no
-# crypto (scope v0.6 §1), so the harness only ever sees `MARKET_BY_NAME`.
-SPECS: dict[str, MarketSpec] = {**MARKET_BY_NAME, BTC.market: BTC}
+# v1 labels six markets and no crypto (scope v0.6 §1, MARK-16), and the
+# classifier no longer defines a `BTC` spec, so the scored universe is
+# `MARKET_BY_NAME` alone. The retired specification stays here only so a policy
+# or scorecard that still names `BTC` — the published MARK-4 scorecard's
+# `costs_bps` block does — remains readable, and so `Policy.as_dict()` keeps the
+# digest the committed artifacts were produced under.
+RETIRED_BTC = MarketSpec(
+    market="BTC",
+    series=Series.BTC,
+    calendar_series=Series.BTC,
+    metric=Metric.PRICE,
+    window=30,
+    annualisation=365.0,
+    horizon=30,
+    minimum_history_years=3,
+)
+
+SPECS: dict[str, MarketSpec] = {**MARKET_BY_NAME, RETIRED_BTC.market: RETIRED_BTC}
 
 
 @dataclass(frozen=True)

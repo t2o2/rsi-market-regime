@@ -1,7 +1,9 @@
 """Unit tests for the pinned evaluation policy."""
 
+import json
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -35,6 +37,19 @@ def test_default_policy_covers_the_ingested_universe():
     assert policy.horizon("BTC") == 30
     assert policy.cost_bps_for("US_EQ") == 5.0
     assert policy.cost_bps_for("BTC") == 20.0
+
+
+def test_the_committed_mark_4_scorecard_was_scored_under_this_policy():
+    """The published artifact must not drift from the code that ships.
+
+    ``scorecard.json`` records the policy digest it was produced under. If a
+    merge or a later edit changes the policy's definitions — as dropping the
+    retired `BTC` specification without care would — this fails instead of
+    leaving a committed report that no run of this harness could reproduce.
+    """
+    root = Path(__file__).resolve().parents[1]
+    stored = json.loads((root / "reports" / "mark-4" / "scorecard.json").read_text(encoding="utf-8"))
+    assert stored["policy_hash"] == Policy().digest()
 
 
 def test_default_thresholds_match_the_scope_spec():
