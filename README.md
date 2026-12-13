@@ -194,11 +194,13 @@ uv run market-regime-signal --data-dir data/raw/v04 --out-dir output \
 uv run market-regime-signal --data-dir data/raw/v04 --out-dir output --no-sleeves
 ```
 
-`scripts/daily-signal.sh` is what the schedule runs: it ingests, then publishes,
-and still attempts the publisher when ingestion failed, so a broken feed cannot
-stop the healthy markets. The **Daily regime signal** autopilot runs it every day
-at 20:30 New York; a missed day or week is picked up by the next run, which
-appends the sessions it has not published.
+`scripts/daily-signal.sh` is what a local schedule runs: it ingests, then
+publishes, and still attempts the publisher when ingestion failed, so a broken
+feed cannot stop the healthy markets. `.github/workflows/daily.yml` runs the
+same two commands on every NYSE trading evening and publishes no page yet
+(MARK-25); the **Daily regime signal** autopilot is paused. A missed day or week
+is picked up by the next run, which appends the sessions it has not published.
+The Actions run history is the live trial's record.
 
 Three rules decide what a run writes. Published history is never edited in place,
 so rerunning a session is a byte-for-byte no-op. A recompute that would change a

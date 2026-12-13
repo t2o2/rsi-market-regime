@@ -15,10 +15,12 @@ uv run market-regime-dashboard --out-dir output
 # then open output/dashboard.html
 ```
 
-The daily wrapper runs it as its last step, so a normal night leaves a current
-page beside the current files. It reads `latest.json`, `history.csv` and the
-scorecard (below) and writes `dashboard.html`; it reads no store and fits no
-model, so it takes seconds. `--as-of YYYY-MM-DD` renders an earlier published
+The daily wrapper runs it as its last step, so a normal local night leaves a
+current page beside the current files. The scheduled job of Stage A (MARK-25)
+runs the wrapper's ingest and publish steps only and renders no page: the page
+arrives with Stage B (MARK-26), once verification is complete. The dashboard
+command reads `latest.json`, `history.csv` and the scorecard (below) and writes
+`dashboard.html`; it reads no store and fits no model, so it takes seconds. `--as-of YYYY-MM-DD` renders an earlier published
 session from the same history, which is how a past view can be rehearsed;
 `--lock-timeout` bounds the wait for the publisher's lock.
 
