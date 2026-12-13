@@ -103,18 +103,20 @@ A nightly run used to refit every month of every market and re-simulate every ba
 - **Fitted months** (`output/.models/<model_version>/<market>.npz`). A monthly model is reused only when its fit date matches *and* the hash of its training prefix is identical, so a cached model is exactly the model a fresh fit would produce. A revised input changes the hash, misses the cache and refits the months it touches. The directory is scoped by `model_version`, so a code or threshold change starts a fresh cache instead of mixing versions.
 - **Published bands.** A band is ten thousand simulated paths and it is fixed when the row is published: the history is immutable, so re-simulating it can only reproduce it. A row that is already out keeps its band; only rows being published for the first time are simulated.
 
-Everything else is still recomputed in full on every run — the forward filter, the labels, both expectations, and the comparison of every row against what is published. That is what keeps a revised input visible. It is not free — it is the ~7 s per market that remains in the nightlies below — but it does not grow with the length of the run's gap.
+Everything else is still recomputed in full on every run — the forward filter, the labels, both expectations, and the comparison of every row against what is published. That is what keeps a revised input visible. It is not free — it is the ~6 s per market that remains in the nightlies below — but it does not grow with the length of the run's gap.
 
-Measured on the v04 store (6 756 sessions, `mr-v0.1.0+287177b33b97`; the machine was running another agent's backtest during these, so they are pessimistic):
+Measured on a store rebuilt from the public sources on the runner — six markets, 2000-01-03 to 2026-12-11, gold continued on the futures feed from its 2020-12-31 seam because the owner's spot export lives only in his checkout — with one writer on the output directory and no other job on the machine (`mr-v0.1.0+287177b33b97`):
 
 | Run | Wall time |
 |---|---|
-| Nightly, nothing new, 2 markets (14 s of it is the fixed per-market work) | 14 s |
-| Nightly after a 5.5-month gap, 2 markets: 12 refits, 226 rows | 42 s |
-| One-off full backfill, 2 markets to 2026-06-30: 526 refits, 10 656 rows | 14 m 25 s |
-| One-off full backfill, 6 markets to 2026-09-30: 1 578 refits, 32 435 rows | 28 m 41 s |
+| Cold publication, 6 markets, the whole history to 2026-11-27: 32 616 rows | 28 m 10 s |
+| Nightly through `scripts/daily-signal.sh` after a two-week gap: 10 sessions × 6 markets, 60 rows | 73 s |
+| Nightly through `scripts/daily-signal.sh`, nothing new | 52 s |
+| The publisher inside those two nightlies: nothing new / the 10-session catch-up | 36 s / 56 s |
 
-The fixed work is per market, not per row, so six markets at the nightly cadence are under a minute. The backfill is dominated by the 263 refits per market; it is one-off, it is the only part of this that takes tens of minutes, and it publishes each market as that market finishes, so an interrupted run keeps what it completed.
+An earlier measurement of the same shape, taken while another agent's backtest shared the machine, gave 28 m 41 s for a six-market backfill and 14 m 25 s for two markets: contention moves the wall time far less than the number of markets does.
+
+The fixed work is per market, not per row, so six markets at the nightly cadence are under a minute of publisher time; the rest of the 52-73 s is the ingest step re-reading the whole window from the sources. The backfill is dominated by the ~263 refits per market; it is one-off, it is the only part of this that takes tens of minutes, and it publishes each market as that market finishes, so an interrupted run keeps what it completed.
 
 `market-regime-signal --workers N` controls how many markets are fitted in parallel (the default is one process per market). The backfill is a one-off: run it once in a terminal, not from the schedule. **An interrupted backfill loses almost nothing** — each market's finished months are cached as they complete and each finished market is published as it completes — so a retry is shorter than the first attempt and running it again is always safe.
 
@@ -136,6 +138,8 @@ There is no queue to drain and no state to repair: the store and the published h
 - **`BTC`.** No feed, so no records.
 - **The dashboard.** MARK-6 consumes these files; the output directory has no retention or rotation policy beyond "grow", and a full history at six markets is tens of thousands of rows per model version.
 - **Input vintage.** See `published_at` above.
+- **No writer lock on the output directory.** The store takes `CsvStore.writer_lock`; `market-regime-signal` takes nothing. Two runs on one `--out-dir` race, and although every file is replaced atomically, the last writer decides what `history.csv` holds. Seen on 2026-12-12, when two of my own runs shared a directory. A lock file beside `latest.json` would close it; it is not added here.
+- **A failed ingest still publishes, within the staleness allowance.** `scripts/daily-signal.sh` publishes after a failed ingest, and the coverage check accepts a tail up to `regime.STALE_SESSIONS` (3) sessions behind, so a market whose feed failed can publish a print a session or two old instead of being withheld. Whether an ingest failure should hard-withhold every market is a policy call for the owner, not a bug: the current behaviour is the staleness rule MARK-3 reviewed, and the alternative trades a stale print for a missing one.
 - **The sleeve files.** Spec 0.5's §3 also specifies `latest_sleeves.json`, `sleeve_history.csv` and `sleeve_history.parquet`: eleven sector SPDRs plus `IWD`/`IWF`/`IWM`/`RSP`, each conditioned on the `US_EQ` label, with a 16-field cell schema. MARK-14 owns them. Nothing writes them yet, and the block is upstream of this file rather than inside it:
 
   - the sleeve ETFs and the SPY benchmark are not ingested (that is MARK-9's raw feed library, still `todo`, and MARK-2 ingests only the seven markets);
