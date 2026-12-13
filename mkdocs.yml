@@ -75,4 +75,5 @@ nav:
   - Raw feed catalogue: specs/raw-feed-catalogue.md
   - Ingestion: ingestion.md
   - Classification: classification.md
+  - Dashboard: dashboard.md
   - Reports: reports.md

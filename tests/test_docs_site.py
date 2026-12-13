@@ -31,6 +31,7 @@ EXPECTED_NAV = [
     "specs/raw-feed-catalogue.md",
     "ingestion.md",
     "classification.md",
+    "dashboard.md",
     "reports.md",
 ]
 

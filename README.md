@@ -226,13 +226,29 @@ backfill took **24½ minutes** in the publisher for 32 616 rows, a nightly that
 caught up ten sessions took **118 seconds**, and a nightly with nothing new took
 **101 seconds** — of which the publisher is 52, the rest being the ingest step.
 
+## Dashboard
+
+`market_regime.dashboard` renders the published files as one static page: today's
+label, confidence and expected 1-month return per market, each market's price
+history shaded by its published label, and MARK-4's latest scorecard.
+
+```sh
+uv run market-regime-dashboard --out-dir output   # writes output/dashboard.html
+```
+
+It reads only what was published, so it cannot show a row that the history does
+not hold, and it refuses a `latest.json` that disagrees with its history row. The
+page is self-contained — inline CSS and SVG, no JavaScript, no network — and the
+daily wrapper renders it after publishing. See [Dashboard](docs/dashboard.md).
+
 ## Project status and roadmap
 
 v1 is under active development. The data layer, the raw feed library, the
 classifier, the backtest and evaluation harness, and the daily signal output
-(market and sleeve files) are implemented; the dashboard is in progress. The
-goal and the order of the milestones are in [`GOAL.md`](GOAL.md); the detailed
-acceptance tests are in
+(market and sleeve files) are implemented; the dashboard renders the market view,
+with the sleeve table and the sleeve-by-regime matrix still to come. The goal and
+the order of the milestones are in [`GOAL.md`](GOAL.md); the detailed acceptance
+tests are in
 [spec §4](docs/specs/v1-scope-and-regime-taxonomy.md#4-success-criteria-v1-acceptance-tests-scored-by-mark-4).
 
 ## Research site
@@ -256,6 +272,8 @@ uv run --frozen mkdocs build --strict   # build the site into site/
   files, field types and units, and what a rerun may change.
 - [Sleeve signal output](docs/specs/sleeve-signal-output.md) — the sleeve cells,
   their statuses and the append-only sleeve history.
+- [Dashboard](docs/dashboard.md) — the static page over the published files:
+  what it shows, what it refuses and what it does not do yet.
 - [Raw feed catalogue](docs/specs/raw-feed-catalogue.md) — every free feed the
   project draws on, with sources and caveats.
 - [Self-improvement metrics and evaluation loop](docs/specs/self-improvement-metrics-and-evaluation-loop.md) —
