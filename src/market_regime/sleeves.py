@@ -43,8 +43,10 @@ from .storage import (
     StoredSnapshot, latest_observations, unchanged,
 )
 
-# The catalogue's limit for a daily feed, in business days: a sleeve whose same-day close
-# is missing fails the run and its cells are withheld for that date.
+# The catalogue's limit for a daily feed, in business days. On a session date the reader
+# is stricter than this: the latest print must be that session's close, because §A.1
+# forbids forward filling an ETF close. The business-day limit still covers a run dated on
+# a non-session, when the previous session's close is the freshest possible one.
 STALENESS_DAYS = 3
 # The NYSE close; the sleeve's session value is final after it and well before the 19:00
 # publication cutoff, so an ETF close on t is available to the run on t.
@@ -110,6 +112,10 @@ class Sleeve:
 
     def eligible_on(self, day: date) -> bool:
         return day >= self.eligibility
+
+    def trades_on(self, day: date) -> bool:
+        """Whether `day` is a session of this sleeve's calendar."""
+        return bool(sessions(self.calendar, day, day))
 
     def active_on(self, day: date) -> bool:
         """Eligible, and not past a documented cessation. Realised history is never cut."""
@@ -294,8 +300,20 @@ def reconcile_adjustments(
     for action in actions:
         by_day.setdefault(action.effective, []).append(action)
 
+    first = min(closes) if closes else None
+    last = max(closes) if closes else None
     for day in sorted(by_day):
         if day not in closes or day not in adjusted:
+            # An action inside the fetched window that does not fall on a stored session
+            # cannot be reconciled, and an unresolved action fails the sleeve (§A.1).
+            # One dated outside the window is not this window's to check.
+            if first is not None and first <= day <= last:
+                kinds = "/".join(sorted({str(row.kind) for row in by_day[day]}))
+                failures.append(
+                    f"{entry.ticker} {day}: the {kinds} action is dated a day that is not "
+                    "a stored session in the close and adjusted-close series, so it cannot "
+                    "be reconciled; an unresolved action fails the sleeve"
+                )
             continue
         previous = _previous_session(days, day)
         if previous is None:
@@ -354,7 +372,16 @@ def reconcile_adjustments(
             )
             continue
         split = splits_at_ex[0]
-        if split.numerator is None or split.denominator is None or split.numerator <= 0:
+        if (
+            split.numerator is None or split.denominator is None
+            or split.numerator <= 0 or split.denominator <= 0
+        ):
+            failures.append(
+                f"{entry.ticker} {distribution.ex_date}: the vendor action on the ex-date "
+                f"has no usable split ratio ({split.numerator}:{split.denominator}), so the "
+                "issuer's distribution cannot be reconciled; an unresolved action fails "
+                "the sleeve"
+            )
             continue
         factor = split.denominator / split.numerator
         # Undo the vendor's split scaling to recover the as-traded close the issuer's
@@ -502,6 +529,14 @@ def _released(
     if not candidates:
         return None, f"nothing released before {cutoff:%Y-%m-%d %H:%M} New York"
     _, day, observation = max(candidates, key=lambda item: (item[0], item[1]))
+    # Catalogue §A.1: an unavailable same-day close fails the dependent live output, and
+    # forward-filling an ETF close is a data error. On a session date the only acceptable
+    # print is that session's own close; an older print is withheld, never carried forward.
+    if entry.trades_on(run_date) and day != run_date:
+        return None, (
+            f"no close for {run_date}: the latest released print is {day}, an earlier "
+            "session; a same-day close is required and is never forward filled"
+        )
     age = staleness_days(entry, day, run_date)
     if age > entry.staleness_days:
         return None, f"stale: {day} is {age} business days old (limit {entry.staleness_days})"

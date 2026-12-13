@@ -464,6 +464,41 @@ def test_the_action_cannot_be_shifted_off_the_issuer_date():
     assert any("no vendor action on the ex-date" in line for line in failures)
 
 
+def test_a_dividend_on_a_non_session_day_fails_loudly(tmp_path):
+    closes, adjusted = bars(WINDOW_DAYS)
+    weekend = date(2020, 12, 12)  # a Saturday inside the fetched window
+    action = SleeveEvent("DIVIDEND", weekend, amount=Decimal("0.5"))
+    failures = reconcile_adjustments(entry("XLK"), closes, adjusted, (action,))
+    assert failures and "not a stored session" in failures[0]
+    assert str(weekend) in failures[0]
+    # An action outside the fetched window is not this window's to reconcile.
+    outside = SleeveEvent("DIVIDEND", date(2020, 11, 15), amount=Decimal("0.5"))
+    assert reconcile_adjustments(entry("XLK"), closes, adjusted, (outside,)) == ()
+    # Ingestion turns the same action into a failed, named sleeve with no published row.
+    result = ingest_sleeves(
+        CsvStore(tmp_path), ActionStore(tmp_path), [entry("XLK")],
+        WINDOW_DAYS[0], AS_OF,
+        sources={Series.XLK: RecordedSleeve(closes, adjusted, events=(action,))},
+    )
+    assert set(result.failures) == {Series.XLK}
+    assert "not a stored session" in result.failures[Series.XLK]
+    assert not CsvStore(tmp_path).snapshot(AS_OF)[Series.XLK]
+
+
+def test_a_distribution_without_a_usable_vendor_ratio_fails_loudly():
+    fixture = xlf_distribution_fixture()
+    broken = (
+        SleeveEvent("DIVIDEND", fixture["previous"], amount=fixture["cash_dividend"]),
+        SleeveEvent("SPLIT", fixture["ex_date"], numerator=None,
+                    denominator=Decimal("1000")),
+    )
+    failures = reconcile_adjustments(
+        entry("XLF", date(2000, 1, 1)), fixture["closes"], fixture["adjusted"], broken,
+        references={Series.XLRE: fixture["reference"]},
+    )
+    assert any("no usable split ratio" in line for line in failures)
+
+
 # --- Failures, isolation and the reader ---------------------------------------------
 
 
@@ -536,11 +571,43 @@ def test_a_gap_in_either_close_fails_the_sleeve_and_names_the_feed(tmp_path):
     assert not CsvStore(tmp_path).snapshot(AS_OF)[Series.XLK]
 
 
-def test_a_stale_sleeve_is_withheld_by_the_reader_named_by_feed(tmp_path):
-    entry_ = entry("XLK")
-    stale = observation(Series.XLK_ADJ, date(2020, 12, 20), "130")
-    fresh = observation(Series.XLK, date(2020, 12, 31), "131")
-    view = sleeve_snapshot([fresh, stale], [], AS_OF, entries=[entry_])
+def test_a_prior_session_close_is_withheld_not_forward_filled():
+    # Catalogue §A.1: a missing same-day close fails the dependent output loudly, and an
+    # older close is never carried forward as that day's input.
+    rows = [observation(Series.XLK, date(2020, 12, 30), "130"),
+            observation(Series.XLK_ADJ, date(2020, 12, 30), "119")]
+    view = sleeve_snapshot(rows, [], AS_OF, entries=[entry("XLK")])
+    state = view.state(Series.XLK)
+    assert state.status is SleeveStatus.INPUT_UNAVAILABLE
+    assert "no close for 2020-12-31" in state.reason
+    assert "never forward filled" in state.reason
+    assert state.close is None and state.adjusted is None
+    assert view.withheld == {Series.XLK: state.reason}
+
+
+def test_a_prior_session_spy_close_withholds_the_estimates():
+    rows = [
+        observation(Series.XLK, AS_OF, "131"),
+        observation(Series.XLK_ADJ, AS_OF, "120"),
+        observation(Series.SPY, date(2020, 12, 30), "373"),
+        observation(Series.SPY_ADJ, date(2020, 12, 30), "360"),
+    ]
+    view = sleeve_snapshot(rows, [], AS_OF, entries=[entry("XLK"), benchmark_sleeve()])
+    assert view.state(Series.XLK).status is SleeveStatus.AVAILABLE
+    spy = view.state(Series.SPY)
+    assert spy.status is SleeveStatus.INPUT_UNAVAILABLE
+    assert "SPY" in spy.reason and "2020-12-31" in spy.reason
+    assert view.estimates_withheld is True
+    assert set(view.withheld) == {Series.SPY}
+
+
+def test_a_stale_sleeve_is_withheld_by_the_reader_named_by_feed():
+    # A run dated on a non-session has no same-day close to require, so the catalogue's
+    # three-business-day limit is what withholds the feed here.
+    saturday = date(2020, 12, 12)
+    fresh = observation(Series.XLK, date(2020, 12, 11), "131")
+    stale = observation(Series.XLK_ADJ, date(2020, 12, 4), "130")
+    view = sleeve_snapshot([fresh, stale], [], saturday, entries=[entry("XLK")])
     state = view.state(Series.XLK)
     assert state.status is SleeveStatus.INPUT_UNAVAILABLE
     assert "XLK.ADJ" in state.reason and "stale" in state.reason

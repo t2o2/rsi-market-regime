@@ -209,14 +209,19 @@ Yahoo encodes it as a `1231:1000` split rather than a dividend. The job compares
 that split factor with the issuer's own ratio at the pre-ex-date `XLRE` close
 (0.04% apart, see `issuer_distributions` in `market_regime/sleeves.py`), so a
 distribution that is missing, applied twice, or scaled differently fails the run.
-All dates in that record predate the sealed verification window.
+An action dated on a non-session, or one with no usable split ratio, is a failure
+too: an unresolved action is never skipped. All dates in that record predate the
+sealed verification window.
 
 **Freshness and isolation.** A sleeve close is final at the 16:00 New York close
-and available to the same day's 19:00 run; the registry's staleness limit is
-three business days. A missing session, a stale print or a failed download fails
-loudly, names the feed and withholds only that sleeve's inputs. A `SPY` failure
-withholds only the sleeve estimates, because every excess return needs the
-benchmark. The six labelled market feeds are a separate part of the run and
+and available to the same day's 19:00 run. On a session date the latest print must
+be that session's own close: an earlier close makes the sleeve
+`INPUT_UNAVAILABLE` and is never carried forward. The registry's
+three-business-day limit covers a run dated on a non-session, the only case where
+an earlier session's close is the freshest possible one. A missing session, a
+prior-session close, a stale print or a failed download fails loudly, names the
+feed and withholds only that sleeve's inputs. A `SPY` failure withholds only the
+sleeve estimates, because every excess return needs the benchmark. The six labelled market feeds are a separate part of the run and
 publish regardless. `market_regime.sleeves.sleeve_snapshot(observations,
 actions, run_date)` is the point-in-time reader: it returns `AVAILABLE`,
 `PRE_INCEPTION`, `INACTIVE` or `INPUT_UNAVAILABLE` per sleeve, withholds a sleeve
