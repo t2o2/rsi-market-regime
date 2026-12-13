@@ -230,23 +230,24 @@ caught up ten sessions took **118 seconds**, and a nightly with nothing new took
 
 `market_regime.dashboard` renders the published files as one static page: today's
 label, confidence and expected 1-month return per market, each market's price
-history shaded by its published label, and MARK-4's latest scorecard.
+history shaded by its published label, the sleeves ranked by expected excess
+return, the sleeve-by-regime matrix, and MARK-4's latest scorecard.
 
 ```sh
 uv run market-regime-dashboard --out-dir output   # writes output/dashboard.html
 ```
 
 It reads only what was published, so it cannot show a row that the history does
-not hold, and it refuses a `latest.json` that disagrees with its history row. The
-page is self-contained — inline CSS and SVG, no JavaScript, no network — and the
-daily wrapper renders it after publishing. See [Dashboard](docs/dashboard.md).
+not hold; it refuses a `latest.json` that disagrees with its history row and a
+sleeve file that is not one release with the `US_EQ` row beside it. The page is
+self-contained — inline CSS and SVG, no JavaScript, no network — and the daily
+wrapper renders it after publishing. See [Dashboard](docs/dashboard.md).
 
 ## Project status and roadmap
 
 v1 is under active development. The data layer, the raw feed library, the
-classifier, the backtest and evaluation harness, and the daily signal output
-(market and sleeve files) are implemented; the dashboard renders the market view,
-with the sleeve table and the sleeve-by-regime matrix still to come. The goal and
+classifier, the backtest and evaluation harness, the daily signal output (market
+and sleeve files) and the dashboard over all of it are implemented. The goal and
 the order of the milestones are in [`GOAL.md`](GOAL.md); the detailed acceptance
 tests are in
 [spec §4](docs/specs/v1-scope-and-regime-taxonomy.md#4-success-criteria-v1-acceptance-tests-scored-by-mark-4).

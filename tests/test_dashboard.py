@@ -13,6 +13,7 @@ The load-bearing tests are ``test_a_later_session_cannot_reach_an_earlier_view``
 
 import fcntl
 import json
+import re
 import subprocess
 import sys
 from datetime import UTC, date, datetime, time, timedelta
@@ -21,10 +22,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from market_regime import dashboard, signal
+from market_regime import dashboard, signal, sleeve_signal
 from market_regime.calendars import sessions
 from market_regime.features import Metric
 from market_regime.regime import MARKET_NAMES, Config, MarketSpec, Record
+from market_regime.sleeve_forecast import REGIMES
+from market_regime.sleeves import sleeve_universe
 from market_regime.sources import NEW_YORK, DataError, Series
 from market_regime.storage import CsvStore, Observation
 
@@ -612,3 +615,338 @@ def test_the_dashboard_renders_a_real_publication(tmp_path):
     assert 'data-market="US_EQ"' in html
     count = len(signal.read_history(tmp_path / "out" / "history.csv"))
     assert f"{count} sessions" in html, "the chart says how much history it drew"
+    # The same real publisher withheld the sleeve view: no sleeve closes in this
+    # store, so it wrote an empty ``latest_sleeves.json`` and a note. The page
+    # prints that rather than inventing a table.
+    assert "Sleeve view withheld" in html
+    notes = json.loads(
+        (tmp_path / "out" / "latest.json").read_text(encoding="utf-8")
+    )["notes"]
+    sleeve_note = next(note for note in notes if note.startswith("sleeves:"))
+    reason = sleeve_note.removeprefix("sleeves: ").removeprefix("withheld, ")
+    assert reason in html
+
+
+# --- the sleeve view (MARK-15) -------------------------------------------
+
+SLEEVE_STAMP = datetime(2020, 3, 2, 23, 30, tzinfo=UTC)
+
+
+def sleeve_cell(
+    sleeve="XLB",
+    regime="BULL",
+    *,
+    day=date(2020, 3, 2),
+    group="SECTOR",
+    absolute=0.0123,
+    excess=0.0021,
+    current="BULL",
+    status="AVAILABLE",
+    validated=False,
+    validation_status=None,
+    **overrides,
+):
+    """One published sleeve cell, in the types the sleeve history reader parses."""
+    available = status == "AVAILABLE"
+    if validation_status is None:
+        validation_status = "PASS" if validated else "NOT_SCORED"
+    values = dict(
+        as_of_date=day,
+        sleeve=sleeve,
+        sleeve_group=group,
+        conditioning_market="US_EQ",
+        conditioning_regime=regime,
+        current_regime=current,
+        benchmark="SPY",
+        horizon_days=21,
+        estimator="HISTORICAL_BY_REGIME",
+        exp_ret_1m=absolute if available else None,
+        ret_1m_p10=absolute - 0.03 if available else None,
+        ret_1m_p90=absolute + 0.03 if available else None,
+        exp_excess_1m=excess if available else None,
+        excess_1m_p10=excess - 0.02 if available else None,
+        excess_1m_p90=excess + 0.02 if available else None,
+        n=None if status == "INPUT_UNAVAILABLE" else (60 if available else 0),
+        n_disjoint=None if status == "INPUT_UNAVAILABLE" else (10 if available else 0),
+        estimate_status=status,
+        forecast_validated=validated,
+        validation_status=validation_status,
+        scorecard_id="MARK-4/sleeve" if validated else None,
+        model_version=VERSION,
+        sleeve_method_version="sleeve-test+0123456789ab",
+        input_snapshot_id="snap-2020-03-02",
+        published_at=SLEEVE_STAMP,
+    )
+    values.update(overrides)
+    return sleeve_signal.Record(**values)
+
+
+def sleeve_release(
+    day=date(2020, 3, 2),
+    *,
+    excesses=None,
+    absolutes=None,
+    current="BULL",
+    statuses=None,
+    validated=(),
+):
+    """A complete release: every §1.2 sleeve against each of the three regimes."""
+    excesses, absolutes, statuses = excesses or {}, absolutes or {}, statuses or {}
+    return [
+        sleeve_cell(
+            entry.ticker,
+            regime,
+            day=day,
+            group=entry.group.value,
+            absolute=absolutes.get(entry.ticker, 0.01),
+            excess=excesses.get(entry.ticker, 0.002),
+            current=current,
+            status=statuses.get(entry.ticker, "AVAILABLE"),
+            validated=entry.ticker in validated,
+        )
+        for entry in sleeve_universe()
+        for regime in REGIMES
+    ]
+
+
+def publish_sleeves(out, cells):
+    """Write the sleeve files the way the publisher does: history first, then the view."""
+    ordered = sorted(
+        cells,
+        key=lambda row: (row.as_of_date, row.sleeve, REGIMES.index(row.conditioning_regime)),
+    )
+    sleeve_signal.write_history(ordered, out)
+    newest = max(row.as_of_date for row in ordered)
+    sleeve_signal.write_latest([row for row in ordered if row.as_of_date == newest], out)
+    return out
+
+
+def section(html, start, end):
+    """The part of the page between two markers, so a test scopes its search."""
+    begin = html.index(start)
+    return html[begin : html.index(end, begin)]
+
+
+def sleeve_rows(html):
+    """The ranked table's tickers, in document order."""
+    return re.findall(
+        r'<tr class="sleeve-row[^"]*" data-sleeve="([A-Z]+)"',
+        section(html, 'id="sleeves"', "</section>"),
+    )
+
+
+def test_the_sleeve_table_is_ranked_by_excess_return_then_ticker(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(
+        out,
+        sleeve_release(
+            excesses={"XLE": 0.030, "XLB": 0.010, "XLF": 0.010, "XLP": -0.005}
+        ),
+    )
+    html = page(out, tmp_path)
+    order = sleeve_rows(html)
+    # XLE first; XLB and XLF tie at +1.00% and are broken by ticker.
+    assert order[:3] == ["XLE", "XLB", "XLF"]
+    assert order[-1] == "XLP", "only the negative estimate is last"
+    assert len(order) == len(sleeve_universe()), "one row per sleeve, not per regime"
+
+
+def test_a_tie_in_expected_excess_return_breaks_on_ticker(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(
+        out, sleeve_release(excesses={"XLU": 0.02, "XLE": 0.02, "XLV": 0.02})
+    )
+    html = page(out, tmp_path)
+    assert sleeve_rows(html)[:3] == ["XLE", "XLU", "XLV"]
+
+
+def test_a_sleeve_row_shows_both_estimates_bands_counts_and_the_c5_verdict(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(
+        out,
+        sleeve_release(
+            excesses={"XLE": 0.0123}, absolutes={"XLE": 0.0234}, validated=("XLE",)
+        ),
+    )
+    html = page(out, tmp_path)
+    ranked = section(html, 'id="sleeves"', "</section>")
+    row = section(ranked, 'data-sleeve="XLE"', "</tr>")
+    assert "+2.34%" in row, "the absolute estimate"
+    assert "[-0.66%, +5.34%]" in row, "the absolute p10/p90 band"
+    assert "+1.23%" in row, "the excess estimate"
+    assert "[-0.77%, +3.23%]" in row, "the excess p10/p90 band"
+    assert "n=60 · 10 disjoint" in row, "the sample counts"
+    assert ">PASS<" in row, "the MARK-4 verdict"
+
+
+def test_an_unvalidated_sleeve_estimate_is_greyed_out(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(out, sleeve_release(excesses={"XLE": 0.03}))
+    row = section(
+        section(page(out, tmp_path), 'id="sleeves"', "</section>"),
+        'data-sleeve="XLE"',
+        "</tr>",
+    )
+    assert 'class="estimate unvalidated"' in row
+    assert '<span class="tag">unvalidated</span>' in row
+    assert "NOT_SCORED" in row, "the absent verdict is named, not waved through"
+
+
+def test_a_validated_sleeve_estimate_is_not_greyed_out(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(out, sleeve_release(excesses={"XLE": 0.03}, validated=("XLE",)))
+    row = section(
+        section(page(out, tmp_path), 'id="sleeves"', "</section>"),
+        'data-sleeve="XLE"',
+        "</tr>",
+    )
+    assert "unvalidated" not in row
+    assert "PASS" in row
+
+
+def test_a_sleeve_without_an_estimate_is_last_with_its_reason(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(out, sleeve_release(statuses={"XLC": "PRE_INCEPTION"}))
+    html = page(out, tmp_path)
+    assert sleeve_rows(html)[-1] == "XLC"
+    row = section(
+        section(html, 'id="sleeves"', "</section>"), 'data-sleeve="XLC"', "</tr>"
+    )
+    assert "PRE_INCEPTION" in row
+    assert "had not launched" in row, "the status is explained, not just named"
+    assert "+0.20%" not in row, "an unavailable cell carries no number"
+
+
+def test_a_cell_whose_input_failed_says_it_has_no_count(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(out, sleeve_release(statuses={"XLF": "INPUT_UNAVAILABLE"}))
+    html = page(out, tmp_path)
+    row = section(
+        section(html, 'id="sleeves"', "</section>"), 'data-sleeve="XLF"', "</tr>"
+    )
+    assert "INPUT_UNAVAILABLE" in row
+    assert "no count" in row
+
+
+def test_the_matrix_has_three_regime_columns_and_marks_today(tmp_path):
+    out = publish(tmp_path / "out", six(label="BEAR"))
+    publish_sleeves(out, sleeve_release(current="BEAR"))
+    html = page(out, tmp_path)
+    for kind in ("excess", "absolute"):
+        table = section(html, f'id="matrix-{kind}"', "</table>")
+        headers = re.findall(
+            r'<th scope="col" class="num( today)?">(BULL|BEAR|TURBULENT)', table
+        )
+        assert [name for _, name in headers] == list(REGIMES)
+        assert [bool(today) for today, _ in headers] == [False, True, False]
+        assert table.count('data-today="true"') == len(sleeve_universe())
+
+
+def test_the_matrix_shows_the_absolute_view_and_the_excess_view(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(
+        out, sleeve_release(excesses={"XLE": 0.0111}, absolutes={"XLE": 0.0777})
+    )
+    html = page(out, tmp_path)
+    excess = section(html, 'id="matrix-excess"', "</table>")
+    absolute = section(html, 'id="matrix-absolute"', "</table>")
+    assert "+1.11%" in excess and "+7.77%" not in excess
+    assert "+7.77%" in absolute and "+1.11%" not in absolute
+
+
+def test_the_matrix_blanks_an_unavailable_cell_with_its_status(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(out, sleeve_release(statuses={"XLB": "INSUFFICIENT_HISTORY"}))
+    html = page(out, tmp_path)
+    table = section(html, 'id="matrix-excess"', "</table>")
+    row = section(table, 'data-sleeve="XLB"', "</tr>")
+    assert row.count("INSUFFICIENT_HISTORY") == len(REGIMES)
+    assert "+0.20%" not in row
+
+
+def test_a_sleeve_file_for_another_session_is_suppressed(tmp_path):
+    out = publish(tmp_path / "out", six(day=date(2020, 3, 2)))
+    publish_sleeves(out, sleeve_release(day=date(2020, 2, 28)))
+    html = page(out, tmp_path)
+    assert "Sleeve view withheld" in html
+    assert (
+        "the sleeve view is dated 2020-02-28, but the US_EQ record in this view is dated "
+        "2020-03-02"
+    ) in html
+    assert 'class="sleeve-row' not in html
+    assert 'id="sleeve-matrix"' not in html
+
+
+def test_a_sleeve_view_whose_regime_disagrees_is_suppressed(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(out, sleeve_release(current="BEAR"))
+    html = page(out, tmp_path)
+    assert "Sleeve view withheld" in html
+    assert (
+        "the sleeve cells condition on US_EQ = BEAR, but the US_EQ record in this view "
+        "says BULL"
+    ) in html
+    assert 'class="sleeve-row' not in html
+
+
+def test_a_withheld_sleeve_view_carries_the_runs_reason(tmp_path):
+    out = publish(
+        tmp_path / "out",
+        six(),
+        notes=("sleeves: withheld, the store holds no US equity sleeve adjusted closes",),
+    )
+    sleeve_signal.write_latest([], out)
+    html = page(out, tmp_path)
+    assert "Sleeve view withheld" in html
+    assert "the store holds no US equity sleeve adjusted closes" in html
+
+
+def test_an_output_directory_without_sleeve_files_says_so(tmp_path):
+    out = publish(tmp_path / "out", six())
+    html = page(out, tmp_path)
+    assert "Sleeve view withheld" in html
+    assert "latest_sleeves.json is not in" in html
+
+
+def test_a_sleeve_view_without_its_us_eq_label_is_suppressed(tmp_path):
+    rows = [row for row in six() if row.market != "US_EQ"]
+    out = publish(
+        tmp_path / "out", rows, withheld=(("US_EQ", "the ^GSPC print was stale"),)
+    )
+    publish_sleeves(out, sleeve_release())
+    html = page(out, tmp_path)
+    assert "Sleeve view withheld" in html
+    assert "US_EQ was withheld on this run (the ^GSPC print was stale)" in html
+
+
+def test_sleeve_schema_drift_stops_the_run(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(out, sleeve_release())
+    path = out / sleeve_signal.LATEST
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document[0].pop("n")
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(DataError, match="schema drift"):
+        build(out, tmp_path)
+
+
+def test_a_partial_sleeve_release_stops_the_run(tmp_path):
+    out = publish(tmp_path / "out", six())
+    publish_sleeves(out, sleeve_release()[:-1])
+    with pytest.raises(DataError, match="not one row per planned cell"):
+        build(out, tmp_path)
+
+
+def test_a_replay_shows_the_sleeve_release_for_that_session(tmp_path):
+    first, second = date(2020, 2, 28), date(2020, 3, 2)
+    out = publish(tmp_path / "out", six(day=second))
+    write_history(out, six(day=first) + six(day=second))
+    publish_sleeves(
+        out,
+        sleeve_release(day=first, excesses={"XLE": 0.0201})
+        + sleeve_release(day=second, excesses={"XLE": 0.0302}),
+    )
+    html = page(out, tmp_path, as_of=first)
+    assert "+2.01%" in html, "the replayed session's own release"
+    assert "+3.02%" not in html, "no cell from the later release"
+    assert "from the sleeve history" in html

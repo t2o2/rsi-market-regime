@@ -138,7 +138,7 @@ The remaining Catalogue §A.1 limit is the store's own history. A store filled b
 ## What this contract does not cover
 
 - **Forecast quality.** C5–C7 are MARK-4's; this file only carries their verdict.
-- **The dashboard.** MARK-15 (§3 "Dashboard") reads these files; sorting the table for display is the dashboard's job, not the file's.
+- **The dashboard.** MARK-15 (§3 "Dashboard") reads these files; sorting the table for display is the dashboard's job, not the file's. It shows a release only while its `as_of_date` matches the `US_EQ` record beside it and its `current_regime` matches that record's label, and suppresses it with the reason otherwise ([`../dashboard.md`](../dashboard.md)).
 - **A shared location.** The files land in the run's output directory (§3's **ASSUMPTION**).
 - **A retention policy.** The history grows by up to forty-five rows per session per version.
 - **Non-US sleeves, single names and intraday data.** Out of scope for v1 (§1.2).

@@ -1,19 +1,25 @@
 """The MARK-6 dashboard: one static page over the published signal files.
 
-Scope spec §3, "Dashboard (MARK-6)", asks for three things for now, and this
-module is all three: a table of today's label, confidence and expected 1-month
-return with its band; the price history of each market shaded by its published
-label; and the latest MARK-4 scorecard. The sleeve table and the sleeve-by-regime
-matrix are the fourth and fifth bullets of the same section, and they are
-MARK-15's: the sleeve files they read are not published yet.
+Scope spec §3, "Dashboard (MARK-6)", asks for five things, and this module is all
+five: a table of today's label, confidence and expected 1-month return with its
+band; the price history of each market shaded by its published label; the sleeve
+table ranked by expected excess return; the sleeve-by-regime matrix; and the
+latest MARK-4 scorecard.
 
 **It reads only what was published.** The inputs are ``latest.json``,
-``history.csv`` and MARK-4's scorecard. No store, no refit, no re-derivation of a
-label: the page can only show rows that are already in the append-only history,
-which is what makes it usable as a record rather than a second opinion. A
-``latest.json`` record whose values disagree with its history row stops the run —
-the pointer and the row are one publication, and a page that silently picked one
-would be inventing a third.
+``history.csv``, the sleeve files and MARK-4's scorecard. No store, no refit, no
+re-derivation of a label: the page can only show rows that are already in the
+append-only history, which is what makes it usable as a record rather than a
+second opinion. A ``latest.json`` record whose values disagree with its history
+row stops the run — the pointer and the row are one publication, and a page that
+silently picked one would be inventing a third.
+
+**The sleeve view is one release with its ``US_EQ`` row.** The sleeve cells are
+conditioned on the ``US_EQ`` label of their own session, so the page shows them
+only while the two dates agree; a sleeve file left over from an earlier run is
+suppressed with the reason, never paired with a newer label. The latest view is
+``latest_sleeves.json``; a replay rebuilds it from the sleeve history at or
+before the replayed session, the same way the market rows are rebuilt.
 
 **It never looks ahead.** The view is the newest published session. ``--as-of``
 renders an earlier session from the same immutable history, and rows after it are
@@ -23,13 +29,16 @@ dropped, which is also how the no-look-ahead rule is tested.
 shows the reason; a market that is in neither ``records`` nor ``withheld`` (a
 ``--markets`` subset run) is marked "not published"; a market with no price
 series (``UST10Y``, whose input is a derived daily return, so §3's ``close`` is
-null) shows its label history without a price line. Nothing is interpolated.
+null) shows its label history without a price line. A sleeve release from another
+session, or an empty one, is a printed reason rather than a table borrowed from
+elsewhere. Nothing is interpolated.
 
 **It fails loudly.** A missing or unreadable publication, an unknown
-``schema_version``, schema drift in either file, a record that is not in the
-history, a malformed scorecard: each raises and the command exits non-zero
-without writing a page. The absence of a scorecard is not waved through either:
-the page exists to show it.
+``schema_version``, schema drift in either file, a sleeve file that is not the
+contract's shape or a release that is not the forty-five planned cells, a record
+that is not in the history, a malformed scorecard: each raises and the command
+exits non-zero without writing a page. The absence of a scorecard is not waved
+through either: the page exists to show it.
 
 The output is a single self-contained ``dashboard.html``: inline CSS, inline SVG,
 no JavaScript, no external asset, so it opens from a checkout with no network and
@@ -50,9 +59,11 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from . import signal
+from . import signal, sleeve_signal
 from .calendars import last_completed_session, sessions
 from .regime import FIELDS, MARKET_NAMES, Record
+from .sleeve_forecast import DEFAULT_POLICY, REGIMES
+from .sleeves import sleeve_universe
 from .sources import DataError
 from .storage import LockTimeout, writer_lock
 
@@ -86,6 +97,24 @@ _STATUS_CLASS = {
 
 
 @dataclass(frozen=True)
+class SleeveView:
+    """The published sleeve cells this page shows, or why it shows none.
+
+    ``cells`` is empty exactly when ``reason`` says why: the file is absent, the
+    run wrote an empty view, or its session is not the one this page describes.
+    A suppressed view is a fact to print, not a gap to fill.
+    """
+
+    as_of: date | None
+    cells: tuple[sleeve_signal.Record, ...]
+    reason: str | None
+
+    @property
+    def shown(self) -> bool:
+        return bool(self.cells)
+
+
+@dataclass(frozen=True)
 class View:
     """One session of the published signal, ready to render."""
 
@@ -97,6 +126,7 @@ class View:
     withheld: tuple[tuple[str, str], ...]
     missing: tuple[str, ...]
     notes: tuple[str, ...]
+    sleeves: SleeveView
     # True when ``--as-of`` selected an earlier session than the newest published.
     replay: bool
 
@@ -183,6 +213,111 @@ def _market_order(market: str) -> tuple[int, str]:
     return (MARKET_NAMES.index(market) if market in MARKET_NAMES else len(MARKET_NAMES), market)
 
 
+# --- reading the sleeve publication ---------------------------------------
+
+
+def load_sleeves(
+    directory: Path,
+    *,
+    session: date,
+    us_eq: Record | None,
+    withheld: dict[str, str],
+    notes: tuple[str, ...],
+    replay: bool,
+) -> SleeveView:
+    """Read the sleeve cells for ``session`` and check they are one release with it.
+
+    A live view reads the pointer ``latest_sleeves.json``. A replay reads the
+    sleeve history at or before the replayed session, because the pointer
+    describes the newest run and showing it for an earlier date would put a later
+    release on an earlier view.
+
+    The cells condition on the ``US_EQ`` label of their own date (scope spec §3),
+    so they are shown only while their session is the ``US_EQ`` record's session
+    and their ``current_regime`` is that record's label. A mismatch is not a
+    reason to guess: the sleeve view is suppressed and the reason is printed.
+    Anything malformed — a wrong shape, a cell for another date, a missing or
+    duplicated planned cell — raises, because that is a broken publication rather
+    than a stale one.
+    """
+    if replay:
+        history = directory / sleeve_signal.HISTORY_CSV
+        rows = sleeve_signal.read_history(history, through=session)
+        if not rows:
+            return SleeveView(
+                None, (), f"no sleeve cells were published on or before {session}"
+            )
+        newest = max(row.as_of_date for row in rows)
+        cells = [row for row in rows if row.as_of_date == newest]
+    else:
+        cells = sleeve_signal.read_latest(directory / sleeve_signal.LATEST)
+        if cells is None:
+            return SleeveView(
+                None,
+                (),
+                f"{sleeve_signal.LATEST} is not in {directory}: no sleeve view was "
+                f"published there",
+            )
+        if not cells:
+            note = next((note for note in notes if note.startswith("sleeves:")), None)
+            reason = (
+                note.removeprefix("sleeves: ").removeprefix("withheld, ")
+                if note
+                else "the run published an empty sleeve view"
+            )
+            return SleeveView(None, (), reason)
+
+    days = {row.as_of_date for row in cells}
+    if len(days) != 1:
+        raise DataError(
+            f"the sleeve view holds cells for more than one session: {sorted(days)}"
+        )
+    expected = {
+        (entry.ticker, regime) for entry in sleeve_universe() for regime in REGIMES
+    }
+    keys = {key[1:] for key in (sleeve_signal.key(row) for row in cells)}
+    if keys != expected or len(cells) != len(expected):
+        raise DataError(
+            f"the sleeve view is not one row per planned cell: "
+            f"{len(cells)} rows, missing {sorted(expected - keys)}, "
+            f"unexpected {sorted(keys - expected)}"
+        )
+
+    day = days.pop()
+    if us_eq is None:
+        reason = (
+            f"US_EQ was withheld on this run ({withheld['US_EQ']}), so the sleeve cells "
+            f"have no conditioning label"
+            if "US_EQ" in withheld
+            else f"this view has no US_EQ record for {session}, so the sleeve cells "
+            f"have no conditioning label"
+        )
+        return SleeveView(day, (), reason)
+    if day != us_eq.as_of_date:
+        return SleeveView(
+            day,
+            (),
+            f"the sleeve view is dated {day}, but the US_EQ record in this view is dated "
+            f"{us_eq.as_of_date}; a release is one session and the page will not pair two",
+        )
+    regimes = {row.current_regime for row in cells}
+    if regimes != {us_eq.label}:
+        return SleeveView(
+            day,
+            (),
+            f"the sleeve cells condition on US_EQ = {', '.join(sorted(regimes))}, but "
+            f"the US_EQ record in this view says {us_eq.label}; the two files disagree "
+            f"about the session",
+        )
+    ordered = tuple(
+        sorted(
+            cells,
+            key=lambda row: (row.sleeve, REGIMES.index(row.conditioning_regime)),
+        )
+    )
+    return SleeveView(day, ordered, None)
+
+
 def load(directory: Path, *, as_of: date | None = None) -> View:
     """Read one view: the envelope's pointer, checked against the immutable history."""
     latest_path = directory / signal.LATEST
@@ -262,6 +397,15 @@ def load(directory: Path, *, as_of: date | None = None) -> View:
         for market in MARKET_NAMES
         if market not in shown and market not in {name for name, _ in reasons}
     )
+    us_eq = next((record for record in records if record.market == "US_EQ"), None)
+    sleeves = load_sleeves(
+        directory,
+        session=chosen,
+        us_eq=us_eq,
+        withheld=dict(reasons),
+        notes=() if as_of else tuple(latest["notes"]),
+        replay=as_of is not None,
+    )
 
     return View(
         as_of=chosen,
@@ -272,6 +416,7 @@ def load(directory: Path, *, as_of: date | None = None) -> View:
         withheld=reasons,
         missing=missing,
         notes=() if as_of else tuple(latest["notes"]),
+        sleeves=sleeves,
         replay=bool(as_of and as_of < published),
     )
 
@@ -414,13 +559,13 @@ def _style() -> str:
 :root{
   --bg:#fbfaf7; --panel:#ffffff; --ink:#1b2430; --muted:#5b6877; --line:#e2ded4;
   --bull:#1f7a5a; --bear:#a8631b; --turbulent:#a23450; --accent:#2b4a6f;
-  --banner:#f6f1e3; --banner-line:#c9a94f;
+  --banner:#f6f1e3; --banner-line:#c9a94f; --today:#eef2f8;
 }
 @media (prefers-color-scheme: dark){
   :root{
     --bg:#111519; --panel:#181d24; --ink:#e6e9ee; --muted:#98a5b3; --line:#2a313b;
     --bull:#4cc596; --bear:#e0a352; --turbulent:#ee7b93; --accent:#9db8d8;
-    --banner:#241f14; --banner-line:#8a7434;
+    --banner:#241f14; --banner-line:#8a7434; --today:#1b222c;
   }
 }
 *{box-sizing:border-box}
@@ -465,7 +610,16 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .estimate .value{font-weight:620}
 .estimate .band{color:var(--muted);font-size:13px}
 .estimate.unvalidated .value,.estimate.unvalidated .band{color:var(--muted);opacity:.75}
-tr.withheld-row td.reason,tr.unpublished-row td.reason{color:var(--muted);font-size:13px}
+.sleeve-name{color:var(--muted);font-size:12px;margin-left:6px;font-weight:400}
+.sleeve-context{color:var(--muted);font-size:14px;margin:0 0 10px}
+.sleeve-context .label{margin:0 2px;vertical-align:baseline}
+.sample,.status{color:var(--muted);font-size:12px}
+.status{display:block}
+th.today,td.today{background:var(--today)}
+thead th.today{color:var(--accent);border-bottom:2px solid var(--accent)}
+#sleeve-matrix h3{margin:22px 0 8px;font-size:14px;font-weight:650}
+tr.withheld-row td.reason,tr.unpublished-row td.reason,tr.unavailable-row td.reason{
+  color:var(--muted);font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:14px}
 .panel{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .panel figcaption{display:flex;justify-content:space-between;gap:12px;align-items:baseline;
@@ -628,6 +782,255 @@ def _market_table(view: View) -> list[str]:
                 "</tr>"
             )
     out += ["</tbody>", "</table>", "</section>"]
+    return out
+
+
+def _sleeve_reason(record: sleeve_signal.Record) -> str:
+    """Why a cell carries no number, in words a reader does not need the spec for."""
+    floors = (
+        f"fewer than {DEFAULT_POLICY.minimum_windows} matured windows or "
+        f"{DEFAULT_POLICY.minimum_disjoint} disjoint windows in this cell"
+    )
+    return {
+        "PRE_INCEPTION": "the sleeve had not launched by this session",
+        "INACTIVE": "the sleeve had stopped trading by this session",
+        "INSUFFICIENT_HISTORY": floors,
+        "INPUT_UNAVAILABLE": "the sleeve's or SPY's same-session close was missing",
+    }.get(record.estimate_status, record.estimate_status)
+
+
+def _sample(record: sleeve_signal.Record) -> str:
+    """The counts behind a cell; a failed input has none it can vouch for (§3)."""
+    if record.n is None:
+        return "no count"
+    return f"n={record.n} · {record.n_disjoint} disjoint"
+
+
+def _sleeve_rows(
+    cells: tuple[sleeve_signal.Record, ...], regime: str
+) -> list[sleeve_signal.Record]:
+    """The current-regime cells, ranked by excess return then ticker (§3 MARK-6).
+
+    Only ``AVAILABLE`` cells carry an excess estimate, so the others cannot be
+    ranked; they follow in ticker order, where a reader sees the reason instead.
+    """
+    current = [row for row in cells if row.conditioning_regime == regime]
+    ranked = sorted(
+        (row for row in current if row.exp_excess_1m is not None),
+        key=lambda row: (-row.exp_excess_1m, row.sleeve),
+    )
+    return ranked + sorted(
+        (row for row in current if row.exp_excess_1m is None),
+        key=lambda row: row.sleeve,
+    )
+
+
+def _estimate(
+    row: sleeve_signal.Record,
+    value: float,
+    low: float,
+    high: float,
+    *,
+    tag: bool = False,
+) -> tuple[str, str]:
+    """One estimate and its band, greyed out with a tag while C5 is not a pass."""
+    css = "estimate" if row.forecast_validated else "estimate unvalidated"
+    badge = (
+        '<span class="tag">unvalidated</span>'
+        if tag and not row.forecast_validated
+        else ""
+    )
+    return (
+        f'<span class="value">{percent(value)}</span> '
+        f'<span class="band">[{percent(low)}, {percent(high)}]</span>{badge}',
+        css,
+    )
+
+
+def _sleeve_table(view: View, us_eq: Record) -> list[str]:
+    """The ranked sleeve table of §3's MARK-6 dashboard."""
+    names = {entry.ticker: entry.name for entry in sleeve_universe()}
+    rows = _sleeve_rows(view.sleeves.cells, us_eq.label)
+    out = [
+        "<table>",
+        "<caption>One row per sleeve, ranked by expected excess return over SPY for today's "
+        "<code>US_EQ</code> label; equal estimates are ordered by ticker. Each cell's "
+        "absolute return, excess return, their empirical p10/p90 bands and sample come "
+        "from the same paired windows, and its C5 verdict from the MARK-4 scorecard the "
+        "row was published with. A sleeve with no estimate is listed last with the reason, "
+        "and an unvalidated estimate is greyed out, never hidden (scope spec §3, §6 Q8)."
+        "</caption>",
+        "<thead><tr>"
+        '<th scope="col" class="num">#</th>'
+        '<th scope="col">Sleeve</th>'
+        '<th scope="col">Group</th>'
+        '<th scope="col">Expected 1M return [p10, p90]</th>'
+        '<th scope="col">Excess over SPY [p10, p90]</th>'
+        '<th scope="col">Sample</th>'
+        '<th scope="col">C5</th>'
+        "</tr></thead>",
+        "<tbody>",
+    ]
+    rank = 0
+    for row in rows:
+        name = names.get(row.sleeve)
+        label = (
+            f'<span class="market">{esc(row.sleeve)}</span>'
+            + (f'<span class="sleeve-name">{esc(name)}</span>' if name else "")
+        )
+        if row.estimate_status == "AVAILABLE":
+            rank += 1
+            absolute, absolute_css = _estimate(
+                row, row.exp_ret_1m, row.ret_1m_p10, row.ret_1m_p90, tag=True
+            )
+            excess, excess_css = _estimate(
+                row, row.exp_excess_1m, row.excess_1m_p10, row.excess_1m_p90
+            )
+            out.append(
+                f'<tr class="sleeve-row" data-sleeve="{esc(row.sleeve)}">'
+                f'<td class="num rank">{rank}</td>'
+                f'<th scope="row" class="sleeve">{label}</th>'
+                f"<td>{esc(row.sleeve_group)}</td>"
+                f'<td class="{absolute_css}">{absolute}</td>'
+                f'<td class="{excess_css}">{excess}</td>'
+                f'<td class="sample">{esc(_sample(row))}</td>'
+                f"<td>{chip(row.validation_status)}</td>"
+                "</tr>"
+            )
+        else:
+            out.append(
+                f'<tr class="sleeve-row unavailable-row" data-sleeve="{esc(row.sleeve)}" '
+                f'data-status="{esc(row.estimate_status)}">'
+                '<td class="num rank">—</td>'
+                f'<th scope="row" class="sleeve">{label}</th>'
+                f"<td>{esc(row.sleeve_group)}</td>"
+                f'<td colspan="2" class="reason"><span class="muted">—</span> '
+                f"<strong>{esc(row.estimate_status)}</strong> — "
+                f"{esc(_sleeve_reason(row))}</td>"
+                f'<td class="sample">{esc(_sample(row))}</td>'
+                f"<td>{chip(row.validation_status)}</td>"
+                "</tr>"
+            )
+    out += ["</tbody>", "</table>"]
+    return out
+
+
+def _sleeve_matrix(
+    view: View, us_eq: Record, rows: list[sleeve_signal.Record], *, absolute: bool
+) -> list[str]:
+    """One sleeve-by-regime view: three regime columns, today's highlighted."""
+    fields = (
+        ("exp_ret_1m", "ret_1m_p10", "ret_1m_p90")
+        if absolute
+        else ("exp_excess_1m", "excess_1m_p10", "excess_1m_p90")
+    )
+    cells = {
+        (row.sleeve, row.conditioning_regime): row for row in view.sleeves.cells
+    }
+    kind = "absolute" if absolute else "excess"
+    what = (
+        "expected absolute 1-month total return"
+        if absolute
+        else "expected excess return over SPY"
+    )
+    out = [
+        f'<h3 id="matrix-{kind}-heading">{esc(kind.capitalize())} view</h3>',
+        f'<table id="matrix-{kind}" aria-labelledby="matrix-{kind}-heading">',
+        f"<caption>The {what} of each sleeve under each <code>US_EQ</code> regime: the "
+        "mean of matured 21-session windows, its empirical p10/p90 band and the sample. "
+        "The highlighted column is today's published label. A cell that cannot be "
+        "estimated is blank with its status (scope spec §3).</caption>",
+        '<thead><tr><th scope="col">Sleeve</th>',
+    ]
+    for regime in REGIMES:
+        today = regime == us_eq.label
+        css = "num today" if today else "num"
+        mark = ' <span class="tag">today</span>' if today else ""
+        out.append(f'<th scope="col" class="{css}">{esc(regime)}{mark}</th>')
+    out += ["</tr></thead>", "<tbody>"]
+    for row in rows:
+        out.append(
+            f'<tr class="matrix-row" data-sleeve="{esc(row.sleeve)}">'
+            f'<th scope="row" class="market">{esc(row.sleeve)}</th>'
+        )
+        for regime in REGIMES:
+            cell = cells[(row.sleeve, regime)]
+            today = regime == us_eq.label
+            attributes = f'data-regime="{esc(regime)}"'
+            if today:
+                attributes += ' data-today="true"'
+            if cell.estimate_status == "AVAILABLE":
+                value, low, high = (getattr(cell, name) for name in fields)
+                css = (
+                    "num estimate"
+                    if cell.forecast_validated
+                    else "num estimate unvalidated"
+                )
+                if today:
+                    css += " today"
+                out.append(
+                    f'<td class="{css}" {attributes}>'
+                    f'<span class="value">{percent(value)}</span> '
+                    f'<span class="band">[{percent(low)}, {percent(high)}]</span> '
+                    f'<span class="status">{esc(_sample(cell))}</span></td>'
+                )
+            else:
+                css = "num today" if today else "num"
+                out.append(
+                    f'<td class="{css}" {attributes}><span class="muted">—</span> '
+                    f'<span class="status">{esc(cell.estimate_status)}</span></td>'
+                )
+        out.append("</tr>")
+    out += ["</tbody>", "</table>"]
+    return out
+
+
+def _sleeve_section(view: View) -> list[str]:
+    """The ranked sleeve table and the sleeve-by-regime matrix (§3 MARK-6)."""
+    us_eq = next((record for record in view.records if record.market == "US_EQ"), None)
+    out = [
+        '<section id="sleeves" aria-labelledby="sleeves-heading">',
+        '<h2 id="sleeves-heading">Sleeves<span class="hint">'
+        "expected 1-month total return over SPY, conditioned on the US_EQ label</span></h2>",
+    ]
+    if us_eq is not None:
+        out.append(
+            '<p class="sleeve-context">Today\'s <code>US_EQ</code> label is '
+            f"{label_chip(us_eq.label, ambiguous=us_eq.ambiguous)} on "
+            f'<time datetime="{us_eq.as_of_date.isoformat()}">{us_eq.as_of_date}</time>.'
+            + (
+                ""
+                if not view.sleeves.shown
+                else " The table below is that column of the matrix."
+            )
+            + "</p>"
+        )
+    if us_eq is None or not view.sleeves.shown:
+        reason = view.sleeves.reason or "no US_EQ record to condition the sleeves on"
+        out.append(
+            '<p class="muted" id="sleeves-withheld"><strong>Sleeve view withheld.</strong> '
+            f"{esc(reason)}</p>"
+        )
+        out.append("</section>")
+        return out
+    out += _sleeve_table(view, us_eq)
+    out.append("</section>")
+
+    rows = _sleeve_rows(view.sleeves.cells, us_eq.label)
+    docket = f"as of {view.sleeves.as_of}" + (
+        " (from the sleeve history)" if view.replay else ""
+    )
+    out += [
+        '<section id="sleeve-matrix" aria-labelledby="matrix-heading">',
+        '<h2 id="matrix-heading">Sleeve by regime<span class="hint">'
+        f"{docket} · all three US_EQ labels</span></h2>",
+        '<p class="muted">Every cell is one sleeve conditioned on one regime. The three '
+        "columns are the published states; today's is highlighted and is what the ranked "
+        'table reads. A cell with no estimate shows its status rather than a number.</p>',
+    ]
+    out += _sleeve_matrix(view, us_eq, rows, absolute=False)
+    out += _sleeve_matrix(view, us_eq, rows, absolute=True)
+    out.append("</section>")
     return out
 
 
@@ -874,6 +1277,7 @@ def render(view: View, card: Scorecard, *, now: datetime, last_session: date) ->
     body += _header(view)
     body += _banners(view, last_session)
     body += _market_table(view)
+    body += _sleeve_section(view)
     body += _history_panels(view)
     body += _scorecard_section(card, view)
     body += _notes(view)
@@ -881,8 +1285,9 @@ def render(view: View, card: Scorecard, *, now: datetime, last_session: date) ->
         f"<footer>Generated {_instant(now)} by "
         f"<code>market-regime-dashboard</code> from <code>{signal.LATEST}</code> "
         f"(schema {signal.SCHEMA_VERSION}) and <code>{signal.HISTORY_CSV}</code> for model "
-        f"<code>{esc(view.model_version)}</code>, plus MARK-4's scorecard. It reads nothing "
-        f"else: no store, no refit, and no row that is not already published.</footer>"
+        f"<code>{esc(view.model_version)}</code>, the sleeve files and MARK-4's scorecard. "
+        f"It reads nothing else: no store, no refit, and no row that is not already "
+        f"published.</footer>"
     )
     return "\n".join(
         [
