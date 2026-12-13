@@ -196,6 +196,11 @@ published row is refused and named, because it means the inputs moved underneath
 a fixed model. A market with a hole, a stale tail or a bad value is withheld on
 its own, with its reason in `latest.json`, and the others publish.
 
+A run takes the output directory's lock before it reads the published history, so
+two runs cannot erase each other: the second waits, then merges on top of the
+first. The wait is bounded at ten minutes, after which the run exits non-zero
+without writing anything.
+
 A run costs what is new: the monthly fits are cached in
 `output/.models/<model_version>/` and a published row keeps the band it was
 published with. Measured on this runner, six markets, one writer: the one-off

@@ -2,7 +2,7 @@
 
 > Implements the **market** half of spec §3 "Output form (MARK-5)" of [`v1-scope-and-regime-taxonomy.md`](v1-scope-and-regime-taxonomy.md). The taxonomy, labels and estimator definitions live there; this file fixes the files, the field types and what a rerun may change. Spec 0.5 (MARK-11) added the sleeve files to §3 as well; they are not produced yet, for the reasons at the end of this file.
 
-**Status:** implemented · **Owner:** Chuan Bai · **Project:** Market Regime v1 · **Version:** 1 (2026-12-12)
+**Status:** implemented · **Project:** Market Regime v1 · **Version:** 1 (2026-12-12)
 
 The signal is produced by `market-regime-signal` (`src/market_regime/signal.py`). Each run writes three files into an output directory and prints a one-line summary. Nothing is served over HTTP and nothing is pushed anywhere; these files are the product.
 
@@ -18,10 +18,19 @@ uv run market-regime-signal --data-dir data/raw/v04 --out-dir output
 | `latest.json` | This run's signal: one record per market, plus which markets were withheld and why |
 | `history.csv` | Every row ever published, sorted by `(as_of_date, market, model_version)`, one row per that key |
 | `history.parquet` | The same rows with typed columns (dates, timestamps, booleans) |
+| `history.lock` | The writer lock for this directory, held by the run that is publishing (see below) |
 
-The output directory is gitignored (`/output/`). This deployment writes it to `/Users/chuanbai/code/market-regime/output` on Chuan's checkout, with the run log beside it as `output/daily-signal.log`. `history.csv` is the authoritative copy: it is read back on every run to enforce the append-only rules below, and `history.parquet` is regenerated from the merged rows each time. If the two ever disagree because of a tool that rewrote one of them, the next run restores the parquet from the CSV.
+The output directory is gitignored (`/output/`). The scheduled deployment writes it to `output/` beside its checkout, with the run log beside it as `output/daily-signal.log`. `history.csv` is the authoritative copy: it is read back on every run to enforce the append-only rules below, and `history.parquet` is regenerated from the merged rows each time. If the two ever disagree because of a tool that rewrote one of them, the next run restores the parquet from the CSV.
 
 Files are written through a temporary file in the same directory and an atomic `os.replace`, in the order `history.csv`, `history.parquet`, `latest.json`. A reader therefore never sees a `latest.json` whose rows are not yet in the history. A crash mid-run can leave the pair of history files from different runs, which is why `latest.json` goes last and why a rerun is always safe.
+
+## One writer at a time
+
+A run takes an exclusive lock on `history.lock` in the output directory before it reads the published history, and holds it through every file write, with `latest.json` written last. It is the store's own `writer_lock` (`src/market_regime/storage.py`), so the codebase has one locking mechanism rather than two, and the kernel releases it if the process dies.
+
+A second run on the same `--out-dir` waits for it. Once it holds the lock it reads what the first run published and merges on top of it, so two runs that overlap — the scheduled one and a manual one, say — both land and no rows are lost.
+
+The wait is bounded at **ten minutes**. A run that cannot take the lock in that time writes no files, names the lock file and how long it waited, and exits non-zero; there is no fallback that publishes without the lock. `--lock-timeout SECONDS` moves the bound (the tests use a short one). `--no-write` writes nothing and takes no lock.
 
 ## `latest.json`
 
@@ -75,8 +84,8 @@ A row is identified by `(as_of_date, market, model_version)`. Consequences:
 
 - **A normal day appends.** The run recomputes the whole history, finds every already-published row identical, and adds the new session. Rerunning the same session (`--as-of` repeated, or a retry after a partial failure) changes nothing. `history.csv` is re-sorted on `(as_of_date, market, model_version)`, so a rerun is byte-for-byte identical.
 - **A new `model_version` appends beside the old rows.** Changing code or a frozen threshold changes `Config.model_version`, so the recompute is a new set of rows and the old ones stay. A consumer that wants the current view filters on `latest.json`'s `model_version`. In steady state that is one row per `(as_of_date, market)`.
-- **A changed value under an unchanged version is a loud stop.** If a run would produce different values for a row already published under the same `model_version`, the inputs changed underneath a fixed model — a vendor revision, or a code change that forgot to bump `regime.MODEL_RELEASE`. The run writes nothing and exits non-zero, naming the first offending date:
-  > `2020-03-02 US_EQ was already published under model version mr-v0.1.0+… and the recompute disagrees with it. … bump MODEL_RELEASE in regime.py … or publish into a fresh --out-dir. Nothing was written.`
+- **A changed value under an unchanged version withholds that market.** If a run would produce different values for a row already published under the same `model_version`, the inputs changed underneath a fixed model — a vendor revision, or a code change that forgot to bump `regime.MODEL_RELEASE`. That market is withheld, named in `withheld` with the first offending date, its published rows are left exactly as they were, the other markets still publish, and the run exits non-zero:
+  > `2020-03-02 US_EQ was already published under model version mr-v0.1.0+… and the recompute disagrees with it. … bump MODEL_RELEASE in regime.py … or publish into a fresh --out-dir. This market was withheld.`
 
   That is the §2 corrections rule in code: a recompute gets its own version, and history is not rewritten to make a revision disappear.
 
@@ -84,13 +93,13 @@ A row is identified by `(as_of_date, market, model_version)`. Consequences:
 
 ## Cadence
 
-Nothing here is deadline-driven. Chuan's ruling on 2026-12-12: the job runs locally, does not have to hit §3's "publishes by 19:00 New York time" exactly, and must pick up whatever it missed.
+Nothing here is deadline-driven. The project owner's ruling on 2026-12-12: the job runs locally, does not have to hit §3's "publishes by 19:00 New York time" exactly, and must pick up whatever it missed.
 
 **Eligibility, not a deadline.** A session becomes publishable only after its **19:00 New York** cutoff (`calendars.PUBLICATION_CUTOFF`), the same rule ingestion uses, because the inputs for date *t* are not final before it. That is a correctness rule: a run at 02:00 publishes the previous session, and a run the next morning publishes that day's. `--as-of` selects an earlier completed session; a later one is still refused, because publishing an unfinished session would be a look-ahead.
 
 **Schedule.** The **Daily regime signal** autopilot (`3a576770-7250-4f6e-a39c-35f610bd7c4b`, mode `run_only`) runs `scripts/daily-signal.sh` every day at **20:30 New York** (`30 20 * * *`, `America/New_York`). It starts an Engineer run with a fixed prompt, creates no issue, and leaves the result in the files and the log. Running every calendar day is deliberate: on a weekend or holiday the newest session is already published, so the run adds no rows, and a daily slot costs nothing while guaranteeing a run soon after any gap.
 
-**Where the files land.** The run reads `/Users/chuanbai/code/market-regime/data/raw/v04`, writes `/Users/chuanbai/code/market-regime/output`, and appends `output/daily-signal.log`. That checkout is where the data actually is; `output/` is gitignored there, so writing it leaves Chuan's working tree clean.
+**Where the files land.** The scheduled run reads `data/raw/v04` and writes `output/`, both beside the checkout it runs in, and appends `output/daily-signal.log`; `DATA_DIR`, `OUT_DIR` and `LOG` point it elsewhere. The data lives in that checkout, and `output/` is gitignored there, so a run leaves the working tree clean.
 
 ## What a run costs
 
@@ -135,7 +144,6 @@ There is no queue to drain and no state to repair: the store and the published h
 - **Crypto.** v1 labels six markets; BTC and ETH are out of scope for ingestion and labelling (§1), so nothing crypto is published.
 - **The dashboard.** MARK-6 consumes these files; the output directory has no retention or rotation policy beyond "grow", and a full history at six markets is tens of thousands of rows per model version.
 - **Input vintage.** See `published_at` above.
-- **No writer lock on the output directory.** The store takes `CsvStore.writer_lock`; `market-regime-signal` takes nothing. Two runs on one `--out-dir` race, and although every file is replaced atomically, the last writer decides what `history.csv` holds. Seen on 2026-12-12, when two of my own runs shared a directory. A lock file beside `latest.json` would close it; it is not added here.
 - **A failed ingest still publishes, within the staleness allowance.** `scripts/daily-signal.sh` publishes after a failed ingest, and the coverage check accepts a tail up to `regime.STALE_SESSIONS` (3) sessions behind, so a market whose feed failed can publish a print a session or two old instead of being withheld. Whether an ingest failure should hard-withhold every market is a policy call for the owner, not a bug: the current behaviour is the staleness rule MARK-3 reviewed, and the alternative trades a stale print for a missing one.
 - **The sleeve files.** Spec 0.5's §3 also specifies `latest_sleeves.json`, `sleeve_history.csv` and `sleeve_history.parquet`: eleven sector SPDRs plus `IWD`/`IWF`/`IWM`/`RSP`, each conditioned on the `US_EQ` label, with a 16-field cell schema. MARK-14 owns them. Nothing writes them yet, and the block is upstream of this file rather than inside it:
 

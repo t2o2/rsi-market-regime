@@ -1,6 +1,7 @@
 import csv
 import fcntl
 import os
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -13,14 +14,50 @@ from .sources import POSITIVE, DataError, Reading, Series
 
 _COLUMNS = ("series", "observation_date", "value", "source", "retrieved_at")
 
+# How often a waiting lock looks again. Short enough that a run starts as soon as
+# the holder releases it, long enough not to spin a core.
+LOCK_POLL_SECONDS = 0.05
+
+
+class LockTimeout(DataError):
+    """A writer lock was not free within the caller's bound."""
+
 
 @contextmanager
-def writer_lock(path: Path):
-    """Take the single-writer lock that guards one store file in a data directory."""
+def writer_lock(path: Path, timeout: float | None = None):
+    """Take the single-writer lock that guards one file in a directory.
+
+    The lock is the ``.lock`` file beside ``path``, held with ``flock`` on an open
+    descriptor, so a crashed holder releases it with its process.
+
+    ``timeout`` bounds the wait. ``None`` waits indefinitely, which is what the
+    data store wants: ingestion is cheap to retry and must never half-write.
+    A caller that can afford to fail takes a bound instead, and gets a
+    :class:`LockTimeout` naming the file and the wait when it expires.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.with_suffix(".lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+    lock_path = path.with_suffix(".lock")
+    with lock_path.open("a") as lock:
+        if timeout is None:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        else:
+            deadline = time.monotonic() + timeout
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise LockTimeout(
+                            f"timed out after {timeout:g}s waiting for {lock_path}; "
+                            "another run holds it. Nothing was written."
+                        ) from None
+                    time.sleep(min(LOCK_POLL_SECONDS, remaining))
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 @dataclass(frozen=True)

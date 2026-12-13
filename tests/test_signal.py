@@ -11,7 +11,10 @@ point-in-time, so a row that is already out never moves.
 """
 
 import csv
+import fcntl
 import json
+import subprocess
+import sys
 from datetime import UTC, date, datetime, time, timedelta
 
 import numpy as np
@@ -483,7 +486,7 @@ def test_no_temporary_files_are_left_behind(market, tmp_path):
     out = tmp_path / "out"
     publish(store, out, as_of=as_of)
     assert sorted(path.name for path in out.iterdir()) == [
-        ".models", "history.csv", "history.parquet", "latest.json",
+        ".models", "history.csv", "history.lock", "history.parquet", "latest.json",
     ]
     for path in out.rglob("*"):
         assert not path.name.startswith(".") or path.name == ".models", path
@@ -645,3 +648,114 @@ def test_the_command_publishes_and_reports_what_it_wrote(tmp_path, capsys):
     assert code == 0
     assert "US_EQ" in captured.out
     assert (tmp_path / "out" / "latest.json").exists()
+
+
+# --- one writer at a time -------------------------------------------------
+
+
+def validate(processes):
+    """Wait for the runs and return ``(code, stderr)`` for each, in order."""
+    results = []
+    for process in processes:
+        stdout, stderr = process.communicate(timeout=300)
+        results.append((process.returncode, stdout, stderr))
+    return results
+
+
+def cli(*, data_dir, out_dir, market, as_of, lock_timeout=None):
+    command = [
+        sys.executable, "-m", "market_regime.signal",
+        "--data-dir", str(data_dir),
+        "--out-dir", str(out_dir),
+        "--markets", market,
+        "--as-of", as_of.isoformat(),
+    ]
+    if lock_timeout is not None:
+        command += ["--lock-timeout", str(lock_timeout)]
+    return command
+
+
+def test_two_runs_on_one_output_directory_both_land(tmp_path):
+    """The lock is what keeps the scheduled run and a manual run from erasing each other.
+
+    Two real publisher processes write into the same ``--out-dir`` at the same
+    time, from different stores. Each takes the lock before it reads the existing
+    history, so the second one merges on top of the first and the published
+    history carries both markets. Without the lock the later writer's read wins
+    and one market's rows disappear.
+    """
+    days, prices = price_path(count=1_420)
+    as_of = sessions("NYSE", days[-1] - timedelta(days=10), days[-1])[-1]
+    equity = store_with(tmp_path / "equity", {Series.EQUITY: list(zip(days, prices))})
+    dollar = store_with(
+        tmp_path / "dollar",
+        {Series.USD: [(day, 90.0 * value / prices[0]) for day, value in zip(days, prices)]},
+    )
+    out = tmp_path / "out"
+
+    processes = [
+        subprocess.Popen(
+            cli(data_dir=store.path.parent, out_dir=out, market=name, as_of=as_of),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        for store, name in ((equity, "US_EQ"), (dollar, "USD"))
+    ]
+    results = validate(processes)
+    assert [code for code, _, _ in results] == [0, 0], results
+
+    rows = history_rows(out)
+    assert {row["market"] for row in rows} == {"US_EQ", "USD"}
+    table = pq.read_table(out / "history.parquet").to_pylist()
+    assert {row["market"] for row in table} == {"US_EQ", "USD"}
+    assert len(table) == len(rows), "the two history files must agree"
+
+
+def test_a_run_that_cannot_take_the_lock_writes_nothing(market, tmp_path):
+    """The wait is bounded: no fallback publishes without the lock."""
+    store, as_of = market
+    out = tmp_path / "out"
+    publish(store, out, as_of=as_of)
+    published = ("history.csv", "history.parquet", "latest.json")
+    before = {name: (out / name).read_bytes() for name in published}
+    lock_path = out / "history.lock"
+    assert lock_path.is_file(), "a published run must leave its lock file in place"
+
+    with lock_path.open("a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        try:
+            result = subprocess.run(
+                cli(
+                    data_dir=store.path.parent, out_dir=out, market="US_EQ",
+                    as_of=as_of, lock_timeout=1,
+                ),
+                capture_output=True, text=True, timeout=120,
+            )
+        finally:
+            fcntl.flock(held, fcntl.LOCK_UN)
+
+    assert result.returncode != 0, result.stdout
+    assert str(lock_path) in result.stderr, result.stderr
+    assert "timed out after 1s" in result.stderr, result.stderr
+    assert {name: (out / name).read_bytes() for name in published} == before
+
+
+def test_a_corrupt_model_cache_refits_instead_of_aborting(market, tmp_path):
+    """A damaged .npz is a cache miss, not a failed run.
+
+    The fits are reproducible, so refitting is always correct; a half-written
+    cache file must not take the whole publication down with a traceback.
+    """
+    store, as_of = market
+    out = tmp_path / "out"
+    first = publish(store, out, as_of=as_of)
+    assert first.added > 0
+    before = history_rows(out)
+    cache = out / ".models" / first.model_version / "US_EQ.npz"
+    assert cache.is_file(), "the first run must have written the monthly fits"
+    cache.write_bytes(b"not a numpy archive")
+
+    second = publish(store, out, as_of=as_of)
+    assert second.added == 0
+    assert history_rows(out) == before
+    with np.load(cache, allow_pickle=False) as data:
+        assert len(data["fit_dates"]) >= 1, "the run must have refitted and rewritten the cache"

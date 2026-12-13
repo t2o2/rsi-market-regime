@@ -13,9 +13,11 @@ Three rules decide the behaviour here, and each has a test:
   has not published yet and touches nothing else.
 - **A recompute is a new ``model_version``.** If a run would produce different
   values for a row already published under the *same* model version, the input
-  changed underneath a fixed model. That is a loud stop, not a silent rewrite:
-  bump ``regime.MODEL_RELEASE`` so the recompute is its own version and both
-  stay in the file, or publish into a fresh ``--out-dir``.
+  changed underneath a fixed model. That market is withheld and the run exits
+  non-zero, naming the first offending date, rather than rewriting the row: bump
+  ``regime.MODEL_RELEASE`` so the recompute is its own version and both stay in
+  the file, or publish into a fresh ``--out-dir``. The other markets still
+  publish.
 - **Nothing is published before its data is final.** A session is eligible only
   once its 19:00 New York cutoff has passed, the same rule ingestion uses.
 
@@ -34,6 +36,7 @@ import json
 import os
 import sys
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -59,7 +62,7 @@ from .regime import (
     refit_plan,
 )
 from .sources import DataError
-from .storage import CsvStore
+from .storage import CsvStore, writer_lock
 
 # Bumped when the layout of the files below changes shape, so a consumer (MARK-6)
 # can refuse a version it does not know.
@@ -73,6 +76,10 @@ HISTORY_PARQUET = "history.parquet"
 # Publication order: each file is replaced atomically, and latest.json goes last
 # so a reader never sees the pointer before the history it describes.
 FILES = (HISTORY_CSV, HISTORY_PARQUET, LATEST)
+# How long a run waits for another run's lock on the same output directory before
+# giving up without writing. Ten minutes covers a full backfill and still bounds a
+# stuck holder; ``--lock-timeout`` is the knob, mostly for tests.
+LOCK_TIMEOUT = 600.0
 
 # The two fields MARK-4 owns. Until it publishes an evaluation report there is no
 # estimator to name and nothing has been validated, so they are published as
@@ -259,7 +266,7 @@ def merge_history(
                 f"{record.as_of_date} {record.market} was already published under model version "
                 f"{record.model_version} and the recompute disagrees with it. Published history is "
                 f"point-in-time: bump MODEL_RELEASE in regime.py so the recompute is a new version, "
-                f"or publish into a fresh --out-dir. Nothing was written."
+                f"or publish into a fresh --out-dir. This market was withheld."
             )
     added = [record for record in computed if key(record) not in published]
     # Deterministic order, so a rerun is a byte-for-byte no-op and a diff shows
@@ -390,6 +397,7 @@ def publish(
     model_version: str | None = None,
     workers: int = 1,
     write: bool = True,
+    lock_timeout: float | None = LOCK_TIMEOUT,
 ) -> Run:
     """Label every market for ``as_of`` and publish the signal files.
 
@@ -398,7 +406,35 @@ def publish(
     simulated only for a row that is not published yet. Everything else — the
     filter, the labels, the expectations and the comparison against published rows
     — is recomputed in full on every run, so a revised input still surfaces.
+
+    A run that writes takes the output directory's writer lock *before* it reads
+    the published history, and holds it until ``latest.json`` is out. A second run
+    therefore reads what the first one wrote and merges on top of it instead of
+    erasing it, and a holder that never finishes makes it wait and then fail with
+    ``LockTimeout`` rather than publish without the lock. ``--no-write`` writes
+    nothing and takes no lock.
     """
+    lock = writer_lock(directory / HISTORY_CSV, timeout=lock_timeout) if write else nullcontext()
+    with lock:
+        return _publish(
+            store, directory, specs, as_of=as_of, now=now, config=config,
+            model_version=model_version, workers=workers, write=write,
+        )
+
+
+def _publish(
+    store: CsvStore,
+    directory: Path,
+    specs: tuple[MarketSpec, ...] | list[MarketSpec],
+    *,
+    as_of: date,
+    now: datetime,
+    config: Config = DEFAULT_CONFIG,
+    model_version: str | None = None,
+    workers: int = 1,
+    write: bool = True,
+) -> Run:
+    """Publish under the caller's lock; the public entry point is :func:`publish`."""
     if now.utcoffset() is None:
         raise ValueError("now must include a timezone")
     cutoff = last_completed_session(now)
@@ -508,6 +544,11 @@ def main(argv: list[str] | None = None) -> int:
         help="processes for the monthly fits; 0 fits one process per market",
     )
     parser.add_argument("--no-write", action="store_true", help="print the summary without writing files")
+    parser.add_argument(
+        "--lock-timeout", type=float, default=LOCK_TIMEOUT, metavar="SECONDS",
+        help=f"how long to wait for another run's lock on --out-dir "
+             f"(default {LOCK_TIMEOUT:g}; it exits non-zero rather than wait longer)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -536,6 +577,7 @@ def main(argv: list[str] | None = None) -> int:
             now=now,
             workers=workers,
             write=not args.no_write,
+            lock_timeout=args.lock_timeout,
         )
     except DataError as exc:
         print(f"signal failed: {exc}", file=sys.stderr)

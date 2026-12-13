@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import zipfile
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -352,22 +353,33 @@ class ModelCache:
         return self.directory / f"{market}.npz"
 
     def load(self, market: str) -> dict[date, tuple[str, hmm.GaussianHMM]]:
+        """Every cached month for ``market``; an unreadable file is simply a miss.
+
+        A cache is disposable: the fits are reproducible, so refitting is always
+        correct and always possible. A truncated or corrupt ``.npz`` — a kill
+        during ``save``, a full disk — must therefore not take the publication
+        down with it. ``save`` replaces the file atomically, so the next run
+        writes a sound one.
+        """
         path = self._path(market)
         if not path.exists():
             return {}
         cached: dict[date, tuple[str, hmm.GaussianHMM]] = {}
-        with np.load(path, allow_pickle=False) as data:
-            for position, ordinal in enumerate(data["fit_dates"]):
-                cached[date.fromordinal(int(ordinal))] = (
-                    str(data["digests"][position]),
-                    hmm.GaussianHMM(
-                        weights=data["weights"][position],
-                        transition=data["transition"][position],
-                        means=data["means"][position],
-                        covariances=data["covariances"][position],
-                        log_likelihood=float(data["log_likelihood"][position]),
-                    ),
-                )
+        try:
+            with np.load(path, allow_pickle=False) as data:
+                for position, ordinal in enumerate(data["fit_dates"]):
+                    cached[date.fromordinal(int(ordinal))] = (
+                        str(data["digests"][position]),
+                        hmm.GaussianHMM(
+                            weights=data["weights"][position],
+                            transition=data["transition"][position],
+                            means=data["means"][position],
+                            covariances=data["covariances"][position],
+                            log_likelihood=float(data["log_likelihood"][position]),
+                        ),
+                    )
+        except (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile):
+            return {}
         return cached
 
     def save(self, market: str, models: dict[date, tuple[str, hmm.GaussianHMM]]) -> None:
