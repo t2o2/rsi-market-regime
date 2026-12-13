@@ -3,6 +3,7 @@ import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+from . import sealed_log
 from .calendars import last_completed_session
 from .ingestion import Result, ingest
 from .library import (
@@ -35,6 +36,17 @@ def labelled_entries(universe) -> list[tuple[str, Series, str]]:
 
 
 def main(argv=None) -> int:
+    """Run the update or backfill, keeping the sealed block out of a public log.
+
+    With ``MARKET_REGIME_SEALED_LOG`` set (the scheduled job sets it), every
+    sealed date in the output is written as ``[sealed]``, including a date a
+    vendor error quotes back. The counts and the failing series are unchanged.
+    """
+    with sealed_log.guard():
+        return _main(argv)
+
+
+def _main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Ingest daily market data to a local CSV.")
     parser.add_argument("command", choices=("backfill", "update"))
     parser.add_argument("--data-dir", type=Path, default=Path("data/raw"))

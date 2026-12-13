@@ -45,7 +45,7 @@ from tempfile import NamedTemporaryFile
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import sleeve_signal
+from . import sealed_log, sleeve_signal
 from .calendars import PUBLICATION_CUTOFF, last_completed_session
 from .classify import selection
 from .regime import (
@@ -62,6 +62,7 @@ from .regime import (
     load_observations,
     refit_plan,
 )
+from .segments import SEALED_END
 from .sources import DataError
 from .storage import CsvStore, writer_lock
 
@@ -71,6 +72,10 @@ SCHEMA_VERSION = 1
 
 DEFAULT_DATA_DIR = Path("data/raw")
 DEFAULT_OUT_DIR = Path("output")
+# The fitted-model cache beside the published files. Derived from the whole
+# stored history, so the scheduled job deletes it instead of caching it
+# (``market_regime.daily.prune``).
+MODEL_CACHE = ".models"
 LATEST = "latest.json"
 HISTORY_CSV = "history.csv"
 HISTORY_PARQUET = "history.parquet"
@@ -471,7 +476,7 @@ def _publish(
     existing = read_history(directory / HISTORY_CSV)
 
     loaded, withheld = load_markets(store, specs, as_of)
-    cache = ModelCache(directory / ".models" / version) if write else None
+    cache = ModelCache(directory / MODEL_CACHE / version) if write else None
     models = fit_markets(
         [(spec, loaded[spec.market][0]) for spec in specs if spec.market in loaded],
         config=config,
@@ -580,6 +585,19 @@ def _publish(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the command, keeping the sealed block out of a public log when asked.
+
+    With ``MARKET_REGIME_SEALED_LOG`` set (the scheduled job sets it), the guard
+    in :mod:`market_regime.sealed_log` rewrites every sealed date in the output
+    as ``[sealed]``. A record published for a sealed session is summarised
+    instead of printed: its label, confidence and band are the outcomes the
+    window is sealed for, and a public log must not carry them.
+    """
+    with sealed_log.guard():
+        return _main(argv)
+
+
+def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Publish the daily regime signal: latest.json plus history.csv and history.parquet."
     )
@@ -649,12 +667,19 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(run.withheld)} withheld, {run.added} new row(s) in the history, "
         f"{time.monotonic() - started:.1f}s"
     )
-    for record in run.records:
+    printable = [
+        record for record in run.records
+        if not sealed_log.enabled() or record.as_of_date > SEALED_END
+    ]
+    for record in printable:
         print(
             f"  {record.market:8} {record.label:9} confidence {record.confidence:.3f}"
             f"{' (ambiguous)' if record.ambiguous else ''}  "
             f"1m {record.exp_ret_1m:+.4f} [{record.ret_1m_p10:+.4f}, {record.ret_1m_p90:+.4f}]"
         )
+    held = len(run.records) - len(printable)
+    if held:
+        print(f"  {held} market(s) published a sealed session; their values are not printed")
     for note in run.notes:
         print(f"note: {note}")
     for market, reason in run.withheld:
