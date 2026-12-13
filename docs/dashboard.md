@@ -23,6 +23,17 @@ model, so it takes seconds. `--as-of YYYY-MM-DD` renders an earlier published
 session from the same history, which is how a past view can be rehearsed;
 `--lock-timeout` bounds the wait for the publisher's lock.
 
+A replay shows what **that session** published: for each market, its newest row
+at or before the date, however a later run treated that market. A market
+published on a session and withheld the next day still appears, with its own
+row, when its session is replayed; a market with no row by then says so. The
+last run's withholding reasons and notes are not carried back, and a scorecard
+written after the replayed session is withheld, because each describes a later
+run. A replay filters on `as_of_date`, not on `published_at`: it reproduces the
+*labels* a session carried, and a backfilled model version holds rows that were
+not in the files on that day (the output contract's `published_at` is the
+backfill's stamp, not a claim of same-day publication).
+
 ## What the page shows
 
 **The market table** is one row per market in the v1 universe: label, confidence,
@@ -36,7 +47,9 @@ scored it.
 **A withheld or unpublished market is a row, not a gap.** A market the last run
 withheld keeps its row and shows the run's reason. A market that is in neither `records` nor
 `withheld` — a `--markets US_EQ` run, say — says "not published". Nothing is
-borrowed from an older session to fill a row.
+borrowed from an older session to fill a live row. A row whose own `as_of_date`
+trails the session, which a sparse feed such as Brent produces on a UK holiday,
+is tagged "last print" so it is not read as that day's close.
 
 **The history panels** draw each market's published `close` history with a
 ribbon underneath in the colour of the label that was published for that session.

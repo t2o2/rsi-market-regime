@@ -238,16 +238,24 @@ def load(directory: Path, *, as_of: date | None = None) -> View:
     for record in visible:
         if record.market not in newest or record.as_of_date > newest[record.market].as_of_date:
             newest[record.market] = record
-    published_names = {record.market for record in published_records}
-    records = tuple(
-        sorted(
-            (record for market, record in newest.items() if market in published_names),
-            key=lambda record: _market_order(record.market),
+    # Which markets the table shows depends on what the view means. A live view
+    # shows the markets this run published: a market it withheld belongs in the
+    # withheld rows, not with yesterday's numbers. A replay shows what was
+    # published for that session, which is the newest row at or before it per
+    # market: a market published on S and withheld on S+1 has an S row and must
+    # render it, or the page would contradict its own history panel.
+    if as_of:
+        records = tuple(sorted(newest.values(), key=lambda item: _market_order(item.market)))
+        reasons: tuple[tuple[str, str], ...] = ()
+    else:
+        published_names = {record.market for record in published_records}
+        records = tuple(
+            sorted(
+                (record for market, record in newest.items() if market in published_names),
+                key=lambda item: _market_order(item.market),
+            )
         )
-    )
-    # A replay reconstructs the session from history; the last run's withholding
-    # reasons belong to the last run, so they are not carried back.
-    reasons = withheld if not as_of else ()
+        reasons = withheld
     shown = {record.market for record in records}
     missing = tuple(
         market
@@ -516,7 +524,7 @@ def _banners(view: View, last_session: date) -> list[str]:
             f"the publication is dated {view.as_of}, after the last completed session "
             f"({last_session}); a signal cannot describe a session that has not finished"
         )
-    if view.as_of < last_session:
+    if view.as_of < last_session and not view.replay:
         behind = len(sessions("NYSE", view.as_of + timedelta(days=1), last_session))
         out.append(
             f'<div class="banner banner-stale" id="staleness"><strong>Stale.</strong> '
@@ -572,17 +580,25 @@ def _market_table(view: View) -> list[str]:
                 if record.hist_ret_1m_label is None
                 else f"{percent(record.hist_ret_1m_label)}"
             )
+            # A sparse feed (Brent on a UK holiday) publishes its last print, so
+            # the row's own date can trail the session the view describes.
+            trailing = (
+                ' <span class="tag">last print</span>'
+                if record.as_of_date < view.as_of
+                else ""
+            )
+            count = "—" if record.hist_n_label is None else str(record.hist_n_label)
             out.append(
                 f'<tr class="market-row" data-market="{esc(market)}">'
                 f'<th scope="row" class="market">{esc(market)}</th>'
-                f'<td class="asof">{record.as_of_date.isoformat()}</td>'
+                f'<td class="asof">{record.as_of_date.isoformat()}{trailing}</td>'
                 f"<td>{label_chip(record.label, ambiguous=record.ambiguous)}</td>"
                 f'<td class="num">{number(record.confidence)}</td>'
                 f'<td class="{css}"><span class="value">{percent(record.exp_ret_1m)}</span> '
                 f'<span class="band">[{percent(record.ret_1m_p10)}, '
                 f"{percent(record.ret_1m_p90)}]</span> "
                 f'<span class="muted">{headline}</span>{tag}</td>'
-                f'<td class="num">{history} <span class="muted">(n={record.hist_n_label})</span></td>'
+                f'<td class="num">{history} <span class="muted">(n={count})</span></td>'
                 f'<td class="num">{record.days_in_regime}</td>'
                 "</tr>"
             )
@@ -597,14 +613,18 @@ def _market_table(view: View) -> list[str]:
                 "</tr>"
             )
         else:
+            reason = (
+                f"no published row for this market on or before {view.as_of}"
+                if view.replay
+                else "not in this run's records and not listed as withheld: no record to show"
+            )
             out.append(
                 f'<tr class="market-row unpublished-row" data-market="{esc(market)}">'
                 f'<th scope="row" class="market">{esc(market)}</th>'
                 f'<td class="asof">—</td>'
                 f'<td><span class="label label-none">not published</span></td>'
                 f'<td class="num">—</td>'
-                f'<td colspan="3" class="reason">not in this run\'s records and not listed as '
-                f"withheld: no record to show</td>"
+                f'<td colspan="3" class="reason">{esc(reason)}</td>'
                 "</tr>"
             )
     out += ["</tbody>", "</table>", "</section>"]

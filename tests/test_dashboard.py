@@ -323,6 +323,63 @@ def test_a_replay_after_the_publication_is_refused(tmp_path):
         build(out, tmp_path, as_of=date(2020, 3, 6))
 
 
+def test_a_replay_shows_a_market_published_then_withheld(tmp_path):
+    """The page that rehearses a session must show what that session published.
+
+    A market published on S and withheld on S+1 is the case the replay exists
+    for: its S row is in the history, so the table must show it rather than
+    calling the market "not published" while its own history panel draws it.
+    """
+    later = [item for item in six(day=date(2020, 3, 3)) if item.market != "GOLD"]
+    out = publish(
+        tmp_path / "out", later, as_of=date(2020, 3, 3),
+        withheld=[("GOLD", "GOLD: feed failed")],
+    )
+    write_history(out, six(day=date(2020, 3, 2)) + later)
+    html = page(out, tmp_path, as_of=date(2020, 3, 2))
+    row = html.split('data-market="GOLD"', 1)[1].split("</tr>", 1)[0]
+    assert "not published" not in row, "GOLD published a row for 2020-03-02"
+    assert "BULL" in row
+    assert "2020-03-02" in row, "the row is the replayed session's, not the latest run's"
+    assert 'id="withheld"' not in html, "the last run's reason is not carried back"
+
+
+def test_a_replay_with_no_row_for_a_market_still_says_so(tmp_path):
+    out = publish(tmp_path / "out", six(day=date(2020, 3, 6)), as_of=date(2020, 3, 6))
+    html = page(out, tmp_path, as_of=date(2020, 3, 2))
+    for market in MARKET_NAMES:
+        row = html.split(f'data-market="{market}"', 1)[1].split("</tr>", 1)[0]
+        assert "not published" in row, "nothing was published for this market by 2020-03-02"
+
+
+def test_a_replay_is_not_announced_as_stale(tmp_path):
+    """A replay is deliberately historical; the replay banner is the notice."""
+    out = publish(tmp_path / "out", six(day=date(2020, 3, 6)), as_of=date(2020, 3, 6))
+    html = page(out, tmp_path, as_of=date(2020, 3, 2), now=evening(date(2020, 3, 6)))
+    assert 'id="replay"' in html
+    assert 'id="staleness"' not in html
+
+
+def test_a_row_whose_last_print_trails_the_session_is_tagged(tmp_path):
+    """A sparse feed publishes its last print; the page says it is not the session's."""
+    out = publish(
+        tmp_path / "out", [record(market="OIL", day=date(2020, 2, 28), close=61.0)],
+        as_of=date(2020, 3, 2),
+    )
+    html = page(out, tmp_path)
+    row = html.split('data-market="OIL"', 1)[1].split("</tr>", 1)[0]
+    assert "2020-02-28" in row
+    assert "last print" in row
+
+
+def test_a_missing_history_count_renders_as_a_dash(tmp_path):
+    out = publish(tmp_path / "out", [record(hist_ret_1m_label=None, hist_n_label=0)])
+    html = page(out, tmp_path)
+    row = html.split('data-market="US_EQ"', 1)[1].split("</tr>", 1)[0]
+    assert "n=0" in row
+    assert "None" not in row
+
+
 def test_a_replay_does_not_carry_the_last_runs_metadata_back(tmp_path):
     """Withholding reasons and notes describe the last run, not the replayed session."""
     out = publish(
