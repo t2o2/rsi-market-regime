@@ -145,9 +145,9 @@ MARK-9 downloaded every feed here for the full window before adding it to the jo
 
 Two provider quirks matter for ingestion. `^990100-USD-STRD` is a daily series that also emits a null stub stamped on the following Sunday of every week, which must not be read as a session. Platinum (`PL=F`) is genuinely monthly until about 2010, so its early history has month-long holes.
 
-**MOVE.** Yahoo serves `^MOVE` under the instrument name "Northern Trust iBoxx 5-Year Tar", as noted above. The values are the MOVE index: they match these published closes exactly.
+**MOVE.** Yahoo serves `^MOVE` under the instrument name "Northern Trust iBoxx 5-Year Tar", as noted above. The values are the MOVE index: they match these published levels exactly. SIFMA gives its two levels without a calendar date; they are dated by the session on which Yahoo shows the level.
 
-| Date | Published close | Source |
+| Date | Published level | Source |
 | --- | --- | --- |
 | 2008-10-10 | 264.60 | TradingView `TVC:MOVE` (October 2008 peak) |
 | 2020-01-02 | 57.20 | SIFMA, COVID-19 market turmoil recap part II (start of 2020) |

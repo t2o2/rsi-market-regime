@@ -470,8 +470,8 @@ LEVEL_CHECKS = (
     # apart at the 2008 bill dislocation.
     LevelCheck("^IRX vs DTB3", Series.IRX, Series.CASH, Decimal("0.60")),
     # Both are the CBOE VIX close, but vendors disagree on single dates (0.98 points on
-    # 2014-10-15) and have disagreed by more since, so the threshold is wide enough for a
-    # vendor revision but not for a different instrument.
+    # 2014-10-15). The threshold leaves headroom for a vendor revision but is still too
+    # tight for a different instrument.
     LevelCheck("^VIX vs VIXCLS", Series.VIX_INDEX, Series.VIXCLS, Decimal("3.5")),
 )
 
@@ -485,7 +485,8 @@ class PublishedPrint:
 
 # Published MOVE closes used to confirm that Yahoo's ^MOVE really is the ICE BofA MOVE
 # index, despite the misleading instrument name it serves for the symbol. Each print is
-# a level a third party published with its date, and Yahoo matches every one exactly.
+# a level a third party published; SIFMA gives its two without a calendar date, so those
+# are dated by the session on which Yahoo shows the level. Yahoo matches all four exactly.
 # Yahoo's history is not identical to ICE's on every date, so the check asks whether the
 # symbol is MOVE, not whether every historical print matches the vendor of record. All
 # prints predate 2021, so the check never reads the sealed verification window.

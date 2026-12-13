@@ -66,8 +66,8 @@ Yahoo switches the meta symbol for some feeds between the requested symbol and t
 | `T10Y3M` = `DGS10` − `DTB3` | 0.35 points | 0.33, May 2000 |
 | Yahoo `^TNX` vs FRED `DGS10` | 0.15 points | 0.109, 2000-02-09 |
 | Yahoo `^IRX` vs FRED `DTB3` | 0.60 points | 0.51, 2008-09-29 |
-| Yahoo `^VIX` vs FRED `VIXCLS` | 3.5 points | 0.98, 2014-10-15; headroom for later vendor revisions |
-| `^MOVE` vs published MOVE closes | 0.10 points | exact on four published closes, 2008-2020 |
+| Yahoo `^VIX` vs FRED `VIXCLS` | 3.5 points | 0.98, 2014-10-15; the tolerance leaves headroom for vendor revisions |
+| `^MOVE` vs published MOVE levels | 0.10 points | exact on four published levels, 2008-2020 |
 
 Yahoo serves `^MOVE` under a misleading instrument name ("Northern Trust iBoxx 5-Year Tar"), and its history differs from the index provider's on some dates. The values are the ICE BofA MOVE index, so the job pins them against published closes — the table with its sources is in `market_regime/library.py` — instead of trusting the label. `FRED VIXCLS` is stored as the second source for `^VIX` and is not a signal input.
 
