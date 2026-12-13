@@ -16,6 +16,7 @@ STATUS_GLYPH = {
     "FAIL": "FAIL",
     "OUT_OF_WINDOW": "out of window",
     "UNAVAILABLE": "unavailable",
+    "INSUFFICIENT_EVIDENCE": "insufficient evidence",
     "REPORTED": "reported",
 }
 
@@ -277,6 +278,7 @@ def render(document: Mapping) -> str:
         lines.append("")
     lines.extend(_estimator_section(document))
     lines.extend(_c4_section(criteria))
+    lines.extend(_sleeves_section(document))
 
     # ------------------------------------------------------------------ 5
     lines.append("## 5. Reproducibility and evidence")
@@ -459,5 +461,90 @@ def _c4_section(criteria: Sequence[Mapping]) -> list[str]:
             rows,
         )
     )
+    lines.append("")
+    return lines
+
+
+def _sleeves_section(document: Mapping) -> list[str]:
+    """C5-C7: the sleeve validation block, when the run scored one."""
+    block = document.get("sleeves") or {}
+    if block.get("status") != "SCORED":
+        return []
+    policy = block.get("policy") or {}
+    judgment = policy.get("judgment") or {}
+    calendar = block.get("calendar") or {}
+    lines = [
+        "**Sleeve forecasts (C5-C7): historical mean by `US_EQ` regime**",
+        "",
+        f"- Method `{block.get('method_version')}`, policy hash "
+        f"`{str(block.get('policy_hash', ''))[:16]}`, universe manifest "
+        f"`{str(block.get('manifest_id', ''))[:16]}`, labels "
+        f"`{str(block.get('labels_hash') or '')[:16]}`, scorecard "
+        f"`{block.get('scorecard_id')}`.",
+        f"- Target is the simple total return from the close on `s+1` through the close on "
+        f"`s+22`, and excess is net of `{block.get('benchmark')}` on identical endpoints. "
+        f"Thresholds were frozen through {(policy.get('frozen_through') or '-')} and are "
+        f"judged on {judgment.get('start')} to {judgment.get('end')}.",
+        f"- Calendar: {len(calendar.get('origins') or [])} scheduled month-end origins, "
+        f"{len(calendar.get('skipped') or [])} skipped. Every accepted target lies wholly "
+        "inside the judgment segment, so no window is scored twice.",
+        "",
+    ]
+    rows = []
+    for ticker, row in (block.get("sleeves") or {}).items():
+        rows.append(
+            [
+                ticker,
+                share(row.get("coverage")),
+                str(row.get("paired_scores", 0)),
+                str(row.get("eligible_origins", 0)),
+                number(row.get("excess_r2")),
+                number(row.get("absolute_r2")),
+                number(row.get("band_coverage_excess")),
+                row.get("status", "-"),
+            ]
+        )
+    lines.append(
+        table(
+            [
+                "Sleeve",
+                "Coverage",
+                "Paired",
+                "Eligible",
+                "Excess R2",
+                "Absolute R2",
+                "Band coverage",
+                "C5 status",
+            ],
+            rows,
+        )
+    )
+    lines.append("")
+    c6 = block.get("c6") or {}
+    lines.append(
+        f"- **C6 rank IC**: {c6.get('status')} with mean IC {number(c6.get('mean_ic'))} over "
+        f"{c6.get('defined_origins', 0)} defined origins "
+        f"({c6.get('undefined_origins', 0)} undefined on a constant vector, "
+        f"{c6.get('thin_origins', 0)} below the six-sleeve cross-section)"
+        + (f": {c6.get('reason')}" if c6.get("reason") else ".")
+    )
+    c7 = block.get("c7") or {}
+    tilt = c7.get("tilt") or {}
+    equal = c7.get("equal_weight") or {}
+    if tilt:
+        lines.append(
+            f"- **C7 net tilt**: {c7.get('status')} with tilt annualised "
+            f"{number(tilt.get('annualised_return'))} against equal weight "
+            f"{number(equal.get('annualised_return'))}, drawdowns "
+            f"{number(tilt.get('max_drawdown'))} and "
+            f"{number(equal.get('max_drawdown'))}, {c7.get('active_rebalances', 0)} active "
+            f"rebalances of {c7.get('rebalances', 0)} at {c7.get('cost_bps')} bp"
+            + (f": {c7.get('reason')}" if c7.get("reason") else ".")
+        )
+    else:
+        lines.append(
+            f"- **C7 net tilt**: {c7.get('status')}"
+            + (f" — {c7.get('reason')}" if c7.get("reason") else ".")
+        )
     lines.append("")
     return lines

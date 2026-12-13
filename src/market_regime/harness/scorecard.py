@@ -52,6 +52,12 @@ def harness_fingerprint() -> str:
     for path in sorted(root.rglob("*.py")):
         digest.update(path.relative_to(root).as_posix().encode("utf-8"))
         digest.update(path.read_bytes())
+    # The sleeve estimator lives outside the harness package but produces this
+    # scorecard's C5-C7 block, so its bytes belong to the harness identity too.
+    estimator = root.parent / "sleeve_forecast.py"
+    if estimator.exists():
+        digest.update(estimator.name.encode("utf-8"))
+        digest.update(estimator.read_bytes())
     return digest.hexdigest()
 
 
@@ -381,7 +387,14 @@ def build_scorecard(
     daily_rows: Sequence[dict],
     runtime_s: float,
     created_at: datetime | None = None,
+    sleeves: Mapping | None = None,
+    sleeve_criteria: Sequence[dict] = (),
 ) -> dict:
+    # The sleeve records belong to the criteria table only. The market-level
+    # guardrails and diagnostics arrays stay exactly what the A-D criteria
+    # emit, so a sleeve row is never counted twice.
+    market_records = list(criteria_records)
+    criteria_records = market_records + list(sleeve_criteria)
     primary, detail = primary_result(scores, policy)
     # Eval loop §3 epoch 0: "Count both trials", so N is the two registered
     # estimators. The selection is implied by comparing them, not a third trial.
@@ -458,8 +471,8 @@ def build_scorecard(
             "snapshot": dict(snapshot_description),
         },
         "primary": primary,
-        "guardrails": [record for record in criteria_records if record["gate"]],
-        "diagnostics": [record for record in criteria_records if not record["gate"]]
+        "guardrails": [record for record in market_records if record["gate"]],
+        "diagnostics": [record for record in market_records if not record["gate"]]
         + diagnostic_records(scores, policy, primary),
         "pbo": {
             "value": None,
@@ -520,6 +533,14 @@ def build_scorecard(
         "withholding": dict(withholding),
         "headline_estimators": {
             market: score.selection for market, score in scores.items()
+        },
+        # MARK-13's C5-C7 block. Absent sleeve inputs are an explicit NOT_SCORED
+        # record, never a silently missing section.
+        "sleeves": dict(sleeves)
+        if sleeves is not None
+        else {
+            "status": "NOT_SCORED",
+            "reason": "this run did not score the sleeve universe",
         },
     }
     document["payload_hash"] = payload_hash(document)

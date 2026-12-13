@@ -131,7 +131,7 @@ uv run market-regime-harness run --data-dir data/raw/v04-pre2021 --out-dir repor
 
 | File | Contents |
 | --- | --- |
-| `reports/mark-4/scorecard.json` | The trial scorecard of eval-loop §5 plus every §4 A-D criterion, validated against `src/market_regime/harness/schema/scorecard.schema.json` before it is written |
+| `reports/mark-4/scorecard.json` | The trial scorecard of eval-loop §5 plus every §4 A-D criterion, validated against `src/market_regime/harness/schema/scorecard.schema.json` before it is written; when sleeve prices are present it also carries the C5-C7 block |
 | `reports/mark-4/report.md` | The human-readable report, rendered from the JSON only |
 | `reports/mark-4/daily.csv` | The immutable daily artifact: per (date, market) label, probabilities, headline estimate, spread, target, and all four CRPS values |
 | `reports/mark-4/labels.csv` | The label artifact the scorecard's `labels_hash` covers |
@@ -151,6 +151,17 @@ Every gating criterion carries one of four statuses, so the report never leaves 
 - **B5** is a second real label replay with a disjoint seed set, not a re-score of the first.
 - **D2** re-runs the classifier with the store truncated at 50 seeded dates and requires every record to reproduce field for field. **D3** is the truncation job's independent full relabel of every market: its artifact hash must equal the primary run's, so every market gets a second full recompute for no extra cost. **D4** removes five sessions of one market's series in memory and requires that market to be withheld with a reason while the others still score.
 - **Seeds and hashes.** Seeds are fixed in the policy; the band seed is per (market, date); the bootstrap seed is per policy. The payload hash excludes wall-clock fields, so two runs over the same snapshot and policy are byte-identical and the artifacts say which policy, harness and lockfile produced them.
+
+### Sleeve forecasts (C5-C7)
+
+The same run scores the 15 US equity sleeves and the SPY benchmark that MARK-12 ingests. The estimator is the scope spec §3 historical mean within each published `US_EQ` regime; C5-C7 judge it on the 2015-01-01 to 2020-12-31 judgment window. The result is an explicit `sleeves` block in `scorecard.json` and a section in the rendered report, carrying the calendar, the coverage denominator, both estimators' R², every origin's rank IC, both C7 portfolios and the lineage (`policy_hash`, `manifest_id`, `labels_hash`, `input_snapshot_id`, `scorecard_id`). A snapshot with no sleeve prices scores the market criteria as before and records `sleeves.status = NOT_SCORED` with the reason; `--no-sleeves` does the same on purpose.
+
+The two return conventions are different, and that is deliberate:
+
+- **Market-level `hist_ret_1m_label`** (unchanged here) averages **log** returns from the close on `s` through the close on `s+21`. Its maturity rule and convention are part of the open MARK-7 reconciliation (scope spec §6 Q9).
+- **Sleeve estimator** averages **simple USD total returns** `A[s+22] / A[s+1] - 1` on the adjusted close, entry at the next close, with excess measured against SPY on the identical endpoints. A target is countable only when `s+1+21 <= t`, so a window that crosses the score boundary is purged rather than filled from the next year. This matches the next-close execution convention of the market-level target and MARK-5's publication.
+
+The method and thresholds were frozen on data available before 2015-01-01 and are literals in `SleevePolicy`, so a change is a reviewable diff rather than a run-time choice. A cell publishes only with at least 30 matured windows **and** at least 5 disjoint ones; the floors gate independently and a cell below either stays blank. C5 scores both estimators on the identical set of origins (the intersection of their numeric estimates and the matured pairs), C6 uses average ranks for ties and treats a constant cross-section as undefined, and C7 trades at the next close, charges 10 bp per dollar bought or sold and liquidates at the last target's exit. A held sleeve that cannot be marked with a valid close withholds the strategy score and names the feed and date instead of filling a price.
 
 ### What the harness does not do
 

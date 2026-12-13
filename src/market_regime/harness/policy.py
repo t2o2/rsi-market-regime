@@ -35,7 +35,7 @@ from ..sources import DataError, Series
 
 # Bumped when the harness's own scoring definitions change, so old scorecards
 # can be told apart from new ones even under the same policy digest.
-HARNESS_RELEASE = "mr-harness-v1.0"
+HARNESS_RELEASE = "mr-harness-v1.1"
 
 # v1 labels six markets and no crypto (scope v0.6 §1, MARK-16), and the
 # classifier no longer defines a `BTC` spec, so the scored universe is

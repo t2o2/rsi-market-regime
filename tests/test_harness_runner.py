@@ -15,8 +15,11 @@ import numpy as np
 import pytest
 
 from market_regime.features import Metric
+from market_regime.calendars import sessions as nyse_sessions
 from market_regime.harness import cli, runner, scorecard
 from market_regime.harness.policy import ModelSettings, Policy
+from market_regime.sleeve_forecast import SleevePolicy
+from market_regime.sleeves import sleeve_registry, sleeve_universe
 from market_regime.regime import MarketSpec
 from market_regime.sources import DataError, Series
 from market_regime.storage import CsvStore, Observation
@@ -278,3 +281,98 @@ def test_the_cli_exit_code_follows_the_withheld_markets():
     # written and the other markets published.
     assert cli.run_exit_code([]) == 0
     assert cli.run_exit_code(["GOLD"]) == 1
+
+
+# --- MARK-13: the sleeve block through the real runner -------------------------------
+
+SLEEVE_START = date(2013, 1, 2)
+SLEEVE_END = date(2016, 12, 30)
+SLEEVE_DAYS = tuple(
+    nyse_sessions("NYSE", SLEEVE_START, SLEEVE_END)
+)
+
+
+def sleeve_fixture_rows():
+    rng = np.random.default_rng(11)
+    equity = prices(count=len(SLEEVE_DAYS), seed=13, start=100.0)
+    rows = [
+        Observation(Series.EQUITY, day, Decimal(str(round(float(price), 6))), "test", RETRIEVED)
+        for day, price in zip(SLEEVE_DAYS, equity)
+    ]
+    rows += [
+        Observation(Series.CASH, day, Decimal("2.10"), "fred:DTB3", RETRIEVED)
+        for day in SLEEVE_DAYS
+    ]
+    for offset, entry in enumerate(sleeve_registry()):
+        path = prices(
+            count=len(SLEEVE_DAYS), seed=50 + offset, start=80.0 + offset,
+            drift=0.0002 * (offset - 7), volatility=0.008,
+        )
+        rows += [
+            Observation(
+                entry.adjusted, day, Decimal(str(round(float(price), 6))), "test", RETRIEVED
+            )
+            for day, price in zip(SLEEVE_DAYS, path)
+        ]
+    return rows
+
+
+def sleeve_fixture_policy():
+    cutoff = SLEEVE_DAYS[-1]
+    return replace(
+        Policy(),
+        markets=("US_EQ",),
+        model=ModelSettings(seeds=(1,), max_iter=5, band_paths=40),
+        robustness_seeds=(3, 4),
+        cutoff=cutoff,
+        sealed_start=cutoff + timedelta(days=1),
+        evaluation_from=date(2014, 1, 2),
+        training_start=date(2014, 1, 2),
+        training_end=date(2014, 12, 31),
+        test_start=date(2015, 1, 2),
+        selection_end=date(2014, 12, 31),
+        holdout_start=date(2015, 1, 2),
+        bootstrap_paths=50,
+        bootstrap_mean_block=2,
+        thresholds=replace(Policy().thresholds, lookahead_pairs=0),
+    )
+
+
+def test_a_run_with_sleeve_prices_scores_c5_to_c7_and_records_the_lineage(tmp_path):
+    (tmp_path / "snapshot").mkdir(parents=True)
+    CsvStore(tmp_path / "snapshot").replace(sleeve_fixture_rows())
+    output = runner.run(
+        tmp_path / "snapshot",
+        tmp_path / "reports",
+        policy=sleeve_fixture_policy(),
+        workers=1,
+        specs={"US_EQ": spec_for("US_EQ", Series.EQUITY)},
+        lookahead_pairs=0,
+        withholding=False,
+        sleeve_policy=replace(
+            SleevePolicy(), judgment_start=date(2015, 1, 2), judgment_end=SLEEVE_DAYS[-1]
+        ),
+    )
+    document = output.scorecard
+    scorecard.validate(document)
+    block = document["sleeves"]
+    assert block["status"] == "SCORED"
+    assert block["policy_hash"] != SleevePolicy().digest()
+    assert block["policy"]["judgment"]["end"] == SLEEVE_DAYS[-1].isoformat()
+    assert block["manifest_id"]
+    assert block["calendar"]["origins"], "the synthetic axis has 2015-2016 month ends"
+    assert set(block["forecast_validated"]) == {
+        entry.ticker for entry in sleeve_universe()
+    }
+    ids = [record["id"] for record in document["criteria"]]
+    assert ids.count("C5") == 15
+    assert "C6" in ids and "C7" in ids
+    assert "Sleeve forecasts (C5-C7)" in output.report_text
+    assert set(block["coverage"]) == {entry.ticker for entry in sleeve_universe()}
+    assert block["coverage"]["XLB"]["paired_scores"] > 0
+
+
+def test_a_snapshot_without_sleeve_prices_says_not_scored(tmp_path):
+    output = run_fixture(tmp_path)
+    assert output.scorecard["sleeves"]["status"] == "NOT_SCORED"
+    assert "sleeve" in output.scorecard["sleeves"]["reason"]

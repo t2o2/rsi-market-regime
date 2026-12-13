@@ -155,6 +155,17 @@
     "truncation": {"type": "array", "items": {"type": "object"}},
     "withholding": {"type": "object"},
     "headline_estimators": {"type": "object"},
+    "sleeves": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {"enum": ["SCORED", "NOT_SCORED"]},
+        "reason": {"type": ["string", "null"]},
+        "method_version": {"type": "string"},
+        "policy_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "scorecard_id": {"type": ["string", "null"]}
+      }
+    },
     "payload_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
   },
   "$defs": {
@@ -208,7 +219,7 @@
         "comparator_value": {},
         "unit": {"type": "string"},
         "n": {"type": "integer", "minimum": 0},
-        "status": {"enum": ["PASS", "FAIL", "OUT_OF_WINDOW", "UNAVAILABLE", "REPORTED"]},
+        "status": {"enum": ["PASS", "FAIL", "OUT_OF_WINDOW", "UNAVAILABLE", "REPORTED", "INSUFFICIENT_EVIDENCE"]},
         "gate": {"type": "boolean"},
         "reason": {"type": ["string", "null"]},
         "detail": {"type": "object"}

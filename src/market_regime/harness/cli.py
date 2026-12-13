@@ -47,6 +47,11 @@ def _common(parser: argparse.ArgumentParser) -> None:
         help="D2 truncation replays to run (policy default; 0 disables)",
     )
     parser.add_argument("--no-withholding", action="store_true", help="skip the D4 drill")
+    parser.add_argument(
+        "--no-sleeves",
+        action="store_true",
+        help="skip the C5-C7 sleeve scorecard even when the snapshot holds sleeve prices",
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -121,6 +126,7 @@ def main(argv: list[str] | None = None) -> int:
             workers=max(1, workers),
             lookahead_pairs=args.lookahead_pairs,
             withholding=not args.no_withholding,
+            sleeves=not args.no_sleeves,
             log=lambda message: print(message, file=sys.stderr),
         )
     except DataError as error:

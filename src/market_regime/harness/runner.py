@@ -19,7 +19,16 @@ from pathlib import Path
 
 from ..regime import MarketSpec
 from ..sources import DataError
-from . import criteria, data, labels as label_module, report, scorecard, scoring
+from . import (
+    criteria,
+    data,
+    labels as label_module,
+    report,
+    scorecard,
+    scoring,
+    sleeve_scoring,
+)
+from ..sleeve_forecast import DEFAULT_POLICY as DEFAULT_SLEEVE_POLICY, SleevePolicy
 from .policy import Policy
 
 DEFAULT_OUT = Path("reports/mark-4")
@@ -49,6 +58,8 @@ def run(
     lookahead_pairs: int | None = None,
     withholding: bool = True,
     specs: dict[str, MarketSpec] | None = None,
+    sleeves: bool = True,
+    sleeve_policy: SleevePolicy = DEFAULT_SLEEVE_POLICY,
     log=None,
 ) -> RunOutput:
     started = time.monotonic()
@@ -114,6 +125,48 @@ def run(
             snapshot, effective, target, spec=(specs or {}).get(target)
         )
 
+    sleeve_block: dict
+    sleeve_records: list[dict] = []
+    us_equity = results.get("US_EQ", {}).get(label_module.PRIMARY)
+    if not sleeves:
+        sleeve_block = sleeve_scoring.not_scored(
+            "sleeve scoring was disabled for this run", sleeve_policy
+        )
+    elif not sleeve_scoring.has_sleeve_inputs(snapshot.rows):
+        sleeve_block = sleeve_scoring.not_scored(
+            "the snapshot holds no sleeve adjusted closes, so C5-C7 could not be scored",
+            sleeve_policy,
+        )
+    elif us_equity is None or us_equity.status != "SCORED":
+        sleeve_block = sleeve_scoring.not_scored(
+            "US_EQ could not be labelled, so no sleeve cell has a conditioning state",
+            sleeve_policy,
+        )
+    else:
+        say("estimating sleeve cells and scoring C5-C7")
+        panel = sleeve_scoring.load_panel(
+            snapshot.rows, us_equity, cutoff=effective.cutoff
+        )
+        scored = sleeve_scoring.score_sleeves(
+            panel,
+            policy=effective,
+            sleeve_policy=sleeve_policy,
+            labels_hash=us_equity.artifact_hash,
+            snapshot_id=snapshot.manifest_hash,
+            classifier_version=(
+                us_equity.records[0].model_version if us_equity.records else None
+            ),
+            seed_set=us_equity.seed_set,
+        )
+        sleeve_block = scored.block
+        sleeve_records = list(scored.criteria)
+        say(
+            f"sleeves: C5 {sleeve_block['c5']['status']} "
+            f"({len(sleeve_block['c5']['validated'])} of {len(sleeve_block['sleeves'])} "
+            f"validated), C6 {sleeve_block['c6']['status']}, "
+            f"C7 {sleeve_block['c7']['status']}"
+        )
+
     say("scoring the success criteria")
     criteria_records = (
         criteria.episode_metrics(scores, effective)
@@ -158,6 +211,8 @@ def run(
         withholding=drill,
         daily_rows=daily_rows,
         runtime_s=time.monotonic() - started,
+        sleeves=sleeve_block,
+        sleeve_criteria=sleeve_records,
     )
 
     scorecard_path = out_dir / SCORECARD_NAME
