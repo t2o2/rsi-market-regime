@@ -9,6 +9,7 @@ from enum import StrEnum
 from functools import partial
 from pathlib import Path
 from typing import Protocol
+from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
@@ -20,6 +21,17 @@ NEW_YORK = ZoneInfo("America/New_York")
 
 class DataError(Exception):
     """A provider or the saved data failed validation."""
+
+
+# Series whose value can never be zero or negative: a stored print that is fails to load.
+POSITIVE = frozenset({
+    "^GSPC", "^NDX", "^RUT", "^990100-USD-STRD", "ACWI", "EEM", "^HSI", "000001.SS",
+    "^KS11", "^TWII", "^BSESN", "^NSEI", "^AXJO", "^GSPTSE", "^BVSP", "^MXX",
+    "^VIX", "^VIX3M", "^MOVE", "^SPGSCI", "VIX", "VIXCLS", "OVXCLS", "GVZCLS",
+    "EURUSD=X", "JPY=X", "GBPUSD=X", "CHF=X", "AUDUSD=X", "CAD=X", "CNY=X", "INR=X",
+    "MXN=X", "BRL=X", "SI=F", "PL=F", "HG=F", "BZ=F", "NG=F", "ZW=F", "ZC=F", "ZS=F",
+    "GOLD", "GC=F", "GLD", "BAA10Y",
+})
 
 
 class Series(StrEnum):
@@ -39,6 +51,59 @@ class Series(StrEnum):
     WTI = "DCOILWTICO"
     WTI_FUTURES = "CL=F"
     GSG = "GSG"
+    # Raw feed library (MARK-9). The value is the provider's own ID, so a stored row
+    # names the feed it came from. docs/specs/raw-feed-catalogue.md is the source of truth.
+    MSCI_WORLD = "^990100-USD-STRD"
+    ACWI = "ACWI"
+    EEM = "EEM"
+    HANG_SENG = "^HSI"
+    SHANGHAI = "000001.SS"
+    KOSPI = "^KS11"
+    TAIEX = "^TWII"
+    SENSEX = "^BSESN"
+    NIFTY = "^NSEI"
+    ASX_200 = "^AXJO"
+    TSX = "^GSPTSE"
+    IBOVESPA = "^BVSP"
+    IPC = "^MXX"
+    NASDAQ_100 = "^NDX"
+    RUSSELL_2000 = "^RUT"
+    IRX = "^IRX"
+    FVX = "^FVX"
+    TNX = "^TNX"
+    TYX = "^TYX"
+    DGS2 = "DGS2"
+    FED_FUNDS = "DFF"
+    T10Y2Y = "T10Y2Y"
+    T10Y3M = "T10Y3M"
+    DFII10 = "DFII10"
+    T10YIE = "T10YIE"
+    T5YIFR = "T5YIFR"
+    VIX_INDEX = "^VIX"
+    VIX3M = "^VIX3M"
+    MOVE = "^MOVE"
+    OVX = "OVXCLS"
+    GVZ = "GVZCLS"
+    EURUSD = "EURUSD=X"
+    USDJPY = "JPY=X"
+    GBPUSD = "GBPUSD=X"
+    USDCHF = "CHF=X"
+    AUDUSD = "AUDUSD=X"
+    USDCAD = "CAD=X"
+    USDCNY = "CNY=X"
+    USDINR = "INR=X"
+    USDMXN = "MXN=X"
+    USDBRL = "BRL=X"
+    SILVER = "SI=F"
+    PLATINUM = "PL=F"
+    COPPER = "HG=F"
+    BRENT_FUTURES = "BZ=F"
+    NATURAL_GAS = "NG=F"
+    WHEAT = "ZW=F"
+    CORN = "ZC=F"
+    SOYBEAN = "ZS=F"
+    # Cross-check sources: stored for validation only, never a signal input.
+    VIXCLS = "VIXCLS"
     # Retired inputs. Keep existing CSVs readable; the current job does not fetch
     # these series. The three bitcoin feeds were stored by an earlier universe:
     # v1 has six labelled markets and no crypto, so they are storage vocabulary
@@ -48,6 +113,7 @@ class Series(StrEnum):
     COINBASE = "CBBTCUSD"
     YAHOO_BTC = "BTC-USD"
     VIX = "VIX"
+    # BAA10Y was retired from the labelled universe and returns with the raw feed library.
     CREDIT = "BAA10Y"
 
 
@@ -73,7 +139,8 @@ def download_bytes(url: str, *, user_agent: str | None = None) -> bytes:
             return response.read()
     except HTTPError as exc:
         raise DataError(f"download failed (HTTP {exc.code})") from None
-    except OSError as exc:
+    except (OSError, HTTPException) as exc:
+        # A truncated or reset response must fail this feed, not abort the whole run.
         raise DataError(f"download failed ({exc.reason if hasattr(exc, 'reason') else exc})") from None
 
 
@@ -132,6 +199,7 @@ class Yahoo:
 
     def __init__(
         self, symbol: str, *, timezone=NEW_YORK, adjusted=False, positive=True,
+        meta_symbol: str | None = None,
         download=partial(download_text, user_agent="Mozilla/5.0"),
     ):
         self.symbol = symbol
@@ -139,6 +207,11 @@ class Yahoo:
         self.adjusted = adjusted
         self.name = "yahoo:adjusted" if adjusted else "yahoo"
         self.positive = positive
+        # Yahoo reports a different meta symbol for some requested symbols, such as
+        # JPY=X -> USDJPY=X, and switches between the two from request to request. Both
+        # forms are accepted; the timezone and interval checks stay strict.
+        self.meta_symbol = meta_symbol or symbol
+        self.meta_symbols = frozenset({symbol, self.meta_symbol})
         self.download = download
 
     def fetch(self, start, end):
@@ -155,10 +228,14 @@ class Yahoo:
                 raise DataError(f"Yahoo reported a chart error for {self.symbol}")
             result, = chart["result"]
             meta = result["meta"]
-            if (meta["symbol"], meta["exchangeTimezoneName"], meta["dataGranularity"]) != (
-                self.symbol, str(self.timezone), "1d",
-            ):
-                raise DataError("Yahoo schema drift: unexpected symbol, timezone or interval")
+            if meta["exchangeTimezoneName"] != str(self.timezone) or \
+                    meta["dataGranularity"] != "1d" or \
+                    meta["symbol"] not in self.meta_symbols:
+                raise DataError(
+                    f"Yahoo schema drift for {self.symbol}: got symbol {meta.get('symbol')!r}, "
+                    f"timezone {meta.get('exchangeTimezoneName')!r}, "
+                    f"interval {meta.get('dataGranularity')!r}"
+                )
             group, field = ("adjclose", "adjclose") if self.adjusted else ("quote", "close")
             quotes, = result["indicators"][group]
             if any(type(stamp) is not int for stamp in result["timestamp"]):
@@ -171,11 +248,16 @@ class Yahoo:
         for day, value in pairs:
             if not start <= day <= end:
                 continue
-            if day in readings:
-                raise DataError(f"Yahoo duplicate date {day}")
-            readings[day] = None if value is None else Reading(
+            reading = None if value is None else Reading(
                 number(value, day, positive=self.positive), self.name,
             )
+            if day in readings:
+                # A provider can repeat a bar verbatim. Repeating it with a different
+                # value is a real conflict and must not be resolved silently.
+                if readings[day] != reading:
+                    raise DataError(f"Yahoo conflicting duplicates on {day}")
+                continue
+            readings[day] = reading
         return readings
 
 

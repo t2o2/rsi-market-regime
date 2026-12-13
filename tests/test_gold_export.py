@@ -10,12 +10,12 @@ from market_regime.sources import DataError, GoldSeries, Reading, TradingViewExp
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SYMBOL = "FX_IDC:XAUUSD"
-FIRST, LAST = date(2024, 1, 3), date(2024, 1, 12)
+FIRST, LAST = date(2020, 1, 7), date(2020, 1, 16)
 # 18:00 New York on the previous calendar day, exactly as the platform exports it.
 STAMP = {
-    date(2024, 1, 3): 1704236400, date(2024, 1, 4): 1704322800, date(2024, 1, 5): 1704409200,
-    date(2024, 1, 8): 1704668400, date(2024, 1, 9): 1704754800, date(2024, 1, 10): 1704841200,
-    date(2024, 1, 11): 1704927600, date(2024, 1, 12): 1705014000,
+    date(2020, 1, 7): 1578351600, date(2020, 1, 8): 1578438000, date(2020, 1, 9): 1578524400,
+    date(2020, 1, 10): 1578610800, date(2020, 1, 13): 1578870000, date(2020, 1, 14): 1578956400,
+    date(2020, 1, 15): 1579042800, date(2020, 1, 16): 1579129200,
 }
 
 
@@ -40,15 +40,15 @@ def bar(day, close, *, open_=None, high=None, low=None, stamp=None):
 def test_each_bar_is_the_session_after_its_new_york_stamp():
     rows = export().fetch(FIRST, LAST)
     assert {day for day, value in rows.items() if value is not None} == set(sessions("NYSE", FIRST, LAST))
-    assert rows[FIRST].value == Decimal("2070.5")
-    assert rows[LAST].value == Decimal("2066.3")
+    assert rows[FIRST].value == Decimal("1552.5")
+    assert rows[LAST].value == Decimal("1575.5")
     assert rows[FIRST].source == f"tradingview-export:{SYMBOL}"
 
 
 def test_indicator_columns_are_ignored_and_can_vary():
     source = export()
     assert source.rows == 8
-    assert source.fetch(FIRST, LAST)[LAST].value == Decimal("2066.3")
+    assert source.fetch(FIRST, LAST)[LAST].value == Decimal("1575.5")
 
 
 def test_provenance_is_recorded():
@@ -62,16 +62,16 @@ def test_provenance_is_recorded():
 
 
 def test_a_weekday_without_a_bar_is_an_explicit_no_print(tmp_path):
-    rows = [bar(day, 2000 + index) for index, day in enumerate(sorted(STAMP)) if day != date(2024, 1, 9)]
+    rows = [bar(day, 2000 + index) for index, day in enumerate(sorted(STAMP)) if day != date(2020, 1, 9)]
     source = export(write_csv(tmp_path / "gap.csv", rows))
     prices = source.fetch(FIRST, LAST)
-    assert prices[date(2024, 1, 9)] is None
-    assert prices[date(2024, 1, 10)].value == Decimal("2005")
+    assert prices[date(2020, 1, 9)] is None
+    assert prices[date(2020, 1, 10)].value == Decimal("2003")
 
 
 def test_dates_after_the_requested_end_are_withheld():
-    prices = export().fetch(FIRST, date(2024, 1, 5))
-    assert max(day for day, value in prices.items() if value is not None) == date(2024, 1, 5)
+    prices = export().fetch(FIRST, date(2020, 1, 9))
+    assert max(day for day, value in prices.items() if value is not None) == date(2020, 1, 9)
 
 
 def test_unexpected_stamp_time_fails_loudly(tmp_path):
@@ -116,7 +116,7 @@ def test_inconsistent_high_low_fails_loudly(tmp_path):
 
 
 def test_a_long_run_without_a_bar_fails_loudly(tmp_path):
-    missing = {date(2024, 1, 8), date(2024, 1, 9), date(2024, 1, 10), date(2024, 1, 11)}
+    missing = {date(2020, 1, 10), date(2020, 1, 13), date(2020, 1, 14), date(2020, 1, 15)}
     rows = [bar(day, 2000) for day in sorted(STAMP) if day not in missing]
     with pytest.raises(DataError, match="consecutive"):
         export(write_csv(tmp_path / "truncated.csv", rows)).fetch(FIRST, LAST)
@@ -143,29 +143,29 @@ def gold(export_end=LAST, futures=None):
 
 def test_gold_continues_on_futures_rebased_at_the_seam():
     futures = Recorded({
-        LAST: Decimal("2090"), date(2024, 1, 16): Decimal("2099"), date(2024, 1, 17): Decimal("2085"),
+        LAST: Decimal("1600"), date(2020, 1, 17): Decimal("1608"), date(2020, 1, 21): Decimal("1595"),
     })
     continue_from = gold(futures=futures)
-    prices = continue_from.fetch(FIRST, date(2024, 1, 17))
-    assert prices[LAST].value == Decimal("2066.3")
+    prices = continue_from.fetch(FIRST, date(2020, 1, 21))
+    assert prices[LAST].value == Decimal("1575.5")
     assert prices[LAST].source == f"tradingview-export:{SYMBOL}"
     # The seam keeps the exported spot level, and the tail is the futures return from there.
-    ratio = Decimal("2066.3") / Decimal("2090")
-    assert prices[date(2024, 1, 16)].value == Decimal("2099") * ratio
-    assert prices[date(2024, 1, 16)].source == f"yahoo:rebased@{LAST}"
-    assert prices[date(2024, 1, 16)].value / prices[LAST].value == Decimal("2099") / Decimal("2090")
+    ratio = Decimal("1575.5") / Decimal("1600")
+    assert prices[date(2020, 1, 17)].value == Decimal("1608") * ratio
+    assert prices[date(2020, 1, 17)].source == f"yahoo:rebased@{LAST}"
+    assert prices[date(2020, 1, 17)].value / prices[LAST].value == Decimal("1608") / Decimal("1600")
 
 
 def test_gold_does_not_read_futures_for_a_window_inside_the_export():
     source = GoldSeries(export(), Recorded({}, fail=True))
     prices = source.fetch(FIRST, LAST)
-    assert prices[LAST].value == Decimal("2066.3")
+    assert prices[LAST].value == Decimal("1575.5")
 
 
 def test_gold_requires_the_seam_session_in_the_futures_leg():
-    futures = Recorded({date(2024, 1, 16): Decimal("2099")})
+    futures = Recorded({date(2020, 1, 17): Decimal("1608")})
     with pytest.raises(DataError, match="seam"):
-        gold(futures=futures).fetch(FIRST, date(2024, 1, 17))
+        gold(futures=futures).fetch(FIRST, date(2020, 1, 21))
 
 
 def test_gold_reports_both_legs():
@@ -176,7 +176,7 @@ def test_gold_reports_both_legs():
 def test_gold_market_reads_the_export_as_its_primary():
     from market_regime.markets import GOLD_EXPORT, markets
 
-    universe = markets(date(2026, 12, 11), gold_export=FIXTURES / "gold-export.csv")
+    universe = markets(date(2020, 12, 31), gold_export=FIXTURES / "gold-export.csv")
     market = next(entry for entry in universe if entry.series.value == "GOLD")
     assert isinstance(market.primary, GoldSeries)
     assert market.start == date(2000, 1, 1)

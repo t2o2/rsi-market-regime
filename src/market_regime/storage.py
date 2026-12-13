@@ -8,7 +8,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from .sources import DataError, Series
+from .sources import POSITIVE, DataError, Series
 
 _COLUMNS = ("series", "observation_date", "value", "source", "retrieved_at")
 
@@ -52,7 +52,7 @@ class CsvStore:
                     )
                     if (
                         not row.value.is_finite()
-                        or (row.series in (Series.EQUITY, Series.VIX) and row.value <= 0)
+                        or (row.series in POSITIVE and row.value <= 0)
                         or not row.source
                         or row.retrieved_at.utcoffset() != UTC.utcoffset(None)
                         or row.date > row.retrieved_at.date()
