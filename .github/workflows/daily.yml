@@ -1,0 +1,136 @@
+name: Daily signal
+
+# Runs the daily regime signal on every NYSE trading evening. 00:30 UTC,
+# Tuesday to Saturday, is 19:30 New York in winter and 20:30 in summer: after
+# the 19:00 New York cutoff that makes a session's inputs final (see
+# docs/specs/regime-signal-output.md, "Cadence"). There is no pull_request
+# trigger — this job publishes, it does not test.
+#
+# What may survive a run is the Actions cache, and only two things: the raw
+# store, which is public market data, and the published signal rows dated after
+# the sealed verification block (2021-01-04 to 2026-12-11). A run rebuilds the
+# earlier years in order to label the newest session, then
+# `market-regime-daily prune` deletes those rows and every derived file, and
+# `market-regime-daily scan` fails the job if one is still there before the
+# cache is saved.
+#
+# This job renders no dashboard: MARK-25 Stage A publishes the signal only, so
+# the Pages site and output/dashboard.html are untouched.
+#
+# MARKET_REGIME_SEALED_LOG keeps a sealed date out of this public log: every
+# date of the block is printed as [sealed], and a record published for a sealed
+# session is counted rather than printed.
+#
+# Every action is pinned to the commit SHA of the release named beside it, for
+# the reason recorded in pages.yml: a floating major tag can stop existing.
+
+on:
+  schedule:
+    - cron: '30 0 * * 2-6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-signal
+  cancel-in-progress: false
+
+env:
+  DATA_DIR: data/raw/v04
+  OUT_DIR: output
+  MARKET_REGIME_SEALED_LOG: '1'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # A cold run refits every month of six markets; the measured backfill is
+    # ~25 minutes (docs/specs/regime-signal-output.md, "What a run costs").
+    timeout-minutes: 120
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Restore the raw store and the published live rows
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            data/raw/v04
+            output
+          # One immutable entry per attempt; the prefix restores the newest.
+          key: daily-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            daily-
+
+      - name: Is there a session to publish?
+        id: session
+        run: |
+          uv run --frozen market-regime-daily session \
+            --out-dir "$OUT_DIR" --github-output "$GITHUB_OUTPUT"
+
+      - name: Check the gold input
+        if: steps.session.outputs.publish == 'true'
+        # Ingestion builds the GOLD market from the daily XAUUSD export before
+        # it downloads anything, so a run without the file fails at startup.
+        # The export is a hand download from the charting platform (AGENTS.md,
+        # "Data") and is not in the repository; a runner has to have it at this
+        # path. Failing here names the input instead of printing a traceback
+        # from deep inside the market universe.
+        run: |
+          gold='data/FX_IDC_XAUUSD, 1D.csv'
+          if [ ! -f "$gold" ]; then
+            echo "::error::${gold} is missing, and ingestion cannot build the GOLD market without it. The export is a hand download from the charting platform (AGENTS.md, Data)."
+            exit 1
+          fi
+
+      - name: Ingest
+        id: ingest
+        if: steps.session.outputs.publish == 'true'
+        # A failed ingest must not stop the publisher: a market withheld for bad
+        # data must not stop the healthy markets publishing (daily-signal.sh).
+        continue-on-error: true
+        run: |
+          if [ -f "$DATA_DIR/observations.csv" ]; then
+            uv run --frozen market-regime-ingest update --data-dir "$DATA_DIR"
+          else
+            # `update` refuses an empty store, and a first run has no cache yet.
+            uv run --frozen market-regime-ingest backfill --data-dir "$DATA_DIR"
+          fi
+
+      - name: Publish the signal
+        id: publish
+        if: steps.session.outputs.publish == 'true'
+        continue-on-error: true
+        run: |
+          uv run --frozen market-regime-signal \
+            --data-dir "$DATA_DIR" --out-dir "$OUT_DIR"
+
+      - name: Remove the sealed years from what may persist
+        run: uv run --frozen market-regime-daily prune --out-dir "$OUT_DIR"
+
+      - name: Scan the cache paths for a sealed row
+        id: scan
+        run: uv run --frozen market-regime-daily scan --out-dir "$OUT_DIR"
+
+      - name: Save the raw store and the live rows
+        if: always() && steps.session.outputs.publish == 'true' && steps.scan.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            data/raw/v04
+            output
+          key: daily-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Fail the run when a publish step failed
+        if: always() && steps.session.outputs.publish == 'true'
+        run: |
+          if [ "${{ steps.ingest.outcome }}" != "success" ] || \
+             [ "${{ steps.publish.outcome }}" != "success" ]; then
+            echo "::error::the daily signal did not publish cleanly; see the step logs above"
+            exit 1
+          fi
