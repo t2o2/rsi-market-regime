@@ -2,7 +2,7 @@
 
 > Imported from Multica doc `e2a27262-d123-4db3-9247-c4139023e7d2` (revision 14) on 2026-12-12. This file is now the source of truth.
 
-**Status** · draft for review | **Owner** · project maintainer | **Issue** · MARK-8 | **Harness** · MARK-4 | **Version** · 0.3 (2026-12-12)
+**Status** · draft for review | **Owner** · project maintainer | **Issue** · MARK-8 | **Harness** · MARK-4 | **Verification** · MARK-24 | **Version** · 0.4 (2026-12-13)
 
 The system pre-registers and tests changes to published per-regime return forecasts. A Reviewer agent checks for leakage before the test champion advances. An isolated verifier evaluates each production nominee on a sealed time window. The ledger drives the next research iteration and tracks verified improvement for the owner.
 
@@ -12,6 +12,10 @@ The system pre-registers and tests changes to published per-regime return foreca
 - **Operations** run unattended under a versioned policy. The Reviewer agent checks candidates, and the verifier and deployment service enforce the release gates. The owner sets policy changes. This supersedes the per-promotion approval and owner-only hold-out access in the original MARK-8 description.
 - **Flexible defaults** The initial horizon remains 21 NYSE trading sessions. Split dates, supported horizons, trial budgets, and thresholds are configurable in the evaluation policy and fixed during a run. The first market remains `US_EQ`, with equal weighting as MARK-2 adds eligible markets. The data budget is $0.
 - **Scope alignment (resolved in MARK-16).** Scope v0.6 selects the headline estimator on pre-2015 data (this spec's training segment), judges C1–C4 on 2015-01-01 to 2020-12-31 (this spec's test segment), and leaves 2021-01-04 to 2026-12-11 to sealed verification (§2.5). The v1 verdict is the first test scoring of the frozen epoch-0 baseline. Later test results are selection evidence.
+- **The historical block is spent once, now, on the current model (owner decision, 2026-12-13; MARK-24).** The model is frozen at a named commit (the epoch-0 baseline). There is no candidate/incumbent pair, so the block scores it against the **no-regime forecast** RFS already uses as its benchmark (§1.1). The gate is `RFS > 0` with a one-sided 95% stationary-block bootstrap lower bound above zero, together with the applicable absolute criteria of §3 step 1 (A3 where the market is eligible). Later checks use the forward 504-session blocks §2.5 already defines.
+- **Publication follows completion, not success.** The dashboard is published once this check has completed, whether it passes or fails. The result — pass/fail, scores and intervals — goes only to the owner, in a private report on the owner's machine. It is never published on the site, committed to the repo, quoted in an issue comment or placed in any agent's context.
+- **The marker, not the result, unseals the window.** This replaces "stays sealed" in `GOAL.md`: *the sealed window (2021-01-04 to 2026-12-11) stays sealed until its one-time verification completes and its marker is on `main`; its results stay private to the owner.* The marker `verification/<block_id>.json` records completion only and carries no score and no verdict.
+- **Research stays capped at 2020-12-31.** Using the window for research needs a separate owner decision.
 
 ## 1. Scorecard
 
@@ -183,6 +187,15 @@ The PBO limits and δ\_min are **ASSUMPTION** pending baseline measurement. Test
 - Reserve one candidate–comparator pair per block in a durable transaction. Interrupted executions may retry the identical pair, snapshot and policy under the same reservation. Finalize a block once. Failure, insufficient coverage or a failed gate leaves the incumbent active. The next nomination uses a new block.
 - The verifier sends a signed decision to deployment and writes a restricted audit report for the owner. The research loop advances its own test champion from test results. Repeated adaptive decisions on the same hold-out can compromise inference even when the rows stay hidden. [Dwork et al., The Reusable Holdout](https://pubmed.ncbi.nlm.nih.gov/26250683/)
 
+**The one-time historical check (MARK-24).** The first opportunity is the historical block 2021-01-04 to 2026-12-11, and it is spent once. The harness implements it as two operator commands; the runbook is §8.
+
+- **Reserve first.** `market-regime-harness reserve` writes a reservation record *before any sealed row is read*. It freezes the block dates, the policy digest, the model artifact (commit and config), and the benchmark and gate definitions. It reads no observation, so it runs before the store is ingested.
+- **Then verify.** `verify --reservation <id>` refuses a missing reservation, a reservation whose recorded hashes no longer match the code that would run it, a block that already has a completion marker, and a second reservation for the same block. Only after those checks does it read the store, and it reads it with the block's own end date as the cutoff. A retry of the same reservation after a crash is allowed and reproduces the report byte for byte; a completed block refuses a rerun.
+- **Only this command scores sealed rows.** `provision` still reads a mixed store only to drop its sealed rows, and every research command still refuses a store that holds them.
+- **The result stays private.** The full report goes to `--report-dir`, which must lie outside every git working tree. Standard output and error carry only the report path, the marker path and the block's two dates: no score, no interval, no pass/fail, no row count and no date inside the block.
+- **The marker holds no result.** `verification/<block_id>.json` records the block id, its start and end, the reservation id, the policy digest, the artifact hash, the completion timestamp, the report's sha256 and `"status": "complete"`. It carries no score and no pass/fail. A failed or invalid check completes too: the marker is written, the results stay private, and the baseline stays in place.
+- **The marker on `main` is what unseals the window** for the publication of its labels and prices (MARK-26). The report itself is never published.
+
 ## 3. Acceptance rule (mechanical; no override)
 
 The candidate C is compared with the test champion K on common scored days. The decision is taken at the **first failing step**:
@@ -226,6 +239,14 @@ Nominate the current reviewer-approved test champion at the scheduled cutoff if 
 4. Publish a signed decision. Deploy a verified candidate by swapping the registry pointer against the expected incumbent with the frozen artifact hash. Score and deploy that exact artifact. If the incumbent changed during shadow verification, record a stale comparison and keep the current production version.
 
 **ASSUMPTION** For first release, use the no-regime forecast as the RFS comparator and require the same release gates, including positive skill. A failed first release leaves the baseline available for research and the release state pending. Once the policy is active, each release is fully unattended.
+
+**First release, on the historical block (MARK-24).** For v1 there is no candidate–incumbent pair: the release gate compares the frozen epoch-0 baseline with the no-regime forecast. The reserved block passes when all of the following hold:
+
+1. every market in the loop set has at least 252 eligible forecast origins (§2.1's coverage floor);
+2. `RFS > 0`, with the one-sided 95% stationary-block bootstrap lower bound of the §2.4 paired series above zero;
+3. A3 (the 2022 rate shock) passes on the block for each market it covers, where that market is eligible.
+
+Anything else is recorded as `FAIL`, and a market that could not be labelled or scored makes the run `INVALID`. Either way the check is complete and the block is spent, and the result appears only in the private report (§2.5). A pass changes no pointer: there is no separately credentialed deployment target yet, so the verified baseline remains the production model, and the dashboard publishes the window once the marker is on `main`.
 
 **Version and rollback.** Research champions carry artifact and config hashes. Production uses `mr-vMAJOR.MINOR.PATCH`. A taxonomy or universe change requires a scope revision. Minor versions are verified model promotions, and patches are data corrections recorded with a new snapshot. The deployment registry records policy, candidate, prior version, verification receipt, artifact hash and timestamps. Promotion and rollback are idempotent and preserve published history. The Engineer's runner automatically restores the prior version after two consecutive operational failures in a new release's first 20 live sessions and records the cause. Performance alerts go to the restricted report and pause new releases when an integrity gate fails.
 
@@ -345,6 +366,53 @@ The v1 report shows improvement only when scores support it. Test champion gains
 
 - **MARK-7 alignment.** **Answered (MARK-16):** no. Selection uses training (pre-2015), C1 and C4 are judged on test (2015–2020), and verification starts on 2021-01-04.
 - **Rollout ownership.** Who owns the unattended orchestration and release wiring once MARK-4 ships the event and verifier contracts? The research and one-command harness deliverables can proceed.
+
+## 8. Runbook: the one-time sealed check
+
+Run it once, on the owner's machine, from a fresh clone in a **new** directory. The owner's pre-rewrite copy has the old history and its own data store; do not use it. The command names and flags below are the shipped CLI; the block, policy, artifact and gate are the ones this spec pins.
+
+```sh
+# 1. A fresh clone in a new directory. The model artifact is the commit you stand on.
+git clone https://github.com/t2o2/rsi-market-regime ~/market-regime-verify
+cd ~/market-regime-verify
+uv sync
+git rev-parse HEAD
+
+# 2. Reserve the block before any sealed row is read. It needs no data.
+uv run market-regime-harness reserve \
+    --state-dir ~/market-regime-verification \
+    --commit "$(git rev-parse HEAD)"
+
+# 3. Ingest the full store, including the sealed years, up to the block's last session.
+#    The gold export is the owner's by-hand file: copy it in, never commit it.
+cp "<path to FX_IDC_XAUUSD, 1D.csv>" "data/FX_IDC_XAUUSD, 1D.csv"
+uv run market-regime-ingest backfill \
+    --data-dir data/raw/v04 --as-of 2026-12-11
+
+# 4. Run the check. Keep the report directory outside every git working tree.
+uv run market-regime-harness verify \
+    --reservation <the id printed in step 2> \
+    --state-dir ~/market-regime-verification \
+    --data-dir data/raw/v04 \
+    --report-dir ~/market-regime-verification/report \
+    --marker-dir verification \
+    --commit "$(git rev-parse HEAD)" \
+    --workers 8
+
+# 5. Commit the marker and nothing else: no report, no data, no state.
+git add verification/block-20210104-20261211.json
+git diff --cached --stat
+git commit -m "Add the sealed-window verification completion marker"
+```
+
+What each command guarantees, and what the run prints:
+
+- `reserve` prints the reservation path and id, the block's two dates, the policy digest and the artifact hash. Re-running it with the same commit is a byte-identical no-op; a different commit for the same block is refused, because a block is reserved once.
+- `verify` refuses before reading anything when the reservation is missing, drifted from this checkout, already marked complete, or contradicted by another reservation. The store must hold no row after the block's last session: ingest with `--as-of 2026-12-11`, not with "today".
+- On success `verify` prints exactly three lines — the report path, the marker path and the block's two dates — and exits 0 whether the check passed or failed. Exit 2 is a refusal; exit 1 means the run could not complete (the reason is in `<report-dir>/failure.txt`, which is private like the report).
+- The private report (`report.json` and `report.md`) stays on the owner's machine. Only the marker is committed, and it is committed unchanged. The Reviewer checks that the marker holds no result field.
+
+After the marker is on `main`, the private report stays wherever the owner keeps it, the marker JSON is pasted on the issue, and MARK-26 may publish the window's labels and prices. No result, score or in-window number goes into the repo, the site or an issue comment.
 
 ## Handoff
 

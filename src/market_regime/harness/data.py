@@ -7,10 +7,12 @@ A silent date filter would let a sealed row into memory, and a sealed row in
 memory is a sealed outcome one bug away from a report; refusing the store makes
 the seal a precondition of the run instead of a convention.
 
-The cost of that rule is that a mixed store cannot be scored. ``provision`` is
-the one command that reads it, keeps the rows at or before the cutoff and writes
-a new store; it is an operator action, documented as such, and the research run
-then reads only the provisioned copy, whose file hash it records.
+The cost of that rule is that a mixed store cannot be scored. Two operator
+paths touch such a store, and only those two: ``provision`` keeps the rows at or
+before the cutoff and writes a new store, and the one-time sealed check
+(``verification.verify``) reads it with the verification block's own end date.
+The research run then reads only the provisioned copy, whose file hash it
+records.
 
 Nothing here labels or scores. It is the data layer the runner builds on.
 """

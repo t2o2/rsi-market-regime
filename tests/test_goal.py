@@ -55,6 +55,20 @@ def test_goal_keeps_the_rule_about_a_failed_test(goal_text):
     assert "not a reason to tune" in goal_text
 
 
+def test_goal_records_the_one_time_verification_decision(goal_text):
+    # MARK-24: the window stays sealed until the check completes and its marker
+    # is on main, and its results stay private to the owner. A later edit must
+    # not quietly restore the old "stays sealed" wording, which would forbid
+    # the publication the owner approved.
+    assert "stays sealed until its one-time verification completes" in goal_text
+    assert "marker is on `main`" in goal_text
+    assert "results stay private to the owner" in goal_text
+    assert "no-regime forecast" in goal_text
+    assert "whether it passes or fails" in goal_text
+    assert "Research stays capped at 2020-12-31" in goal_text
+    assert "MARK-24" in goal_text
+
+
 def test_readme_links_to_the_goal():
     text = README.read_text(encoding="utf-8")
     assert "GOAL.md" in text

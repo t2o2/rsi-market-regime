@@ -114,11 +114,11 @@ pre-registered miss, are in [Classification](docs/classification.md#behaviour-on
 
 ## Backtest and evaluation harness
 
-`market-regime-harness run` scores the classifier's published history against the v1 scope spec's §4 acceptance tests and renders the MARK-4 report. It is the only command the report needs; `report` re-renders the markdown from a stored scorecard, and `validate` checks a scorecard against the shipped schema.
+`market-regime-harness run` scores the classifier's published history against the v1 scope spec's §4 acceptance tests and renders the MARK-4 report. `report` re-renders the markdown from a stored scorecard, and `validate` checks a scorecard against the shipped schema. `reserve` and `verify` are the one-time sealed check: they are described below and in the eval-loop spec's §8 runbook.
 
 ### Provision a pre-cutoff snapshot first
 
-The research harness refuses any store holding an observation after the policy cutoff (`2020-12-31`), because the sealed verification block from `2021-01-04` is scored only by the verifier (eval-loop spec §2.5, scope spec v0.6 §4). A date filter is not isolation: the runner would still have read the sealed rows. Provisioning is a separate, explicit operator step, and it is the only code that touches those rows — to drop them.
+The research harness refuses any store holding an observation after the policy cutoff (`2020-12-31`), because the sealed verification block from `2021-01-04` is scored only by the verifier (eval-loop spec §2.5, scope spec v0.6 §4). A date filter is not isolation: the runner would still have read the sealed rows. Provisioning is one of the two explicit operator paths that touch those rows, and it only drops them.
 
 ```sh
 uv run market-regime-harness provision --source data/raw/v04 --out data/raw/v04-pre2021
@@ -126,6 +126,12 @@ uv run market-regime-harness run --data-dir data/raw/v04-pre2021 --out-dir repor
 ```
 
 `provision` writes `provenance.json` next to the filtered store, recording the source file hash, the cutoff and how many rows were dropped. It never overwrites an existing snapshot.
+
+### The one-time sealed check
+
+The other operator path is the sealed check of eval-loop spec §2.5 and §3. It runs once, on the owner's machine, from a fresh clone: `reserve` freezes the block (dates, policy digest, model artifact commit and config, benchmark and gate) in a record; `verify --reservation <id>` then scores the block on that frozen model against the no-regime forecast. It refuses a missing reservation, a reservation whose hashes no longer match the code, a block that already has a completion marker, and a second reservation for the same block. Only this command scores sealed rows.
+
+The full result goes to `--report-dir`, which must lie outside every git working tree. Standard output and error carry only the report path, the marker path and the block's two dates. `verification/<block_id>.json` is the completion marker: block id, dates, reservation id, policy and artifact hashes, completion timestamp and the report's sha256. It holds no score and no pass/fail, and it is the only file from this run that is committed. The exact commands are the eval-loop spec's §8 runbook.
 
 ### What one run produces
 
@@ -165,7 +171,7 @@ The method and thresholds were frozen on data available before 2015-01-01 and ar
 
 ### What the harness does not do
 
-- **Not the verifier.** The sealed block, the block reservation, the signed release and unattended promotion (eval-loop §2.5, §3) need a separately credentialed verifier and a deployment target. The seal here is enforced by refusing post-cutoff stores, which is a single-machine guard, not account separation. Wiring the verifier is a follow-up issue.
+- **Not a credentialed verifier.** The one-time check of eval-loop §2.5 and §3 ships as `reserve` + `verify`, but it runs on the owner's machine with the owner's access. It isolates the result by refusing a report directory inside any git working tree, by keeping the verdict out of stdout, and by committing only a marker that holds no result. It is not account separation, and there is no signed release or unattended promotion yet: a verified baseline changes no registry pointer, and wiring that is a follow-up issue.
 - **Not the trial ledger.** PBO and the deflated hurdle (§2.3-§2.4) are reported as `NOT_ESTIMABLE` with a comparable-trial count of zero: this scorecard is one epoch-0 trial, not eight. The hurdle value for the recorded trial count is printed so the decision is reproducible.
 - **No vintage replay.** The store keeps one latest version per (series, date), so a revised series is replayed with its revisions rather than as originally published. `data.cash_rates` uses the rate published on or before the decision day; nothing is forward-filled.
 - **No live trial.** D1 (freshness by 19:00 New York over 20 trading days) is reported as unavailable: it needs a scheduled daily job, not a research replay.

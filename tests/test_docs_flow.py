@@ -117,3 +117,51 @@ def test_classification_docs_keep_the_pre_2021_cutoff():
     text = CLASSIFICATION.read_text(encoding="utf-8")
     assert "2020-12-31" in text
     assert "2021-01-04" in text and "2026-12-11" in text
+
+
+EVAL_LOOP = ROOT / "docs" / "specs" / "self-improvement-metrics-and-evaluation-loop.md"
+
+
+def test_the_spec_records_the_owner_verification_decisions():
+    """MARK-24's four decisions live in the spec, not only in an issue."""
+    text = EVAL_LOOP.read_text(encoding="utf-8")
+    # 1. The historical block is spent now, on the frozen model, against the
+    #    no-regime forecast, with the coverage floor and A3 as absolute gates.
+    assert "The historical block is spent once, now, on the current model" in text
+    assert "no-regime forecast" in text
+    assert "252 eligible forecast origins" in text
+    assert "A3 (the 2022 rate shock)" in text
+    # 2. Publication follows completion; results are owner-private.
+    assert "Publication follows completion, not success" in text
+    assert "private report" in text
+    # 3. The marker unseals the window; it holds no result.
+    assert "stays sealed until its one-time verification completes" in text
+    assert "verification/<block_id>.json" in text
+    # 4. Research stays capped before the window.
+    assert "Research stays capped at 2020-12-31" in text
+
+
+def test_the_spec_ships_the_runbook_for_the_one_time_check():
+    text = EVAL_LOOP.read_text(encoding="utf-8")
+    assert "## 8. Runbook: the one-time sealed check" in text
+    for command in (
+        "market-regime-harness reserve",
+        "market-regime-harness verify",
+        "--reservation",
+        "--report-dir",
+        "--marker-dir verification",
+        "market-regime-ingest backfill",
+        "--as-of 2026-12-11",
+        "verification/block-20210104-20261211.json",
+    ):
+        assert command in text, command
+    # A fresh clone in a new directory, never the pre-rewrite copy.
+    assert "git clone https://github.com/t2o2/rsi-market-regime" in text
+    assert "new directory" in text
+
+
+def test_the_spec_keeps_the_check_off_the_public_site():
+    """The report is private; the spec must never tell a reader to publish it."""
+    text = EVAL_LOOP.read_text(encoding="utf-8")
+    assert "must lie outside every git working tree" in text
+    assert "never published" in text or "never published on the site" in text

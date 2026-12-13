@@ -178,6 +178,7 @@ def run_labels(
     markets: tuple[str, ...] | None = None,
     workers: int = 1,
     determinism: bool = True,
+    seed_sets: tuple[str, ...] = (PRIMARY, ROBUSTNESS),
     specs: dict[str, MarketSpec] | None = None,
     log=None,
 ) -> tuple[dict[str, dict[str, MarketLabels]], list[dict]]:
@@ -186,9 +187,19 @@ def run_labels(
     Returns ``(results, determinism)`` where ``results[market][seed_set]`` holds
     the labels and ``determinism`` records whether a second primary run
     reproduced each market's artifact hash.
+
+    ``seed_sets`` narrows the job set. The research run always wants both (B5
+    is a second real replay); the sealed verification wants only the primary
+    set, because a block is scored on the production seeds alone.
     """
     chosen = markets or policy.markets
     specs = specs or {}
+    unknown = [name for name in seed_sets if name not in (PRIMARY, ROBUSTNESS)]
+    if unknown:
+        raise DataError(f"unknown seed set(s): {', '.join(unknown)}")
+    seed_sets = tuple(seed_sets)
+    if not seed_sets:
+        raise DataError("at least one seed set is required")
     repeated = [market for market in chosen if market in policy.determinism_markets]
     if determinism and not repeated:
         repeated = [chosen[0]]
@@ -205,7 +216,7 @@ def run_labels(
             specs.get(market),
         )
         for market in chosen
-        for seed_set in (PRIMARY, ROBUSTNESS)
+        for seed_set in seed_sets
         for repeat in range(1, (1 + policy.determinism_repeats if market in repeated else 1) + 1)
     ]
     results: dict[str, dict[str, MarketLabels]] = {market: {} for market in chosen}
@@ -228,7 +239,7 @@ def run_labels(
 
     determinism_report: list[dict] = []
     for market in chosen:
-        for seed_set in (PRIMARY, ROBUSTNESS):
+        for seed_set in seed_sets:
             first = collected.get((market, seed_set, 1))
             if first is None:
                 continue
