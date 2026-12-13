@@ -142,7 +142,7 @@ There is no queue to drain and no state to repair: the store and the published h
 
 - **Forecast quality.** No §4 C test has been run on either estimator (MARK-4).
 - **Crypto.** v1 labels six markets; BTC and ETH are out of scope for ingestion and labelling (§1), so nothing crypto is published.
-- **The dashboard.** MARK-6 consumes these files; the output directory has no retention or rotation policy beyond "grow", and a full history at six markets is tens of thousands of rows per model version.
+- **The dashboard.** MARK-6 consumes these files and renders `dashboard.html` beside them ([Dashboard](../dashboard.md)); the output directory has no retention or rotation policy beyond "grow", and a full history at six markets is tens of thousands of rows per model version.
 - **Input vintage.** See `published_at` above.
 - **A failed ingest still publishes, within the staleness allowance.** `scripts/daily-signal.sh` publishes after a failed ingest, and the coverage check accepts a tail up to `regime.STALE_SESSIONS` (3) sessions behind, so a market whose feed failed can publish a print a session or two old instead of being withheld. Whether an ingest failure should hard-withhold every market is a policy call for the owner, not a bug: the current behaviour is the staleness rule MARK-3 reviewed, and the alternative trades a stale print for a missing one.
 - **The sleeve files.** Spec 0.5's §3 also specifies `latest_sleeves.json`, `sleeve_history.csv` and `sleeve_history.parquet`: eleven sector SPDRs plus `IWD`/`IWF`/`IWM`/`RSP`, each conditioned on the `US_EQ` label, with a 16-field cell schema. MARK-14 owns them. Nothing writes them yet, and the block is upstream of this file rather than inside it:

@@ -1,15 +1,17 @@
 #!/bin/sh
 # One daily regime-signal publication. See docs/specs/regime-signal-output.md.
 #
-# Ingest first, then publish. A failure in either step is remembered and the
-# exit code is the last step that failed, but the publisher is always attempted: a
-# market withheld for bad data must not stop the healthy markets publishing
-# (spec §2). Publishing after a failed ingest is safe because the publisher
-# re-checks each market's coverage against the store and withholds a market
-# whose newest print is too old -- it never fills the gap with the cached value.
+# Ingest first, then publish, then render the dashboard. A failure in any step is
+# remembered and the exit code is the last step that failed, but every later step
+# is still attempted: a market withheld for bad data must not stop the healthy
+# markets publishing (spec §2), and a published run should get a page. Publishing
+# after a failed ingest is safe because the publisher re-checks each market's
+# coverage against the store and withholds a market whose newest print is too old
+# -- it never fills the gap with the cached value.
 #
-# A missed day needs no special handling: both steps read the whole window, so
-# the next run appends every session that was skipped.
+# A missed day needs no special handling: the steps read the whole window, so the
+# next run appends every session that was skipped. The dashboard always renders
+# the newest published session, so it catches up too.
 #
 # Environment:
 #   DATA_DIR  store to read; defaults to data/raw/v04 beside this script's repo
@@ -33,6 +35,7 @@ printf '=== %s run, data %s, output %s ===\n' \
 status=0
 uv run market-regime-ingest update --data-dir "$DATA_DIR" || status=$?
 uv run market-regime-signal --data-dir "$DATA_DIR" --out-dir "$OUT_DIR" || status=$?
+uv run market-regime-dashboard --out-dir "$OUT_DIR" || status=$?
 
 printf '=== exit %s ===\n' "$status"
 exit "$status"

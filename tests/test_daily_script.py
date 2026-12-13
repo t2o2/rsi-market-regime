@@ -17,6 +17,7 @@ STUB = """#!/bin/sh
 echo "uv $*"
 case "$*" in
   *update*) exit "${UPDATE_CODE:-0}" ;;
+  *dashboard*) exit "${DASHBOARD_CODE:-0}" ;;
 esac
 exit "${SIGNAL_CODE:-0}"
 """
@@ -44,15 +45,17 @@ def run(tmp_path, **codes):
     )
 
 
-def test_both_steps_run_in_order(tmp_path):
+def test_every_step_runs_in_order(tmp_path):
     result = run(tmp_path)
     assert result.returncode == 0
     lines = [line for line in result.stdout.splitlines() if line.startswith("uv ")]
-    assert len(lines) == 2
+    assert len(lines) == 3
     assert "market-regime-ingest update" in lines[0]
     assert "market-regime-signal" in lines[1]
+    assert "market-regime-dashboard" in lines[2]
     assert "update" in lines[0] and str(tmp_path / "data") in lines[0]
     assert str(tmp_path / "out") in lines[1], "the publisher must get the output directory"
+    assert str(tmp_path / "out") in lines[2], "the dashboard renders beside the published files"
 
 
 def test_a_failed_ingest_still_runs_the_publisher(tmp_path):
@@ -64,6 +67,13 @@ def test_a_failed_ingest_still_runs_the_publisher(tmp_path):
 
 def test_the_signal_failure_is_the_exit_code(tmp_path):
     assert run(tmp_path, SIGNAL_CODE=3).returncode == 3
+
+
+def test_a_failed_dashboard_is_the_exit_code(tmp_path):
+    """A rendered page is part of the daily product, so its failure is the run's."""
+    result = run(tmp_path, DASHBOARD_CODE=4)
+    assert result.returncode == 4
+    assert "market-regime-dashboard" in result.stdout
 
 
 def test_log_appends_a_headed_record_and_nothing_leaks(tmp_path):
