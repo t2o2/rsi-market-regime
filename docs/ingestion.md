@@ -25,7 +25,8 @@ universe separate; an update adds and revises rows but never deletes them.
 
 `--scope` selects what a run ingests: `labelled` for the six labelled inputs,
 the cash rate and their cross-checks, `library` for the raw feed library (below),
-`all` for both. It defaults to `all`.
+`sleeves` for the 15 US equity sleeves and the SPY benchmark (below), `all` for
+all three. It defaults to `all`.
 
 For an equity or market holiday, the job uses NYSE or SIFMA dates according to
 the series. The Treasury yield and cash feeds are read through the calendar day
@@ -155,6 +156,83 @@ Section E's futures are stored raw and carry the catalogue's roll caveat: use
 them only as ratios (copper/gold) or with roll dates excluded, never as raw-level
 returns.
 
+## US equity sleeves and the SPY benchmark
+
+[Spec §1.2](specs/v1-scope-and-regime-taxonomy.md) adds 15 US equity sleeves
+whose 1-month total returns are estimated under the published `US_EQ` label: the
+11 Select Sector SPDRs (`XLB`, `XLE`, `XLF`, `XLI`, `XLK`, `XLP`, `XLU`, `XLV`,
+`XLY`, `XLRE`, `XLC`), the matched value/growth pair `IWD` and `IWF`, small caps
+through `IWM` and the equal-weight `RSP`. `SPY` is the total-return leg of the
+benchmark for excess returns and is stored the same way, but it is a benchmark
+feed, not a sleeve: the `US_EQ` label still comes from `^GSPC`. The verified
+first prints and the ingestion rules are
+[Catalogue §A.1](specs/raw-feed-catalogue.md#a1-us-equity-sleeves-and-return-benchmark).
+
+```sh
+uv run market-regime-ingest backfill --scope sleeves --start 2000-01-01 --data-dir data/raw/v04
+uv run market-regime-ingest update --scope sleeves --data-dir data/raw/v04
+uv run market-regime-ingest backfill --scope all --data-dir data/raw/v04 \
+  --report reports/raw-feed-library.md
+```
+
+Each ticker stores its raw close under the ticker (`XLF`) and its adjusted close
+under `<ticker>.ADJ` (`XLF.ADJ`), both from one Yahoo request. Corporate actions
+go to `actions.csv` beside `observations.csv`: the vendor's dividends and splits,
+each row carrying the source, the UTC retrieval timestamp and the SHA-256 identity
+of the download it came from. `snapshots.csv` keeps one row per download identity
+and the reader exposes it as the sleeve's `input_snapshot_id`. All three files are
+append-only: a later vendor revision is a new version, never an edit, and
+re-running the same download adds no row — the stored bytes do not change.
+
+**Eligibility and the shared window.** A sleeve is read from the later of
+2000-01-01 and its verified first print, on the NYSE calendar, so `XLRE` starts on
+2015-10-08 and `XLC` on 2018-06-19 while the nine original sectors and `SPY` cover
+the full window. A late launch never shortens another input's coverage: the job
+requests each ticker from its own first eligible session, and the six labelled
+markets keep the 2000-01-01 start. The registry also carries a documented
+cessation date per ticker, so a fund that stops trading keeps its realised history
+and its historical eligibility and becomes `INACTIVE` afterwards rather than
+disappearing. Those dates, the first prints and the rules are hashed into a dated
+manifest (`MANIFEST_VERSION` and `MANIFEST_DATE` in
+`market_regime/sleeves.py`), so a stored sleeve row names the universe it belongs
+to.
+
+**Exactly once.** The adjusted close must already reflect every corporate action
+exactly once, and that is checked, not assumed. For a cash dividend, the
+close/adjusted-close ratio must fall by `1 - amount/previous close` on the
+ex-date; a split must scale both closes equally, leaving the ratio unchanged. A
+tenth of a percent of disagreement either way means the action is applied zero or
+twice, and the sleeve is rejected and named. Yahoo restates actions, so issuer
+distributions are recorded separately and dated: XLF's September 2016 in-kind
+distribution of XLRE shares is 0.139146 shares of `XLRE` per `XLF` share, and
+Yahoo encodes it as a `1231:1000` split rather than a dividend. The job compares
+that split factor with the issuer's own ratio at the pre-ex-date `XLRE` close
+(0.04% apart, see `issuer_distributions` in `market_regime/sleeves.py`), so a
+distribution that is missing, applied twice, or scaled differently fails the run.
+An action dated on a non-session, or one with no usable split ratio, is a failure
+too: an unresolved action is never skipped. All dates in that record predate the
+sealed verification window.
+
+**Freshness and isolation.** A sleeve close is final at the 16:00 New York close
+and available to the same day's 19:00 run. On a session date the latest print must
+be that session's own close: an earlier close makes the sleeve
+`INPUT_UNAVAILABLE` and is never carried forward. The registry's
+three-business-day limit covers a run dated on a non-session, the only case where
+an earlier session's close is the freshest possible one. A missing session, a
+prior-session close, a stale print or a failed download fails loudly, names the
+feed and withholds only that sleeve's inputs. A `SPY` failure withholds only the
+sleeve estimates, because every excess return needs the benchmark. The six labelled market feeds are a separate part of the run and
+publish regardless. `market_regime.sleeves.sleeve_snapshot(observations,
+actions, run_date)` is the point-in-time reader: it returns `AVAILABLE`,
+`PRE_INCEPTION`, `INACTIVE` or `INPUT_UNAVAILABLE` per sleeve, withholds a sleeve
+past the limit instead of forward filling, marks a backfilled print it cannot
+prove was on screen as `reconstructed`, and reports a corporate action first
+retrieved after the run cutoff as pending so it never leaks into that run's
+history.
+
+The `--report` summary lists each sleeve's group, row count, first and last
+stored session, age and status, together with the library and labelled tables.
+
 ## Sources and validation
 
 | Input | Primary | Cross-check |
@@ -166,6 +244,7 @@ returns.
 | Oil | FRED Brent `DCOILBRENTEU` | FRED WTI and Yahoo `CL=F`, 45% of Brent's level. A negative WTI reading requires both WTI feeds to agree within $2. |
 | Commodities | Yahoo `^SPGSCI` | GSG adjusted close, 9 percentage points over five common sessions |
 | Cash | FRED `DTB3` in percent | |
+| Sleeves and SPY | Yahoo daily close and adjusted close, Catalogue §A.1 | The issuer's own action record, reconciled rather than cross-sourced |
 
 These tolerances are ingestion thresholds for different instruments, fixing times
 and trading calendars. Reference comparisons start when the specified data is

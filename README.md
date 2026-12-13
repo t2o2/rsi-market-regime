@@ -95,7 +95,8 @@ pre-registered miss, are in [Classification](docs/classification.md#behaviour-on
   each stored point-in-time with its source and retrieval timestamp. A primary
   feed is cross-checked against an independent series; a divergence beyond
   tolerance fails loudly. A separate raw feed library is stored the same way but
-  gets no label in v1. See [Ingestion](docs/ingestion.md).
+  gets no label in v1, and the 15 US equity sleeves plus the SPY benchmark are
+  stored for the sleeve forecasts. See [Ingestion](docs/ingestion.md).
 - **Classifier.** A separate 3-state Gaussian HMM per market on the daily vector
   `[r_t, ln RV21_t]`, refit monthly on an expanding window. Each day's state is
   the filtered probability from data up to that close — smoothed probabilities
