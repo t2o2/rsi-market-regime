@@ -1,6 +1,6 @@
 # market-regime
 
-Daily market-regime inputs for US equities, US Treasury bonds, the US dollar, gold, oil and commodities. The taxonomy and output contract are in `docs/specs/`, which is the source of truth.
+Daily market-regime inputs for US equities, US Treasury bonds, the US dollar, gold, oil and commodities. The taxonomy and output contract are in `docs/specs/`, which is the source of truth. The goal and the order of the milestones are in [`GOAL.md`](GOAL.md).
 
 Agents work in Multica checkouts on `agent/<agent>/<issue>` branches and hand off in `in_review`; the Reviewer tests each branch and fast-forwards `main` on GitHub. The repo on GitHub (`https://github.com/t2o2/rsi-market-regime`) is the single home for the work, and Chuan's Mac copy only follows `main` with `git pull`. The full working rules are in `AGENTS.md`.
 
