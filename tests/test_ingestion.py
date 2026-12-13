@@ -88,8 +88,8 @@ def test_window_start_is_the_latest_first_date_in_the_universe():
 
 
 def test_start_before_common_window_fails_loudly(tmp_path, capsys):
-    args = ["--start", "1999-12-30", "--as-of", END.isoformat(), "--data-dir", str(tmp_path),
-            "--gold-export", str(GOLD_FIXTURE)]
+    args = ["--scope", "labelled", "--start", "1999-12-30", "--as-of", END.isoformat(),
+            "--data-dir", str(tmp_path), "--gold-export", str(GOLD_FIXTURE)]
     with pytest.raises(SystemExit) as error:
         main(["backfill", *args])
     assert error.value.code == 2
@@ -289,7 +289,7 @@ def test_gold_cli_ingests_the_export_then_continues_on_futures(tmp_path, monkeyp
     market = Market(Series.GOLD, GoldSeries(export, futures), sparse=True)
     monkeypatch.setattr("market_regime.cli.markets", lambda *_, **__: [market])
     args = ["--start", export.first.isoformat(), "--as-of", date(2020, 1, 21).isoformat(),
-            "--data-dir", str(tmp_path)]
+            "--data-dir", str(tmp_path), "--scope", "labelled"]
     assert main(["backfill", *args]) == 0
     store = CsvStore(tmp_path)
     assert store.snapshot(date(2020, 1, 21))[Series.GOLD][date(2020, 1, 17)].source.startswith("fixture:rebased@")
@@ -309,6 +309,7 @@ def test_bad_fred_or_yahoo_payload_fails_loudly():
 def test_live_ingestion(tmp_path, capsys):
     end = last_completed_session(datetime.now(UTC))
     args = [
+        "--scope", "labelled",
         "--start", (end - timedelta(days=28)).isoformat(),
         "--as-of", end.isoformat(),
         "--data-dir", str(tmp_path),

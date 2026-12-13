@@ -71,7 +71,8 @@ pre-registered miss, are in [Classification](docs/classification.md#behaviour-on
 - **Data.** Six labelled inputs plus the cash rate, drawn from FRED and Yahoo,
   each stored point-in-time with its source and retrieval timestamp. A primary
   feed is cross-checked against an independent series; a divergence beyond
-  tolerance fails loudly. See [Ingestion](docs/ingestion.md).
+  tolerance fails loudly. A separate raw feed library is stored the same way but
+  gets no label in v1. See [Ingestion](docs/ingestion.md).
 - **Classifier.** A separate 3-state Gaussian HMM per market on the daily vector
   `[r_t, ln RV21_t]`, refit monthly on an expanding window. Each day's state is
   the filtered probability from data up to that close — smoothed probabilities
@@ -89,9 +90,10 @@ pre-registered miss, are in [Classification](docs/classification.md#behaviour-on
 
 ## Project status and roadmap
 
-v1 is under active development. The data layer and the classifier are
-implemented; the backtest and evaluation harness, the daily signal output and the
-dashboard are in progress. The milestones and their acceptance tests are in
+v1 is under active development. The data layer, the raw feed library and the
+classifier are implemented; the backtest and evaluation harness, the daily signal
+output and the dashboard are in progress. The goal and the order of the
+milestones are in [`GOAL.md`](GOAL.md); the detailed acceptance tests are in
 [spec §4](docs/specs/v1-scope-and-regime-taxonomy.md#4-success-criteria-v1-acceptance-tests-scored-by-mark-4).
 
 ## Docs
