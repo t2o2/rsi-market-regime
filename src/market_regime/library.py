@@ -890,6 +890,7 @@ def render_report(
     command: str,
     labelled: Sequence[FeedSummary] = (),
     failures: Mapping[Series, str] | None = None,
+    sleeves: Sequence = (),
 ) -> str:
     library = [row for row in summaries if row.scope == "library"]
     crosscheck = [row for row in summaries if row.scope != "library"]
@@ -903,6 +904,7 @@ def render_report(
         f"- Store: `{store_path}`",
         f"- Command: `{command}`",
         f"- Library feeds: {len(library)}; cross-check sources: {len(crosscheck)}; "
+        f"sleeves: {len(sleeves)}; "
         f"checks: {len(passed)} passed, {len(failed)} failed, {len(skipped)} skipped",
         "",
         "This is a **retrospective coverage view**: it uses every download in the store,",
@@ -946,6 +948,25 @@ def render_report(
             lines.append(
                 f"| {row.group} | `{row.series}` | {row.source} | {row.rows} | {row.first} "
                 f"| {row.last} | {row.hole} |"
+            )
+    if sleeves:
+        lines += [
+            "",
+            "## US equity sleeves and the SPY benchmark (MARK-12)",
+            "",
+            "Each ticker stores its raw close and its adjusted close; the actions behind the",
+            "adjustment are reconciled against the issuer's own distributions. `PRE_INCEPTION`",
+            "and `INACTIVE` are lifecycle states, not failures.",
+            "",
+            "| Group | Sleeve | Name | Rows | First | Last | Age (bd) | Status |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for row in sleeves:
+            age = "" if row.age is None else str(row.age)
+            status = row.status if not row.reason else f"{row.status}: {row.reason}"
+            lines.append(
+                f"| {row.group} | `{row.series}` | {row.name} | {row.rows} | {row.first} "
+                f"| {row.last} | {age} | {status} |"
             )
     if failures:
         lines += ["", "## Ingestion failures", ""]

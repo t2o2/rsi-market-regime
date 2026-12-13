@@ -7,7 +7,7 @@ from .library import consistency_checks, coverage_checks, library_feeds
 from .markets import Market, check_reference, expected_dates, reference_dates, validated_prices
 from .returns import treasury_returns
 from .sources import DataError, Reading, Series
-from .storage import CsvStore, Observation, latest_observations
+from .storage import CsvStore, Observation, latest_observations, unchanged
 
 
 @dataclass
@@ -27,16 +27,6 @@ def _bond_index(prices, returns):
         value *= 1 + returns[day].value
         index[day] = Reading(value, returns[day].source)
     return index
-
-
-def _unchanged(previous: Observation, reading: Reading) -> bool:
-    if previous.source != reading.source:
-        return False
-    if reading.source == "yahoo:adjusted":
-        # Yahoo recomputes ETF adjusted histories with small floating-point
-        # differences between requests. Retain material corrections.
-        return abs(previous.value - reading.value) <= reading.value * Decimal("0.000005")
-    return previous.value == reading.value
 
 
 def _primary_data(market, days, raw, result, previous):
@@ -184,7 +174,7 @@ def ingest(
             for series, readings in batch.items():
                 for day, reading in sorted(readings.items()):
                     previous = latest[series].get(day)
-                    if previous and _unchanged(previous, reading):
+                    if previous and unchanged(previous, reading):
                         continue
                     if previous and previous.retrieved_at >= retrieved_at:
                         raise DataError(f"{series} {day}: retrieval time moved backward")
