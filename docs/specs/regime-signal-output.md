@@ -105,14 +105,15 @@ Measured on a store rebuilt from the public sources on the runner — six market
 
 | Run | Wall time |
 |---|---|
-| Cold publication, 6 markets, the whole history to 2026-11-27: 32 616 rows | 28 m 10 s |
-| Nightly through `scripts/daily-signal.sh` after a two-week gap: 10 sessions × 6 markets, 60 rows | 73 s |
-| Nightly through `scripts/daily-signal.sh`, nothing new | 52 s |
-| The publisher inside those two nightlies: nothing new / the 10-session catch-up | 36 s / 56 s |
+| Cold publication, 6 markets, the whole history to 2026-11-27: 32 616 rows | 24 m 31 s |
+| Nightly through `scripts/daily-signal.sh` after a two-week gap: 10 sessions × 6 markets, 60 rows | 118 s |
+| Nightly through `scripts/daily-signal.sh`, nothing new | 101 s |
+| The publisher inside those two nightlies: the 10-session catch-up / nothing new | 64 s / 52 s |
+| The ingest step inside those two nightlies (labelled, library and sleeve feeds) | ~50 s |
 
 An earlier measurement of the same shape, taken while another agent's backtest shared the machine, gave 28 m 41 s for a six-market backfill and 14 m 25 s for two markets: contention moves the wall time far less than the number of markets does.
 
-The fixed work is per market, not per row, so six markets at the nightly cadence are under a minute of publisher time; the rest of the 52-73 s is the ingest step re-reading the whole window from the sources. The backfill is dominated by the ~263 refits per market; it is one-off, it is the only part of this that takes tens of minutes, and it publishes each market as that market finishes, so an interrupted run keeps what it completed.
+The fixed work is per market, not per row, so six markets at the nightly cadence are about a minute of publisher time; the rest of the 101-118 s is the ingest step re-reading the whole window from every source. The backfill is dominated by the ~263 refits per market; it is one-off, it is the only part of this that takes tens of minutes, and it publishes each market as that market finishes, so an interrupted run keeps what it completed.
 
 `market-regime-signal --workers N` controls how many markets are fitted in parallel (the default is one process per market). The backfill is a one-off: run it once in a terminal, not from the schedule. **An interrupted backfill loses almost nothing** — each market's finished months are cached as they complete and each finished market is published as it completes — so a retry is shorter than the first attempt and running it again is always safe.
 

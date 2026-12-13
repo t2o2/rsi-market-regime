@@ -199,9 +199,9 @@ its own, with its reason in `latest.json`, and the others publish.
 A run costs what is new: the monthly fits are cached in
 `output/.models/<model_version>/` and a published row keeps the band it was
 published with. Measured on this runner, six markets, one writer: the one-off
-backfill took **28 minutes** in the publisher for 32 616 rows, a nightly that
-caught up ten sessions took **73 seconds**, and a nightly with nothing new took
-**52 seconds**.
+backfill took **24½ minutes** in the publisher for 32 616 rows, a nightly that
+caught up ten sessions took **118 seconds**, and a nightly with nothing new took
+**101 seconds** — of which the publisher is 52, the rest being the ingest step.
 
 ## Project status and roadmap
 
