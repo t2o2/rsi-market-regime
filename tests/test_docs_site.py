@@ -27,6 +27,8 @@ EXPECTED_NAV = [
     "specs/v1-scope-and-regime-taxonomy.md",
     "specs/self-improvement-metrics-and-evaluation-loop.md",
     "specs/raw-feed-catalogue.md",
+    "ingestion.md",
+    "classification.md",
     "reports.md",
 ]
 
@@ -86,12 +88,22 @@ def test_every_nav_page_exists_and_every_page_is_listed(config):
     )
 
 
-def test_landing_page_and_reports_page_include_their_single_source():
+def hook_module():
     hook = ROOT / "tools" / "mkdocs_hooks.py"
     assert hook.is_file(), "mkdocs_hooks.py is missing; the site would publish empty pages"
-
-    namespace = {}
+    namespace = {"__file__": str(hook)}
     exec(compile(hook.read_text(encoding="utf-8"), str(hook), "exec"), namespace)
+    return namespace
+
+
+def render_repo_page(markdown):
+    return hook_module()["render_repo_page"](
+        markdown, docs_dir=ROOT / "docs", repo_root=ROOT
+    )
+
+
+def test_landing_page_and_reports_page_include_their_single_source():
+    namespace = hook_module()
     pages = namespace["PAGES"]
 
     assert pages == {
@@ -126,6 +138,34 @@ def test_the_pages_are_not_copies_of_their_source():
 def test_the_hook_is_loaded_by_the_site_config():
     config = yaml.safe_load(MKDOCS.read_text(encoding="utf-8"))
     assert config["hooks"] == ["tools/mkdocs_hooks.py"]
+
+
+def test_repo_files_that_are_not_pages_link_to_github():
+    # README.md links pyproject.toml, AGENTS.md and LICENSE. None is a site
+    # page, so a published landing page must send the reader to GitHub rather
+    # than to a path the site does not have.
+    out = render_repo_page(
+        "[pyproject](pyproject.toml)\n"
+        "[agents](AGENTS.md)\n"
+        "[licence](LICENSE)\n"
+        "[goal](GOAL.md)\n"
+        "[spec](docs/specs/raw-feed-catalogue.md)\n"
+        "[uv](https://docs.astral.sh/uv/)\n"
+    )
+
+    base = "https://github.com/t2o2/rsi-market-regime/blob/main"
+    assert f"]({base}/pyproject.toml)" in out
+    assert f"]({base}/AGENTS.md)" in out
+    assert f"]({base}/LICENSE)" in out
+    assert "](GOAL.md)" in out, "a page in the nav must keep its site path"
+    assert "](specs/raw-feed-catalogue.md)" in out, "a docs link must drop the docs/ prefix"
+    assert "](https://docs.astral.sh/uv/)" in out, "an absolute link must pass through"
+
+
+def test_a_link_to_no_known_file_is_left_alone():
+    # Only a target that exists is redirected; a typo must still fail --strict.
+    out = render_repo_page("[gone](no-such-file.md)\n")
+    assert "](no-such-file.md)" in out
 
 
 def test_readme_links_the_published_site():

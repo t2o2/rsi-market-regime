@@ -76,21 +76,10 @@ class MarketSpec:
         return self.series in (Series.GOLD, Series.OIL)
 
 
-# The seven-market universe of spec §1. MARK-2 does not ingest Bitcoin: its
-# series are retired in `sources.Series` and no market entry fetches them, so
-# `BTC` is defined here and excluded from the runnable default until ingestion
-# returns. See the README's method section and the issue's note on the gap.
-BTC = MarketSpec(
-    market="BTC",
-    series=Series.BTC,
-    calendar_series=Series.BTC,
-    metric=Metric.PRICE,
-    window=30,
-    annualisation=365.0,
-    horizon=30,
-    minimum_history_years=3,
-)
-
+# The six-market universe of spec §1: US equities, US Treasury bonds, the US
+# dollar, gold, oil and commodities. MARK-16 settled the scope with no crypto, so
+# every market shares one daily parameter set (21-session window and horizon,
+# 252 annualisation, 5-year warm-up) and no entry needs a per-market calendar.
 MARKETS: tuple[MarketSpec, ...] = (
     MarketSpec("US_EQ", Series.EQUITY, Series.EQUITY, Metric.PRICE, 21, 252.0, 21, 5),
     MarketSpec("UST10Y", Series.BOND_RETURN, Series.YIELD, Metric.RETURN, 21, 252.0, 21, 5),
@@ -102,8 +91,8 @@ MARKETS: tuple[MarketSpec, ...] = (
 
 MARKET_BY_NAME = {spec.market: spec for spec in MARKETS}
 
-# Markets MARK-2 actually ingests, and therefore the default universe.
-INGESTED = tuple(spec.market for spec in MARKETS)
+# The universe's canonical order, which the band seed strides by.
+MARKET_NAMES = tuple(spec.market for spec in MARKETS)
 
 
 @dataclass(frozen=True)
@@ -417,7 +406,7 @@ def label_market(
 
 def _band_seed(market: str, day: date) -> int:
     """A stable seed per market and date, so a published band never moves."""
-    stride = INGESTED.index(market) if market in INGESTED else len(INGESTED)
+    stride = MARKET_NAMES.index(market) if market in MARKET_NAMES else len(MARKET_NAMES)
     return (BAND_SEED * _BAND_MULTIPLIER + day.toordinal() + stride * _BAND_MARKET_STRIDE) % (2**63)
 
 

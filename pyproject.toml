@@ -1,12 +1,16 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "market-regime"
 version = "0.1.0"
+description = "Daily point-in-time market-regime labels and regime-conditional 1-month return expectations."
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
+    "jsonschema>=4.26.0",
     "numpy>=2.4.6",
     "pandas-market-calendars>=5.7.1,<6",
 ]
@@ -30,9 +34,13 @@ default-groups = ["dev", "docs"]
 [project.scripts]
 market-regime-ingest = "market_regime.cli:main"
 market-regime-classify = "market_regime.classify:main"
+market-regime-harness = "market_regime.harness.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+market_regime = ["harness/schema/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

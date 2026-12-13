@@ -71,4 +71,6 @@ nav:
   - Scope and regime taxonomy: specs/v1-scope-and-regime-taxonomy.md
   - Self-improvement metrics and evaluation loop: specs/self-improvement-metrics-and-evaluation-loop.md
   - Raw feed catalogue: specs/raw-feed-catalogue.md
+  - Ingestion: ingestion.md
+  - Classification: classification.md
   - Reports: reports.md

@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from .calendars import sessions
+from .calendars import business_days_between, sessions
 from .sources import DataError, Fred, GoldSeries, Reading, Series, Source, TradingViewExport, Yahoo
 
 # The universe is read over one shared window. Every input can cover it from the
@@ -45,6 +45,18 @@ class Market:
     sparse: bool = False
     holidays: frozenset[date] = frozenset()
     references: tuple[Reference, ...] = ()
+    # Sessions without a print tolerated after the last one. The catalogue's staleness
+    # limit is stated in business days for the raw feed library, where four sessions
+    # without a print is the first age that exceeds a three-business-day limit.
+    max_no_prints: int = 2
+    # When set, freshness is the business-day age of the last print inside the requested
+    # window, not a count of trailing sessions. Feeds stored on every calendar date need it.
+    staleness_bdays: int | None = None
+    # A library feed is a raw input, not a coverage-guaranteed series: its provider holes
+    # and local holidays are no-prints, counted and reported instead of failing the feed.
+    # Freshness stays enforced through max_no_prints, and the library coverage check
+    # fails a feed whose interior hole outgrows the documented allowance.
+    tolerate_no_prints: bool = False
 
 
 @dataclass(frozen=True)
@@ -167,17 +179,32 @@ def reference_dates(ref: Reference, start: date, end: date) -> list[date]:
     ]
 
 
-def validated_prices(label, dates, rows, *, sparse=False, max_no_prints=2) -> dict[date, Reading]:
+def validated_prices(
+    label, dates, rows, *, sparse=False, max_no_prints=2, tolerate_no_prints=False,
+    staleness_bdays=None,
+) -> dict[date, Reading]:
     if not dates:
         return {}
     prices = {day: rows[day] for day in dates if rows.get(day) is not None}
     last = max(prices, default=date.min)
     if last == date.min:
         raise DataError(f"{label}: stale, no observations through {dates[-1]}")
-    missing = [day for day in dates if day not in prices and (not sparse or day not in rows)]
-    if missing:
-        reason = "stale" if missing[-1] > last else "gap"
-        raise DataError(f"{label}: {reason}, {len(missing)} missing session(s), first {missing[0]}, last {missing[-1]}")
+    if not tolerate_no_prints:
+        missing = [day for day in dates if day not in prices and (not sparse or day not in rows)]
+        if missing:
+            reason = "stale" if missing[-1] > last else "gap"
+            raise DataError(
+                f"{label}: {reason}, {len(missing)} missing session(s), "
+                f"first {missing[0]}, last {missing[-1]}"
+            )
+    if staleness_bdays is not None:
+        age = business_days_between(last, dates[-1])
+        if age > staleness_bdays:
+            raise DataError(
+                f"{label}: stale, last print {last} is {age} business days old "
+                f"(limit {staleness_bdays}) through {dates[-1]}"
+            )
+        return prices
     trailing = sum(day > last for day in dates)
     if trailing > max_no_prints:
         raise DataError(f"{label}: stale, {trailing} consecutive sessions without a print through {dates[-1]}")
