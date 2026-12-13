@@ -9,6 +9,7 @@ The tests read `mkdocs.yml` as data, so a nav that turns into a glob, a page
 that leaves the nav, or a workflow that stops deploying is caught here.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -161,3 +162,20 @@ def test_pages_workflow_builds_strict_and_deploys_the_artifact():
     assert "uv run --frozen mkdocs build --strict" in text
     assert "actions/upload-pages-artifact" in text
     assert "actions/deploy-pages" in text
+
+
+def test_every_action_is_pinned_to_a_commit_sha():
+    # A floating major tag can stop existing without the workflow changing:
+    # astral-sh/setup-uv published `v1`..`v7` and no `v8`+ major, so `@v10`
+    # never resolved and the run died before the build started. A 40-character
+    # commit SHA cannot go missing, and the comment beside it names the release.
+    text = WORKFLOW.read_text(encoding="utf-8")
+    refs = re.findall(r"uses:\s*([^\s@]+)@([^\s#]+)(\s*#\s*(\S+))?", text)
+
+    assert refs, "the workflow has no `uses:` lines"
+    for action, ref, _, comment in refs:
+        assert re.fullmatch(r"[0-9a-f]{40}", ref), (
+            f"{action} is pinned to {ref!r}, not a commit SHA; a tag that stops "
+            "existing breaks the run before the build starts"
+        )
+        assert comment, f"{action} is pinned to a SHA without a version comment"
