@@ -18,6 +18,12 @@ copyright: Market Regime v1 research
 docs_dir: docs
 site_dir: site
 
+# Renders the three pages that live elsewhere in the repo (README.md, GOAL.md,
+# reports/README.md) and maps their repo-relative links onto the site.
+# See tools/mkdocs_hooks.py.
+hooks:
+  - tools/mkdocs_hooks.py
+
 theme:
   name: material
   language: en
@@ -58,15 +64,10 @@ markdown_extensions:
       anchor_linenums: true
   - pymdownx.inlinehilite
   - pymdownx.superfences
-  # The README and reports/README.md stay where they are; these pages include
-  # them at build time so there is one source and no copy to drift.
-  - pymdownx.snippets:
-      base_path: ["."]
-      restrict_base_path: true
-      check_paths: true
 
 nav:
   - Overview: index.md
+  - Goal: GOAL.md
   - Scope and regime taxonomy: specs/v1-scope-and-regime-taxonomy.md
   - Self-improvement metrics and evaluation loop: specs/self-improvement-metrics-and-evaluation-loop.md
   - Raw feed catalogue: specs/raw-feed-catalogue.md

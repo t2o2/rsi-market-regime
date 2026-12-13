@@ -22,6 +22,7 @@ SITE_URL = "https://t2o2.github.io/rsi-market-regime/"
 
 EXPECTED_NAV = [
     "index.md",
+    "GOAL.md",
     "specs/v1-scope-and-regime-taxonomy.md",
     "specs/self-improvement-metrics-and-evaluation-loop.md",
     "specs/raw-feed-catalogue.md",
@@ -84,17 +85,46 @@ def test_every_nav_page_exists_and_every_page_is_listed(config):
     )
 
 
-def test_landing_page_and_reports_page_include_their_single_source(config):
-    docs_dir = ROOT / config.get("docs_dir", "docs")
+def test_landing_page_and_reports_page_include_their_single_source():
+    hook = ROOT / "tools" / "mkdocs_hooks.py"
+    assert hook.is_file(), "mkdocs_hooks.py is missing; the site would publish empty pages"
 
-    index = (docs_dir / "index.md").read_text(encoding="utf-8")
-    assert '--8<-- "README.md"' in index, "the landing page must include README.md"
-    assert README.read_text(encoding="utf-8").splitlines()[0] not in index, (
-        "the landing page looks like a copy of the README, not an include of it"
-    )
+    namespace = {}
+    exec(compile(hook.read_text(encoding="utf-8"), str(hook), "exec"), namespace)
+    pages = namespace["PAGES"]
 
-    reports = (docs_dir / "reports.md").read_text(encoding="utf-8")
-    assert '--8<-- "reports/README.md"' in reports, "the reports page must include reports/README.md"
+    assert pages == {
+        "index.md": "../README.md",
+        "GOAL.md": "../GOAL.md",
+        "reports.md": "../reports/README.md",
+    }, "the site and the repo files it renders have drifted apart"
+
+    docs_dir = ROOT / "docs"
+    for site_page, repo_page in pages.items():
+        assert (docs_dir / site_page).is_file(), f"docs/{site_page} is missing from the nav tree"
+        source = (docs_dir / site_page).parent / repo_page
+        assert source.is_file(), f"docs/{site_page} renders {source}, which does not exist"
+
+
+def test_the_pages_are_not_copies_of_their_source():
+    # A copy drifts; each site page must be a stub over the repo file.
+    docs_dir = ROOT / "docs"
+    for site_page, repo_page in {
+        "index.md": "README.md",
+        "GOAL.md": "GOAL.md",
+        "reports.md": "reports/README.md",
+    }.items():
+        source = (ROOT / repo_page).read_text(encoding="utf-8")
+        rendered = (docs_dir / site_page).read_text(encoding="utf-8")
+        assert len(rendered) < 500, f"docs/{site_page} is large enough to be a copy of {repo_page}"
+        assert source.splitlines()[0] not in rendered, (
+            f"docs/{site_page} looks like a copy of {repo_page}, not a stub over it"
+        )
+
+
+def test_the_hook_is_loaded_by_the_site_config():
+    config = yaml.safe_load(MKDOCS.read_text(encoding="utf-8"))
+    assert config["hooks"] == ["tools/mkdocs_hooks.py"]
 
 
 def test_readme_links_the_published_site():

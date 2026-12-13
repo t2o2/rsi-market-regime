@@ -1,4 +1,2 @@
-<!-- The landing page is the repository README, included at build time so the two
-     cannot drift. Edit README.md at the repo root, not this file. -->
-
---8<-- "README.md"
+<!-- Rendered from README.md at the repo root by tools/mkdocs_hooks.py.
+     Edit README.md, not this file. -->
