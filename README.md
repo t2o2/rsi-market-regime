@@ -23,9 +23,61 @@ MARKET_REGIME_LIVE=1 uv run pytest -q -k live_ingestion
 
 The universe is six labelled inputs plus the cash rate; Bitcoin is not ingested. Every input is read over one shared window, and that window starts on the latest first date among them: January 1, 2000, which every input can now cover. The job derives the default `--start` from the universe, and it rejects a `--start` before that date instead of returning a shorter window for some inputs. The job targets the most recent NYSE session whose 19:00 New York cutoff has passed. Use `--as-of YYYY-MM-DD` to target an earlier completed session. Use a separate `--data-dir` for a different `--start` window, or to keep a store from an earlier universe separate; an update adds and revises rows but never deletes them.
 
+`--scope` selects what a run ingests: `labelled` for the seven inputs and their cross-checks, `library` for the raw feed library (below), `all` for both. It defaults to `all`.
+
 For an equity or market holiday, the job uses NYSE or SIFMA dates according to the series. The Treasury yield and cash feeds are read through the calendar day before the run. Brent uses a conservative three-NYSE-session publication allowance. The broad-dollar reference follows the Federal Reserve's weekly H.10 release. [Federal Reserve H.10 release](https://www.federalreserve.gov/releases/h10/default.htm)
 
-Retired series values stay in the storage vocabulary, so `observations.csv` files written by earlier universes, including the Bitcoin, VIX and `BAA10Y` rows, still load and remain queryable. The job neither fetches nor deletes them.
+Retired series values stay in the storage vocabulary, so `observations.csv` files written by earlier universes, including the Bitcoin, VIX and `BAA10Y` rows, still load and remain queryable. The job neither fetches nor deletes them, except `BAA10Y`: it returns with the raw feed library under the same series key.
+
+## Raw feed library
+
+Besides the labelled inputs, the job ingests the raw feed library in `docs/specs/raw-feed-catalogue.md`: global equities, the US curve and macro series, volatility, FX and extra commodities. No library feed gets a regime label or a return expectation in v1, and a feed that starts after 2000 never shortens the labelled inputs' window: it is stored from its own first print.
+
+```sh
+uv run market-regime-ingest backfill --scope all --data-dir data/raw/v04
+uv run market-regime-ingest update --scope library --data-dir data/raw/v04
+uv run market-regime-ingest backfill --scope all --data-dir data/raw/v04 \
+  --report reports/raw-feed-library.md
+```
+
+`--report` writes the per-feed summary as Markdown: one row per feed with its row count, first and last stored date, as-of value and age, longest interior hole, and whether it is withheld for that date.
+
+Three catalogue IDs are already stored by the labelled job and are reused rather than ingested twice: `DGS10` (the labelled yield input), `CL=F` (the oil cross-check) and `GC=F` (gold's continuation and cross-check).
+
+### Calendars, staleness and the as-of rule
+
+Equity, volatility, FX and futures feeds are stored on business days only; FRED's daily series, which print every calendar date, are stored on all of them (`DFF` has real weekend observations), with freshness measured as the business-day age of the last print. The catalogue states the staleness limit in business days and says a market closed on *t* keeps its last print, which counts against that limit. Provider holes and local holidays are therefore no-prints, counted and reported, and each record keeps its original observation date — nothing is forward filled. A feed whose latest print is more than three business days old fails loudly and is withheld for the run.
+
+Weekend stubs are the reason the non-FRED feeds stay on business days: Yahoo serves `^990100-USD-STRD` with a null stub stamped on the following Sunday of every week, and a stored weekend row would enter as a session that never happened. No provider print on a non-business day can be the latest release for an NYSE-session run anyway: the following business day's close always comes after it.
+
+A feed whose interior hole exceeds ten business days fails the coverage check, unless it is a verified provider gap recorded by date on the feed: Yahoo's August 2008 gap for EURUSD, USDJPY, INR and BRL, its 2009 Brent futures gap, the yuan's April-to-December 2003 gap and the real's 2004-2006 hole. Platinum is the one exception by period: Yahoo prints it monthly until 2010, 55 business days at the widest, and only holes inside that period may be that wide. A hole wider than its allowance, or any new hole, fails the run.
+
+`market_regime.library.as_of_snapshot(observations, run_date)` answers what a 19:00 New York run on *t* knew. Each feed carries its local close, or a next-business-day release for FRED, so an Asia-Pacific close on *t* qualifies for the same NYSE run and a feed publishing after 19:00 New York does not. The FRED release time is a conservative model, not a published timestamp: without a vintage feed the exact posting time of a past release cannot be verified, so the reader assumes the next business day and never claims a value earlier.
+
+The reader takes each print at the version the run knew. A live run passes its own retrieval instant, so the prints it just fetched for *t* are visible even though a run for *t* starts only after the 19:00 cutoff; a vendor correction retrieved later never replaces the version the run saw. A replay without that instant takes the first version the store saw for each print, and marks a feed `reconstructed` when its print arrived after the cutoff, because a backfilled store cannot prove what was on screen. The `--report` output is the retrospective coverage view and says so in its header. A feed whose recent prints fail their cross-check is withheld for the run with the reason, so a failed feed is never exposed as a value.
+
+Yahoo switches the meta symbol for some feeds between the requested symbol and the canonical one (`JPY=X` and `USDJPY=X`) from request to request. The adapter accepts either and still checks the exchange timezone and interval, so a genuinely different symbol is rejected.
+
+### Library cross-checks
+
+| Check | Tolerance | Worst observed, 2000-2020 |
+| --- | --- | --- |
+| `T10Y2Y` = `DGS10` − `DGS2` | 0.01 points | exact on 5,253 dates |
+| `T10Y3M` = `DGS10` − `DTB3` | 0.35 points | 0.33, May 2000 |
+| Yahoo `^TNX` vs FRED `DGS10` | 0.15 points | 0.109, 2000-02-09 |
+| Yahoo `^IRX` vs FRED `DTB3` | 0.60 points | 0.51, 2008-09-29 |
+| Yahoo `^VIX` vs FRED `VIXCLS` | 3.5 points | 0.98, 2014-10-15; headroom for later vendor revisions |
+| `^MOVE` vs published MOVE closes | 0.10 points | exact on four published closes, 2008-2020 |
+
+Yahoo serves `^MOVE` under a misleading instrument name ("Northern Trust iBoxx 5-Year Tar"), and its history differs from the index provider's on some dates. The values are the ICE BofA MOVE index, so the job pins them against published closes — the table with its sources is in `market_regime/library.py` — instead of trusting the label. `FRED VIXCLS` is stored as the second source for `^VIX` and is not a signal input.
+
+These checks read stored series, so a provider outage on one feed does not fail another feed's ingestion. A check whose counterpart is absent from a `--scope library` store, which has no `DGS10`, is reported as skipped, never as a pass; on a `--scope all` run a missing counterpart is a failure, because the run should have stored it. A staleness or cross-check failure exits nonzero and names the feed.
+
+The cross-check also runs before the run publishes. A library feed whose staged values fail a check gains no row for that run, the same way MARK-2 refuses a market that fails its own validation, and the report lists it under "Ingestion failures". A feed already stored badly is withheld by the as-of reader, so no consumer ever sees a value that disagrees with its cross-check. A failed counterpart cascades: a FRED outage on `VIXCLS`, `DGS10` or `DTB3` also keeps that run's `^VIX`, `^TNX` or `^IRX` rows out of the store, and both feeds are named.
+
+Because a closed market counts against the staleness limit, an Asia-Pacific feed fails the run during Golden Week and Lunar New Year. That is the catalogue's local-holiday rule rather than a bug, and the run always names the feed.
+
+Section E's futures are stored raw and carry the catalogue's roll caveat: use them only as ratios (copper/gold) or with roll dates excluded, never as raw-level returns.
 
 ## Sources and validation
 

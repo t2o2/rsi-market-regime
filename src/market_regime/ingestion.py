@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
+from .library import consistency_checks, coverage_checks, library_feeds
 from .markets import Market, check_reference, expected_dates, reference_dates, validated_prices
 from .returns import treasury_returns
 from .sources import DataError, Reading, Series
@@ -14,6 +15,8 @@ class Result:
     count: int = 0
     failures: dict[Series, str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    # The instant this run's rows were stamped with, so its reader sees its own prints.
+    retrieved_at: datetime | None = None
 
 
 def _bond_index(prices, returns):
@@ -37,7 +40,11 @@ def _unchanged(previous: Observation, reading: Reading) -> bool:
 
 
 def _primary_data(market, days, raw, result, previous):
-    prices = validated_prices(str(market.series), days, raw, sparse=market.sparse)
+    prices = validated_prices(
+        str(market.series), days, raw, sparse=market.sparse,
+        max_no_prints=market.max_no_prints, tolerate_no_prints=market.tolerate_no_prints,
+        staleness_bdays=market.staleness_bdays,
+    )
     withdrawn = next((day for day in days if day in previous and day not in prices), None)
     if withdrawn is not None:
         raise DataError(f"{market.series}: previously stored observation withdrawn on {withdrawn}")
@@ -55,6 +62,48 @@ def _reference_data(ref, days, raw, result):
     if len(prices) < len(days):
         result.notes.append(f"{ref.series}: {len(days) - len(prices)} no-print sessions omitted")
     return prices
+
+
+def _staged(latest, batches, retrieved_at):
+    """The store as this run would leave it, before anything is published."""
+    staged = {series: dict(rows) for series, rows in latest.items()}
+    for batch in batches:
+        for series, readings in batch.items():
+            target = staged.setdefault(series, {})
+            for day, reading in readings.items():
+                target[day] = Observation(series, day, reading.value, reading.source, retrieved_at)
+    return staged
+
+
+def _reject_failed_checks(universe, batches, latest, as_of, start, retrieved_at, result):
+    """Publish no row for a library feed whose staged values fail a cross-check.
+
+    MARK-2 refuses a market that fails its own validation, and the library feeds get the
+    same treatment: the feed keeps its previous rows, gains none from this run, and is
+    named in the failures so the run exits nonzero. A feed already stored badly is
+    withheld by the as-of reader as well.
+    """
+    staged = _staged(latest, batches, retrieved_at)
+    ingested = {market.series for market in universe}
+    ingested |= {reference.series for market in universe for reference in market.references}
+    # A feed that failed this run must not validate another feed through an older stored
+    # print, so its rows leave the candidate view. The dependent check then reports the
+    # missing counterpart and its feed is rejected too.
+    for series in result.failures:
+        staged.pop(series, None)
+    rejected: dict[Series, str] = {}
+    for check in consistency_checks(
+        staged, as_of, window_start=start, expected=ingested,
+    ) + coverage_checks(staged, as_of, feeds=[feed for feed in library_feeds() if feed.series in ingested]):
+        if not check.requires <= ingested or not check.failures:
+            continue
+        if check.series in rejected or check.series in result.failures:
+            continue
+        rejected[check.series] = f"{check.label}: {check.failures[0]}"
+    for series, reason in rejected.items():
+        for batch in batches:
+            batch.pop(series, None)
+        result.failures[series] = reason
 
 
 def _process_market(market, days, primary_future, reference_jobs, result, previous):
@@ -127,6 +176,9 @@ def ingest(
                 except DataError as exc:
                     result.failures[market.series] = str(exc)
         retrieved_at = datetime.now(UTC)
+        result.retrieved_at = retrieved_at
+        if any(market.tolerate_no_prints for market in universe):
+            _reject_failed_checks(universe, batches, latest, as_of, start, retrieved_at, result)
         new = []
         for batch in batches:
             for series, readings in batch.items():

@@ -132,3 +132,30 @@ Use `IWM` for the small-cap forecast because it reflects fund distributions and 
 2. **Challenger return estimator.** Each market's forward 1-month return is regressed on its regime plus a small set of library features. After the frozen baseline's v1 verdict, MARK-4 scores the challenger with test-window C1 as selection evidence. The challenger is eligible to ship only for markets where it beats both registered estimators on that measure and clears the evaluation loop's release gates.
    - **Selection discipline:** candidate features are chosen and frozen using data **before 2015-01-01** only. Report the number of candidates tried. The 2015-01-01 to 2020-12-31 judgment window is never used to pick features, and the sealed window (2021-01-04 to 2026-12-11) is never read.
 3. **Not HMM inputs in v1.** Extra dimensions make the 3-state fits unstable (test B5) and the states hard to name. This is unchanged from v0.2.
+
+## H. Verification recorded by MARK-9
+
+MARK-9 downloaded every feed here for the full window before adding it to the job. This section records the method and the facts that change how the catalogue should be read. It holds no level, print date or statistic from the sealed verification window (2021-01-04 to 2026-12-11).
+
+**FRED answered.** Every FRED row in this catalogue answered in the MARK-9 check: `DFF`, `DGS2`, `T10Y2Y`, `T10Y3M`, `DFII10`, `T10YIE`, `T5YIFR`, `BAA10Y`, `OVXCLS` and `GVZCLS`. The timeouts in the header above are gone. FRED's latest print normally runs one business day behind the run, and the computed spreads (`T10Y2Y`, `T10Y3M`, `T10YIE`, `T5YIFR`) can already carry the run date. FRED's daily series also print weekends and holidays, so they are stored on every calendar date, not only business days. The job models FRED's release as the next business day; the exact posting time of a past release is not verifiable without ALFRED vintages, so that model is deliberately conservative. Measured first prints inside the window: `DFII10`, `T10YIE` and `T5YIFR` 2003-01-02, `OVXCLS` 2007-05-10, `GVZCLS` 2008-06-03. `VIXCLS` is not in this catalogue; MARK-9 stores it only as the second source for `^VIX`.
+
+**Negative prints are real.** FRED `T10Y3M` reached −0.96 in February 1982 and `DFII10` −1.08 on 2020-08-06, and Yahoo `^IRX` closed at −0.028 on 2020-03-19. The adapters accept a negative or zero print on every yield and spread series; rejecting them fails a whole feed over one real observation.
+
+**Yahoo first prints, measured.** Most entries reach past 2000-01-01. Where the table's "Free history from" is approximate, the measured first print is: `ACWI` 2008-03-28, `EEM` 2003-04-14, `^NSEI` 2007-09-17, `EURUSD=X` and `GBPUSD=X` 2003-12-01, `CHF=X` and `CAD=X` 2003-09-17, `AUDUSD=X` 2006-05-16, `CNY=X` 2001-06-25, `INR=X`/`MXN=X`/`BRL=X` 2003-12-01, `SI=F`/`HG=F`/`NG=F` 2000-08-30, `ZW=F`/`ZC=F` 2000-07-17, `ZS=F` 2000-09-15, `BZ=F` 2007-07-30, `^MOVE` 2002-11-12, `^VIX3M` 2006-07-17.
+
+Two provider quirks matter for ingestion. `^990100-USD-STRD` is a daily series that also emits a null stub stamped on the following Sunday of every week, which must not be read as a session. Platinum (`PL=F`) is genuinely monthly until about 2010, so its early history has month-long holes.
+
+**MOVE.** Yahoo serves `^MOVE` under the instrument name "Northern Trust iBoxx 5-Year Tar", as noted above. The values are the MOVE index: they match these published closes exactly.
+
+| Date | Published close | Source |
+| --- | --- | --- |
+| 2008-10-10 | 264.60 | TradingView `TVC:MOVE` (October 2008 peak) |
+| 2020-01-02 | 57.20 | SIFMA, COVID-19 market turmoil recap part II (start of 2020) |
+| 2020-03-09 | 163.70 | SIFMA, same recap (2020 peak) |
+| 2020-09-29 | 36.62 | TradingView `TVC:MOVE`; SentimenTrader (2020-10-26) dates the record low then to September 29 |
+
+The cross-check uses a 0.10 tolerance so a vendor rounding difference passes and a different instrument fails. Yahoo's history is not identical to ICE's on every date, so no ICE-only print is used: the check asks whether the symbol is MOVE, not whether Yahoo matches the vendor of record print for print. Every reference print predates 2021, so the check never reads the sealed window.
+
+**Coverage.** Free Yahoo history has holes wider than any holiday, so the coverage check fails any interior hole over ten business days except those verified here and recorded by date: `EURUSD=X` and `JPY=X` 2008-08-08 to 2008-08-26, `INR=X` 2008-07-31 to 2008-08-26, `BRL=X` 2008-07-31 to 2008-08-26 and 2004-08-26 to 2006-03-24, `CNY=X` 2003-04-29 to 2003-12-01, `BZ=F` 2009-04-14 to 2009-05-01. `PL=F` is coarse by period rather than by exception: its monthly prints until 2010 may be up to 60 business days apart, and every hole after 2010 obeys the ten-day limit. Any other wide hole fails the run, so a truncated or abandoned feed is still caught.
+
+**Reused, not duplicated.** `DGS10` is already the labelled rates input, and `CL=F` and `GC=F` are already stored as the oil and gold cross-checks. MARK-9 reuses those rows instead of ingesting a second copy. `BAA10Y` returns to the job under its existing series key. ETH is dropped with the rest of section F.
