@@ -855,3 +855,91 @@ def test_the_estimate_statuses_are_the_spec_enum(days, tmp_path):
         assert record.validation_status in (
             "PASS", "FAIL", "INSUFFICIENT_EVIDENCE", "NOT_SCORED",
         )
+
+
+# --- reading a published view back ----------------------------------------
+
+
+def scored():
+    """A matching MARK-4 sleeve scorecard, so the rows carry a string id."""
+    return {
+        "sleeves": {
+            "status": "SCORED",
+            "method_version": DEFAULT_POLICY.method_version,
+            "manifest_id": manifest_id(),
+            "benchmark": "SPY",
+            "horizon_days": 21,
+            "classifier_model_version": VERSION,
+            "scorecard_id": "mark4-sleeves/deadbeefdeadbeef",
+            "validation_status": {"XLE": "PASS", "XLF": "FAIL"},
+        }
+    }
+
+
+def test_a_scored_row_round_trips_its_scorecard_id(days, tmp_path):
+    """``scorecard_id`` is a string on the row and in the CSV a replay reads."""
+    directory = tmp_path / "out"
+    store = store_with(tmp_path / "data", full_prices(days))
+    result = plan(store, directory, label_path(days), as_of=days[-1], scorecard=scored())
+    sleeve_signal.write_sleeves(result, directory)
+    read_back = sleeve_signal.read_history(directory / sleeve_signal.HISTORY_CSV)
+    assert {record.scorecard_id for record in read_back if record.sleeve == "XLE"} == {
+        "mark4-sleeves/deadbeefdeadbeef"
+    }
+    assert {record.scorecard_id for record in read_back if record.sleeve == "XLB"} == {None}
+    assert read_back == result.history
+
+
+def test_the_latest_view_round_trips_through_json(days, tmp_path):
+    """Every cell the publisher wrote re-reads as the record it published."""
+    directory = tmp_path / "out"
+    store = store_with(tmp_path / "data", full_prices(days))
+    result = plan(store, directory, label_path(days), as_of=days[-1], scorecard=scored())
+    sleeve_signal.write_sleeves(result, directory)
+    assert sleeve_signal.read_latest(directory / sleeve_signal.LATEST) == result.latest
+
+
+def test_an_absent_sleeve_view_is_not_an_empty_one(tmp_path):
+    """``None`` says the file was never written; ``[]`` says the run withheld it."""
+    assert sleeve_signal.read_latest(tmp_path / "latest_sleeves.json") is None
+    (tmp_path / "latest_sleeves.json").write_text("[]", encoding="utf-8")
+    assert sleeve_signal.read_latest(tmp_path / "latest_sleeves.json") == []
+
+
+def test_the_json_cell_is_read_as_strictly_as_the_csv(days, tmp_path):
+    directory = tmp_path / "out"
+    store = store_with(tmp_path / "data", full_prices(days))
+    result = plan(store, directory, label_path(days), as_of=days[-1])
+    sleeve_signal.write_sleeves(result, directory)
+    path = directory / sleeve_signal.LATEST
+    document = json.loads(path.read_text(encoding="utf-8"))
+
+    document[0]["n"] = "sixty"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(DataError, match="must be an integer"):
+        sleeve_signal.read_latest(path)
+
+    document = json.loads(json.dumps(sleeve_signal.cell_json(result.latest[0])))
+    document["sleeve"] = None
+    path.write_text(json.dumps([document]), encoding="utf-8")
+    with pytest.raises(DataError, match="cannot have a null sleeve"):
+        sleeve_signal.read_latest(path)
+
+    document = json.loads(json.dumps(sleeve_signal.cell_json(result.latest[0])))
+    document["estimate_status"] = "PRE_INCEPTION"
+    path.write_text(json.dumps([document]), encoding="utf-8")
+    with pytest.raises(DataError, match="carries no numeric estimate"):
+        sleeve_signal.read_latest(path)
+
+
+def test_the_history_stops_at_the_requested_session(days, tmp_path):
+    """A replay reads the rows it can use instead of the whole append-only file."""
+    directory = tmp_path / "out"
+    store = store_with(tmp_path / "data", full_prices(days))
+    result = plan(store, directory, label_path(days), as_of=days[-1])
+    sleeve_signal.write_sleeves(result, directory)
+    cut = days[len(days) // 2]
+    read = sleeve_signal.read_history(directory / sleeve_signal.HISTORY_CSV, through=cut)
+    assert read, "a session in the middle of the history has rows"
+    assert max(record.as_of_date for record in read) == cut
+    assert len(read) == 45 * (days.index(cut) + 1)

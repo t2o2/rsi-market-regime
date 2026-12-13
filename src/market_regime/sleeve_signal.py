@@ -182,6 +182,7 @@ _TEXT_FIELDS = frozenset(
         "estimator",
         "estimate_status",
         "validation_status",
+        "scorecard_id",
         "model_version",
         "sleeve_method_version",
         "input_snapshot_id",
@@ -365,8 +366,14 @@ def _parse(name: str, cell: str):
     return float(cell)
 
 
-def read_history(path: Path) -> list[Record]:
-    """Read a published sleeve history, refusing anything but the exact schema."""
+def read_history(path: Path, *, through: date | None = None) -> list[Record]:
+    """Read a published sleeve history, refusing anything but the exact schema.
+
+    ``through`` stops at the first row dated after the given session. The file is
+    sorted by date, so a reader that wants one session's release — a replayed
+    dashboard view, say — can stop instead of loading the whole append-only
+    history.
+    """
     if not path.exists():
         return []
     records: list[Record] = []
@@ -379,11 +386,96 @@ def read_history(path: Path) -> list[Record]:
             for cells in reader:
                 if len(cells) != len(FIELDS):
                     raise ValueError(f"expected {len(FIELDS)} cells, found {len(cells)}")
-                records.append(
-                    Record(**{name: _parse(name, cell) for name, cell in zip(FIELDS, cells)})
+                record = Record(
+                    **{name: _parse(name, cell) for name, cell in zip(FIELDS, cells)}
                 )
+                if through is not None and record.as_of_date > through:
+                    break
+                records.append(record)
         except (csv.Error, ValueError) as exc:
             raise DataError(f"{path} row {reader.line_num}: {exc}") from exc
+    return records
+
+
+def cell(document: Mapping) -> Record:
+    """One JSON cell of ``latest_sleeves.json``, refused unless it is §3's shape.
+
+    The JSON half of the contract needs the CSV half's strictness: a missing key,
+    a string where a count belongs, a naive timestamp or a ``nan`` is schema drift,
+    not something to coerce. The values then go through :class:`Record`, which
+    refuses a status that disagrees with its numbers, so a half-filled cell cannot
+    reach a reader.
+    """
+    if not isinstance(document, Mapping):
+        raise DataError("a sleeve cell must be a JSON object")
+    missing = set(FIELDS) - set(document)
+    unexpected = set(document) - set(FIELDS)
+    if missing or unexpected:
+        raise DataError(
+            f"a sleeve cell has schema drift: missing {sorted(missing)}, "
+            f"unexpected {sorted(unexpected)}"
+        )
+    values: dict[str, object] = {}
+    for name in FIELDS:
+        value = document[name]
+        if value is None:
+            if name not in _NULLABLE:
+                raise DataError(f"a sleeve cell cannot have a null {name}")
+        elif name in _DATE_FIELDS:
+            try:
+                value = date.fromisoformat(value)
+            except (TypeError, ValueError):
+                raise DataError(f"a sleeve cell's {name} is not a date: {value!r}") from None
+        elif name == "published_at":
+            try:
+                moment = datetime.fromisoformat(value)
+            except (TypeError, ValueError):
+                raise DataError(
+                    f"a sleeve cell's published_at is not a timestamp: {value!r}"
+                ) from None
+            if moment.utcoffset() is None:
+                raise DataError("a sleeve cell's published_at has no timezone")
+            value = moment.astimezone(UTC)
+        elif name in _BOOL_FIELDS:
+            if not isinstance(value, bool):
+                raise DataError(f"a sleeve cell's {name} must be a boolean: {value!r}")
+        elif name in _INT_FIELDS:
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise DataError(f"a sleeve cell's {name} must be an integer: {value!r}")
+        elif name in _TEXT_FIELDS:
+            if not isinstance(value, str) or not value:
+                raise DataError(f"a sleeve cell's {name} must be a non-empty string")
+        else:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise DataError(f"a sleeve cell's {name} must be a number: {value!r}")
+            if not math.isfinite(value):
+                raise DataError(f"a sleeve cell's {name} must be finite: {value!r}")
+            value = float(value)
+        values[name] = value
+    return Record(**values)
+
+
+def read_latest(path: Path) -> list[Record] | None:
+    """Read ``latest_sleeves.json``: ``None`` when absent, ``[]`` when withheld.
+
+    The two are different facts — the file has never been written here, versus the
+    run wrote it and withheld the day's view — and a reader should be able to say
+    which. The envelope is §3's array of cells, in release order.
+    """
+    if not path.exists():
+        return None
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise DataError(f"{path} is not readable JSON: {exc}") from exc
+    if not isinstance(document, list):
+        raise DataError(f"{path} schema drift: the sleeve view must be a JSON array")
+    records: list[Record] = []
+    for index, entry in enumerate(document):
+        try:
+            records.append(cell(entry))
+        except DataError as exc:
+            raise DataError(f"{path}[{index}]: {exc}") from exc
     return records
 
 
