@@ -15,6 +15,7 @@ import fcntl
 import json
 import subprocess
 import sys
+import zlib
 from datetime import UTC, date, datetime, time, timedelta
 
 import numpy as np
@@ -25,6 +26,8 @@ from market_regime import signal
 from market_regime.calendars import sessions
 from market_regime.features import Metric
 from market_regime.regime import FIELDS, Config, MarketSpec, Record
+from market_regime.sleeve_forecast import DEFAULT_POLICY
+from market_regime.sleeves import sleeve_registry
 from market_regime.sources import NEW_YORK, DataError, Series
 from market_regime.storage import CsvStore, Observation
 
@@ -101,7 +104,9 @@ def evening(day):
     return datetime.combine(day, time(19, 30), tzinfo=NEW_YORK)
 
 
-def publish(store, out_dir, *, as_of, specs=(US_EQ,), model_version=None, workers=1):
+def publish(
+    store, out_dir, *, as_of, specs=(US_EQ,), model_version=None, workers=1, **kwargs
+):
     return signal.publish(
         store,
         out_dir,
@@ -111,6 +116,8 @@ def publish(store, out_dir, *, as_of, specs=(US_EQ,), model_version=None, worker
         config=FAST,
         model_version=model_version,
         workers=workers,
+        scorecard=None,
+        **kwargs,
     )
 
 
@@ -487,6 +494,7 @@ def test_no_temporary_files_are_left_behind(market, tmp_path):
     publish(store, out, as_of=as_of)
     assert sorted(path.name for path in out.iterdir()) == [
         ".models", "history.csv", "history.lock", "history.parquet", "latest.json",
+        "latest_sleeves.json",
     ]
     for path in out.rglob("*"):
         assert not path.name.startswith(".") or path.name == ".models", path
@@ -648,6 +656,181 @@ def test_the_command_publishes_and_reports_what_it_wrote(tmp_path, capsys):
     assert code == 0
     assert "US_EQ" in captured.out
     assert (tmp_path / "out" / "latest.json").exists()
+
+
+# --- the sleeve half of spec §3 --------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def sleeve_market(tmp_path_factory):
+    """A store holding the equity path plus every sleeve on the NYSE calendar.
+
+    The sleeve estimator and the published record both require the true NYSE
+    session axis (a Presidents' Day print would move a month-end), so this
+    fixture builds its own calendar rather than the business-day one above.
+    """
+    days = tuple(sessions("NYSE", date(2000, 1, 3), date(2004, 12, 31)))
+    rng = np.random.default_rng(11)
+    drift, volatility = [], []
+    for index in range(len(days)):
+        position = index / len(days)
+        if position < 0.4:
+            drift.append(0.0006), volatility.append(0.008)
+        elif position < 0.7:
+            drift.append(-0.0004), volatility.append(0.010)
+        else:
+            drift.append(-0.0025), volatility.append(0.030)
+    returns = np.array(drift) + np.array(volatility) * rng.standard_normal(len(days))
+    prices = 100 * np.exp(np.cumsum(returns))
+    directory = tmp_path_factory.mktemp("sleeves") / "data"
+    rows = {Series.EQUITY: list(zip(days, (float(value) for value in prices)))}
+    dollar = np.random.default_rng(13)
+    levels = 100 * np.exp(np.cumsum(0.0001 + 0.005 * dollar.standard_normal(len(days))))
+    rows[Series.USD] = list(zip(days, (float(value) for value in levels)))
+    for entry in sleeve_registry():
+        rng = np.random.default_rng(zlib.crc32(entry.ticker.encode("utf-8")))
+        returns = 0.0002 + 0.01 * rng.standard_normal(len(days))
+        levels = 100 * np.exp(np.cumsum(returns))
+        rows[entry.adjusted] = list(zip(days, (float(level) for level in levels)))
+    store = store_with(directory, rows)
+    return store, days[-1]
+
+
+def sleeve_cells(out_dir):
+    return json.loads((out_dir / "latest_sleeves.json").read_text(encoding="utf-8"))
+
+
+def sleeve_history(out_dir):
+    with (out_dir / "sleeve_history.csv").open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def test_the_sleeve_files_are_published_with_the_market_record(sleeve_market, tmp_path):
+    store, as_of = sleeve_market
+    out = tmp_path / "out"
+    run = publish(store, out, as_of=as_of)
+    cells = sleeve_cells(out)
+    assert len(cells) == 45
+    assert {cell["as_of_date"] for cell in cells} == {as_of.isoformat()}
+    record = latest(out)["records"][0]
+    assert all(cell["current_regime"] == record["label"] for cell in cells)
+    assert all(cell["model_version"] == record["model_version"] for cell in cells)
+    assert all(cell["benchmark"] == "SPY" for cell in cells)
+    assert all(cell["conditioning_market"] == "US_EQ" for cell in cells)
+    assert {cell["sleeve"] for cell in cells} == {
+        entry.ticker for entry in sleeve_registry() if entry.ticker != "SPY"
+    }
+    assert all(
+        cell["sleeve_method_version"] == DEFAULT_POLICY.method_version for cell in cells
+    )
+    history = sleeve_history(out)
+    assert len(history) == 45 * len({row["as_of_date"] for row in history})
+    assert {row["as_of_date"] for row in history} >= {as_of.isoformat()}
+    assert run.sleeves is not None
+    assert run.exit_code == 0
+
+
+def test_a_missing_etf_leaves_the_market_files_alone(sleeve_market, tmp_path):
+    store, as_of = sleeve_market
+    complete = tmp_path / "complete"
+    broken = tmp_path / "broken"
+    good = publish(store, complete, as_of=as_of)
+
+    rows = store.read()
+    trimmed = store_with(
+        tmp_path / "data-missing",
+        {
+            spec: [(row.date, row.value) for row in rows if row.series is spec]
+            for spec in {row.series for row in rows}
+        },
+    )
+    # Drop XLE's adjusted closes from the second store, leaving every other feed intact.
+    from market_regime.sleeves import sleeve_universe
+
+    xle = next(entry for entry in sleeve_universe() if entry.ticker == "XLE")
+    trimmed.replace([row for row in trimmed.read() if row.series is not xle.adjusted])
+    bad = publish(trimmed, broken, as_of=as_of)
+
+    assert bad.records == good.records, "the market rows do not read sleeve data"
+    before = {(cell["sleeve"], cell["conditioning_regime"]): cell for cell in sleeve_cells(complete)}
+    after = {(cell["sleeve"], cell["conditioning_regime"]): cell for cell in sleeve_cells(broken)}
+    assert set(before) == set(after)
+    for key, cell in before.items():
+        if key[0] == "XLE":
+            assert after[key]["estimate_status"] == "INPUT_UNAVAILABLE"
+            assert after[key]["n"] is None and after[key]["exp_ret_1m"] is None
+        else:
+            assert after[key]["estimate_status"] == cell["estimate_status"], key
+            assert after[key]["exp_excess_1m"] == cell["exp_excess_1m"], key
+    assert bad.exit_code == 1
+    assert [ticker for ticker, _ in bad.sleeves.withheld] == ["XLE"]
+
+
+def test_no_sleeves_writes_the_market_files_only(market, tmp_path):
+    store, as_of = market
+    out = tmp_path / "out"
+    run = publish(store, out, as_of=as_of, sleeves=False)
+    assert run.sleeves is None
+    assert (out / "latest.json").exists()
+    assert not (out / "latest_sleeves.json").exists()
+    assert not (out / "sleeve_history.csv").exists()
+
+
+def test_a_missing_spy_leaves_the_market_files_alone(sleeve_market, tmp_path):
+    store, as_of = sleeve_market
+    complete = tmp_path / "complete"
+    broken = tmp_path / "broken"
+    good = publish(store, complete, as_of=as_of)
+
+    without_spy = store_with(
+        tmp_path / "data-no-spy",
+        {
+            spec: [(row.date, row.value) for row in store.read() if row.series is spec]
+            for spec in {row.series for row in store.read() if row.series is not Series.SPY_ADJ}
+        },
+    )
+    bad = publish(without_spy, broken, as_of=as_of)
+
+    assert bad.records == good.records, "the market rows do not read sleeve data"
+    cells = sleeve_cells(broken)
+    assert len(cells) == 45
+    statuses = {cell["estimate_status"] for cell in cells}
+    # A sleeve that has not launched keeps its lifecycle status: it has no estimate
+    # for a failed benchmark to make unavailable.
+    assert statuses == {"INPUT_UNAVAILABLE", "PRE_INCEPTION"}
+    assert all(
+        cell["n"] is None and cell["exp_excess_1m"] is None
+        for cell in cells
+        if cell["estimate_status"] == "INPUT_UNAVAILABLE"
+    )
+    assert bad.exit_code == 1
+
+
+def test_a_missing_same_date_us_eq_print_withholds_the_sleeve_view(sleeve_market, tmp_path):
+    store, as_of = sleeve_market
+    out = tmp_path / "out"
+    rows = store.read()
+    missing = store_with(
+        tmp_path / "data-no-last",
+        {
+            spec: [
+                (row.date, row.value)
+                for row in rows
+                if row.series is spec
+                and not (row.series is Series.EQUITY and row.date == as_of)
+            ]
+            for spec in {row.series for row in rows}
+        },
+    )
+    run = publish(missing, out, as_of=as_of, specs=(US_EQ, USD))
+    assert [market for market, _ in run.withheld] == ["US_EQ"]
+    assert [record.market for record in run.records] == ["USD"], (
+        "a market that does not depend on the US_EQ label still publishes"
+    )
+    assert run.sleeves.cells == []
+    assert sleeve_cells(out) == []
+    assert not (out / "sleeve_history.csv").exists()
+    assert any("US_EQ label for" in note and "withheld" in note for note in run.notes)
 
 
 # --- one writer at a time -------------------------------------------------

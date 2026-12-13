@@ -26,6 +26,7 @@ EXPECTED_NAV = [
     "GOAL.md",
     "specs/v1-scope-and-regime-taxonomy.md",
     "specs/regime-signal-output.md",
+    "specs/sleeve-signal-output.md",
     "specs/self-improvement-metrics-and-evaluation-loop.md",
     "specs/raw-feed-catalogue.md",
     "ingestion.md",

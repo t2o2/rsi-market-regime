@@ -180,8 +180,19 @@ published record. The contract — every field's type and unit, what a rerun may
 change — is in
 [regime signal output](docs/specs/regime-signal-output.md).
 
+The same run publishes the sleeve cells of spec §3: `latest_sleeves.json` (an
+array of cells for the session), `sleeve_history.csv` and
+`sleeve_history.parquet`, one row per sleeve and conditioning regime. Their
+contract — the explicit statuses, the paired sample both bands rest on, and the
+append-only rules — is in
+[sleeve signal output](docs/specs/sleeve-signal-output.md).
+
 ```sh
 uv run market-regime-signal --data-dir data/raw/v04 --out-dir output
+uv run market-regime-signal --data-dir data/raw/v04 --out-dir output \
+    --scorecard reports/mark-4/scorecard.json   # the C5 verdicts (the default path)
+uv run market-regime-signal --data-dir data/raw/v04 --out-dir output --no-sleeves
+```
 ```
 
 `scripts/daily-signal.sh` is what the schedule runs: it ingests, then publishes,
@@ -195,6 +206,14 @@ so rerunning a session is a byte-for-byte no-op. A recompute that would change a
 published row is refused and named, because it means the inputs moved underneath
 a fixed model. A market with a hole, a stale tail or a bad value is withheld on
 its own, with its reason in `latest.json`, and the others publish.
+
+The sleeve history follows the same rule with one difference, and it is
+deliberate: a revised sleeve input is reported as *drift* on the rows already
+out rather than refusing them, because the sleeve key carries no version to bump
+and a vendor correction must not be able to turn the nightly red forever. A new
+MARK-4 scorecard changes the verdict on new rows only. A missing or stale close
+for one sleeve, or for SPY, marks the dependent cells `INPUT_UNAVAILABLE`, still
+publishes the healthy ones, and exits non-zero.
 
 A run takes the output directory's lock before it reads the published history, so
 two runs cannot erase each other: the second waits, then merges on top of the
@@ -211,9 +230,10 @@ caught up ten sessions took **118 seconds**, and a nightly with nothing new took
 ## Project status and roadmap
 
 v1 is under active development. The data layer, the raw feed library, the
-classifier and the backtest and evaluation harness are implemented; the daily
-signal output and the dashboard are in progress. The goal and the order of the
-milestones are in [`GOAL.md`](GOAL.md); the detailed acceptance tests are in
+classifier, the backtest and evaluation harness, and the daily signal output
+(market and sleeve files) are implemented; the dashboard is in progress. The
+goal and the order of the milestones are in [`GOAL.md`](GOAL.md); the detailed
+acceptance tests are in
 [spec §4](docs/specs/v1-scope-and-regime-taxonomy.md#4-success-criteria-v1-acceptance-tests-scored-by-mark-4).
 
 ## Research site
@@ -235,6 +255,8 @@ uv run --frozen mkdocs build --strict   # build the site into site/
   universe, regime definitions, output contract and acceptance tests.
 - [Regime signal output](docs/specs/regime-signal-output.md) — the published
   files, field types and units, and what a rerun may change.
+- [Sleeve signal output](docs/specs/sleeve-signal-output.md) — the sleeve cells,
+  their statuses and the append-only sleeve history.
 - [Raw feed catalogue](docs/specs/raw-feed-catalogue.md) — every free feed the
   project draws on, with sources and caveats.
 - [Self-improvement metrics and evaluation loop](docs/specs/self-improvement-metrics-and-evaluation-loop.md) —

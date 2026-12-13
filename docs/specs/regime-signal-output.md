@@ -1,6 +1,6 @@
 # Regime signal — published output contract
 
-> Implements the **market** half of spec §3 "Output form (MARK-5)" of [`v1-scope-and-regime-taxonomy.md`](v1-scope-and-regime-taxonomy.md). The taxonomy, labels and estimator definitions live there; this file fixes the files, the field types and what a rerun may change. Spec 0.5 (MARK-11) added the sleeve files to §3 as well; they are not produced yet, for the reasons at the end of this file.
+> Implements the **market** half of spec §3 "Output form (MARK-5)" of [`v1-scope-and-regime-taxonomy.md`](v1-scope-and-regime-taxonomy.md). The taxonomy, labels and estimator definitions live there; this file fixes the files, the field types and what a rerun may change. Spec 0.5 (MARK-11) added the sleeve files to §3 as well: the same run publishes them, and their contract is [`sleeve-signal-output.md`](sleeve-signal-output.md).
 
 **Status:** implemented · **Project:** Market Regime v1 · **Version:** 1 (2026-12-12)
 
@@ -145,9 +145,4 @@ There is no queue to drain and no state to repair: the store and the published h
 - **The dashboard.** MARK-6 consumes these files; the output directory has no retention or rotation policy beyond "grow", and a full history at six markets is tens of thousands of rows per model version.
 - **Input vintage.** See `published_at` above.
 - **A failed ingest still publishes, within the staleness allowance.** `scripts/daily-signal.sh` publishes after a failed ingest, and the coverage check accepts a tail up to `regime.STALE_SESSIONS` (3) sessions behind, so a market whose feed failed can publish a print a session or two old instead of being withheld. Whether an ingest failure should hard-withhold every market is a policy call for the owner, not a bug: the current behaviour is the staleness rule MARK-3 reviewed, and the alternative trades a stale print for a missing one.
-- **The sleeve files.** Spec 0.5's §3 also specifies `latest_sleeves.json`, `sleeve_history.csv` and `sleeve_history.parquet`: eleven sector SPDRs plus `IWD`/`IWF`/`IWM`/`RSP`, each conditioned on the `US_EQ` label, with a 16-field cell schema. MARK-14 owns them. Nothing writes them yet, and the block is upstream of this file rather than inside it:
-
-  - the sleeve ETFs and the SPY benchmark are not ingested (that is MARK-9's raw feed library, still `todo`, and MARK-2 ingests only the seven markets);
-  - `forecast_validated`, `validation_status` and `scorecard_id` come from MARK-4's C5 scorecard, which does not exist, so every cell would publish `NOT_SCORED` and no numbers.
-
-  So the sleeve publisher waits on both: until the ETFs are in the store there is nothing to estimate, and until MARK-4 scores C5 every cell would be `NOT_SCORED`. The market files above are unaffected by the addition and do not read sleeve data.
+- **The sleeve files.** Spec §3's `latest_sleeves.json`, `sleeve_history.csv` and `sleeve_history.parquet` are published by the same run, under the same lock, and are specified in [`sleeve-signal-output.md`](sleeve-signal-output.md). This contract covers the market files only; the sleeve files do not read them beyond the published `US_EQ` label history, and a sleeve failure does not withhold a market.

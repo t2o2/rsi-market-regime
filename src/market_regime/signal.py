@@ -45,6 +45,7 @@ from tempfile import NamedTemporaryFile
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from . import sleeve_signal
 from .calendars import PUBLICATION_CUTOFF, last_completed_session
 from .classify import selection
 from .regime import (
@@ -136,10 +137,14 @@ class Run:
     withheld: list[tuple[str, str]]
     notes: list[str]
     added: int
+    # The sleeve half of §3, published as one release with the market rows. None
+    # when ``--no-sleeves`` asked for the market files only.
+    sleeves: sleeve_signal.Run | None = None
 
     @property
     def exit_code(self) -> int:
-        return int(bool(self.withheld))
+        sleeve_failure = 0 if self.sleeves is None else self.sleeves.exit_code
+        return int(bool(self.withheld) or bool(sleeve_failure))
 
 
 def load_markets(
@@ -398,8 +403,15 @@ def publish(
     workers: int = 1,
     write: bool = True,
     lock_timeout: float | None = LOCK_TIMEOUT,
+    sleeves: bool = True,
+    scorecard: Path | str | None = sleeve_signal.DEFAULT_SCORECARD,
 ) -> Run:
     """Label every market for ``as_of`` and publish the signal files.
+
+    The sleeve cells of spec §3 are published by the same call, under the same
+    lock, as one release with the market rows: the sleeve history is written after
+    the market history and before ``latest.json``. ``sleeves=False`` publishes the
+    market files alone.
 
     The cost of a run scales with what is new, not with the length of the history:
     the monthly fits come from ``ModelCache`` unless an input moved, and a band is
@@ -419,6 +431,7 @@ def publish(
         return _publish(
             store, directory, specs, as_of=as_of, now=now, config=config,
             model_version=model_version, workers=workers, write=write,
+            sleeves=sleeves, scorecard=scorecard,
         )
 
 
@@ -433,6 +446,8 @@ def _publish(
     model_version: str | None = None,
     workers: int = 1,
     write: bool = True,
+    sleeves: bool = True,
+    scorecard: Path | str | None = sleeve_signal.DEFAULT_SCORECARD,
 ) -> Run:
     """Publish under the caller's lock; the public entry point is :func:`publish`."""
     if now.utcoffset() is None:
@@ -521,10 +536,37 @@ def _publish(
         notes=run_notes(specs, labelled, withheld) + catch_up_notes(appended if existing else []),
         added=len(appended),
     )
+    sleeve_plan = None
+    if sleeves:
+        try:
+            sleeve_plan = sleeve_signal.plan_sleeves(
+                store,
+                directory,
+                records=merged,
+                as_of=as_of,
+                published_at=published_at,
+                version=version,
+                withheld_markets=withheld,
+                scorecard=scorecard,
+            )
+        except DataError as exc:
+            sleeve_plan = sleeve_signal.unavailable(
+                as_of=as_of,
+                published_at=published_at,
+                reason=f"the sleeve publication failed: {exc}",
+                failed=True,
+            )
+        run = replace(
+            run,
+            notes=run.notes + sleeve_plan.run.notes,
+            sleeves=sleeve_plan.run,
+        )
     if write:
         write_history(merged, directory)
-        # latest.json last: it is the pointer, so a reader never sees it before
-        # the history it describes.
+        if sleeve_plan is not None:
+            # Sleeve history first, then the latest view; latest.json stays the very
+            # last file so a reader never sees a pointer before its rows.
+            sleeve_signal.write_sleeves(sleeve_plan, directory)
         write_latest(run, directory)
     return run
 
@@ -544,6 +586,15 @@ def main(argv: list[str] | None = None) -> int:
         help="processes for the monthly fits; 0 fits one process per market",
     )
     parser.add_argument("--no-write", action="store_true", help="print the summary without writing files")
+    parser.add_argument(
+        "--no-sleeves", action="store_true",
+        help="publish the market files only, skipping the sleeve cells of spec §3",
+    )
+    parser.add_argument(
+        "--scorecard", type=Path, default=sleeve_signal.DEFAULT_SCORECARD,
+        help="MARK-4 scorecard that carries the sleeve verdicts "
+             f"(default {sleeve_signal.DEFAULT_SCORECARD})",
+    )
     parser.add_argument(
         "--lock-timeout", type=float, default=LOCK_TIMEOUT, metavar="SECONDS",
         help=f"how long to wait for another run's lock on --out-dir "
@@ -578,6 +629,8 @@ def main(argv: list[str] | None = None) -> int:
             workers=workers,
             write=not args.no_write,
             lock_timeout=args.lock_timeout,
+            sleeves=not args.no_sleeves,
+            scorecard=args.scorecard,
         )
     except DataError as exc:
         print(f"signal failed: {exc}", file=sys.stderr)
@@ -598,8 +651,22 @@ def main(argv: list[str] | None = None) -> int:
         print(f"note: {note}")
     for market, reason in run.withheld:
         print(f"{market}: withheld, {reason}", file=sys.stderr)
+    if run.sleeves is not None:
+        for ticker, reason in run.sleeves.withheld:
+            print(f"sleeve {ticker}: withheld, {reason}", file=sys.stderr)
+        print(
+            f"  sleeves: {len(run.sleeves.cells)} cell(s) for {run.sleeves.as_of}, "
+            f"{run.sleeves.added} new row(s), {len(run.sleeves.withheld)} unavailable input(s), "
+            f"{len(run.sleeves.drift)} drifted row(s)"
+        )
     if not args.no_write:
-        print(f"wrote {', '.join(str(args.out_dir / name) for name in FILES)}")
+        written = [args.out_dir / name for name in FILES]
+        if run.sleeves is not None:
+            written = [
+                path for path in (args.out_dir / name for name in sleeve_signal.FILES)
+                if path.exists()
+            ] + written
+        print(f"wrote {', '.join(str(path) for path in written)}")
     return run.exit_code
 
 

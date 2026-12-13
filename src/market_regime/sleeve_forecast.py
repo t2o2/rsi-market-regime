@@ -240,6 +240,7 @@ def build_panel(
     prices: Mapping[str, Mapping[date, float]],
     entries: Iterable[Sleeve],
     benchmark: str = "SPY",
+    absent: Iterable[str] = (),
 ) -> Panel:
     """Align adjusted-close histories onto a session axis, refusing any surprise.
 
@@ -250,16 +251,28 @@ def build_panel(
     history predates the axis by construction. A print missing *on* the axis stays
     NaN so the spec's "exclude windows with a missing expected price" rule can
     count it.
+
+    ``absent`` names the tickers the caller already knows the store cannot supply;
+    those get an all-NaN path instead of an error, so one broken feed costs its own
+    sleeve and not the whole table (scope spec §3). A ticker that is named absent
+    and yet has prints is a caller bug, and fails loudly.
     """
     axis = tuple(sessions)
     index = {day: position for position, day in enumerate(axis)}
     if len(index) != len(axis):
         raise DataError("the sleeve session axis holds a date twice")
+    missing = frozenset(absent)
 
     def align(ticker: str) -> np.ndarray:
         series = prices.get(ticker)
         if not series:
+            if ticker in missing:
+                return np.full(len(axis), np.nan)
             raise DataError(f"{ticker}: the snapshot holds no adjusted closes")
+        if ticker in missing:
+            raise DataError(
+                f"{ticker}: reported absent from the snapshot but it holds adjusted closes"
+            )
         values = np.full(len(axis), np.nan)
         for day, value in series.items():
             position = index.get(day)

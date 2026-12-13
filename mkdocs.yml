@@ -70,6 +70,7 @@ nav:
   - Goal: GOAL.md
   - Scope and regime taxonomy: specs/v1-scope-and-regime-taxonomy.md
   - Regime signal output: specs/regime-signal-output.md
+  - Sleeve signal output: specs/sleeve-signal-output.md
   - Self-improvement metrics and evaluation loop: specs/self-improvement-metrics-and-evaluation-loop.md
   - Raw feed catalogue: specs/raw-feed-catalogue.md
   - Ingestion: ingestion.md
