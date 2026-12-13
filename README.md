@@ -180,6 +180,19 @@ signal output and the dashboard are in progress. The goal and the order of the
 milestones are in [`GOAL.md`](GOAL.md); the detailed acceptance tests are in
 [spec §4](docs/specs/v1-scope-and-regime-taxonomy.md#4-success-criteria-v1-acceptance-tests-scored-by-mark-4).
 
+## Research site
+
+The README and the docs under `docs/` are published at
+<https://t2o2.github.io/rsi-market-regime/>. The page list is the explicit `nav`
+in `mkdocs.yml`, so a page appears only when someone adds it there; the site
+rebuilds from `main` on every push (`.github/workflows/pages.yml`). The landing
+page, the goal page and the reports page render the root `README.md`, `GOAL.md`
+and `reports/README.md` at build time, so those files stay the only source.
+
+```sh
+uv run --frozen mkdocs build --strict   # build the site into site/
+```
+
 ## Docs
 
 - [v1 scope and regime taxonomy](docs/specs/v1-scope-and-regime-taxonomy.md) —

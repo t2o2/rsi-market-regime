@@ -1,0 +1,76 @@
+# Site published to https://t2o2.github.io/rsi-market-regime/ by .github/workflows/pages.yml.
+#
+# The nav is an explicit list: a page reaches the public site only when someone
+# adds it here, and only a Reviewer-approved change can do that. Do not replace
+# it with a glob over reports/. The repo is public, so the sealed verification
+# window (2021-01-04 to 2026-12-11, see docs/specs/self-improvement-metrics-and-evaluation-loop.md
+# §2.5) must never appear on the site; a report carrying those values stays out
+# of this list.
+
+site_name: Market Regime
+site_url: https://t2o2.github.io/rsi-market-regime/
+site_description: Daily market-regime inputs for US equities, rates, the dollar, gold, oil and commodities.
+repo_url: https://github.com/t2o2/rsi-market-regime
+repo_name: t2o2/rsi-market-regime
+edit_uri: edit/main/docs/
+copyright: Market Regime v1 research
+
+docs_dir: docs
+site_dir: site
+
+# Renders the three pages that live elsewhere in the repo (README.md, GOAL.md,
+# reports/README.md) and maps their repo-relative links onto the site.
+# See tools/mkdocs_hooks.py.
+hooks:
+  - tools/mkdocs_hooks.py
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - toc.follow
+    - content.code.copy
+    - search.highlight
+    - search.suggest
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+
+nav:
+  - Overview: index.md
+  - Goal: GOAL.md
+  - Scope and regime taxonomy: specs/v1-scope-and-regime-taxonomy.md
+  - Self-improvement metrics and evaluation loop: specs/self-improvement-metrics-and-evaluation-loop.md
+  - Raw feed catalogue: specs/raw-feed-catalogue.md
+  - Ingestion: ingestion.md
+  - Classification: classification.md
+  - Reports: reports.md

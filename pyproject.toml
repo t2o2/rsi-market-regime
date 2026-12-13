@@ -16,7 +16,20 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8,<10"]
+dev = [
+    "pytest>=8,<10",
+    "pyyaml>=6,<7",
+]
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9,<10",
+]
+
+# The docs group is installed by default so a plain `uv sync` is enough to run
+# the build command the Pages workflow (and the acceptance criteria) use:
+# `uv run --frozen mkdocs build --strict`.
+[tool.uv]
+default-groups = ["dev", "docs"]
 
 [project.scripts]
 market-regime-ingest = "market_regime.cli:main"
