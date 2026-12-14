@@ -249,6 +249,28 @@ sleeve file that is not one release with the `US_EQ` row beside it. The page is
 self-contained — inline CSS and SVG, no JavaScript, no network — and the daily
 wrapper renders it after publishing. See [Dashboard](docs/dashboard.md).
 
+### Publishing the dashboard to the site
+
+Once the one-time verification marker is on `main`, the Mac's daily run
+publishes the rendered page with one command after `scripts/daily-signal.sh`:
+
+```sh
+uv run market-regime-publish-site --out-dir output
+```
+
+It checks for the marker `verification/block-20210104-20261211.json` on
+`origin/main` and refuses to publish without it, naming the missing file. Only
+`output/dashboard.html` is on its allow-list; the store, the gold export, the
+other output files and anything under `verification/` are refused. The command
+commits that one file to the long-lived `site-data` branch with the public
+identity `t2o2 <12048557+t2o2@users.noreply.github.com>` and pushes to the
+configured `origin` remote (the Mac's SSH remote; no GitHub token is stored
+there). `.github/workflows/pages.yml` then builds the site from `main`'s docs
+plus `site-data`'s dashboard page, on a push to either branch or by hand; the
+site build also checks the marker. The site shows labels and prices and never
+verification results. `site-data` is long-lived and is never deleted by the
+Reviewer's branch cleanup.
+
 ## Project status and roadmap
 
 v1 is under active development. The data layer, the raw feed library, the
@@ -261,11 +283,15 @@ tests are in
 ## Research site
 
 The README and the docs under `docs/` are published at
-<https://t2o2.github.io/rsi-market-regime/>. The page list is the explicit `nav`
-in `mkdocs.yml`, so a page appears only when someone adds it there; the site
-rebuilds from `main` on every push (`.github/workflows/pages.yml`). The landing
-page, the goal page and the reports page render the root `README.md`, `GOAL.md`
-and `reports/README.md` at build time, so those files stay the only source.
+<https://t2o2.github.io/rsi-market-regime/>, with the live dashboard at
+<https://t2o2.github.io/rsi-market-regime/dashboard.html>. The page list is the
+explicit `nav` in `mkdocs.yml`, so a page appears only when someone adds it
+there; the site rebuilds from `main` (and from `site-data` after a daily
+publication) on every push (`.github/workflows/pages.yml`). The landing page,
+the goal page and the reports page render the root `README.md`, `GOAL.md` and
+`reports/README.md` at build time, so those files stay the only source. The
+live dashboard page is generated from `site-data` only while the verification
+marker is on `main`.
 
 ```sh
 uv run --frozen mkdocs build --strict   # build the site into site/

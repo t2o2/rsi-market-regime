@@ -165,3 +165,17 @@ def test_the_spec_keeps_the_check_off_the_public_site():
     text = EVAL_LOOP.read_text(encoding="utf-8")
     assert "must lie outside every git working tree" in text
     assert "never published" in text or "never published on the site" in text
+
+
+def test_readme_documents_publishing_the_dashboard():
+    text = README.read_text(encoding="utf-8")
+    assert "market-regime-publish-site" in text
+    assert "site-data" in text
+    assert "12048557+t2o2@users.noreply.github.com" in text
+    assert "verification/block-20210104-20261211.json" in text
+
+
+def test_agents_marks_site_data_as_a_long_lived_branch():
+    text = AGENTS.read_text(encoding="utf-8")
+    assert "site-data" in text
+    assert "never deleted" in text

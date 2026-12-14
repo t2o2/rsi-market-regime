@@ -22,6 +22,29 @@ model, so it takes seconds. `--as-of YYYY-MM-DD` renders an earlier published
 session from the same history, which is how a past view can be rehearsed;
 `--lock-timeout` bounds the wait for the publisher's lock.
 
+## Publishing to the site
+
+After the one-time verification marker is on `main`, the daily run publishes the
+rendered page to <https://t2o2.github.io/rsi-market-regime/dashboard.html> with
+one command after `scripts/daily-signal.sh`:
+
+```sh
+uv run market-regime-publish-site --out-dir output
+```
+
+The command checks `verification/block-20210104-20261211.json` on
+`origin/main` and refuses to publish without a valid completion marker, naming
+the file. It commits only `output/dashboard.html` (the allow-list refuses the
+store, the gold export, `verification/` reports and the other output files) to
+the long-lived `site-data` branch under the public identity
+`t2o2 <12048557+t2o2@users.noreply.github.com>`, and pushes to the configured
+`origin` remote (the Mac's SSH remote; no GitHub token is stored there).
+`.github/workflows/pages.yml` builds the site from `main`'s docs plus
+`site-data`'s dashboard page on a push to either branch or by hand, and the
+build hook checks the same marker. The site shows labels and prices; the
+verification report and its results never appear on a page or in the published
+branch. The `site-data` branch is long-lived and is not deleted after merge.
+
 A replay shows what **that session** published: for each market, its newest row
 at or before the date, however a later run treated that market. A market
 published on a session and withheld the next day still appears, with its own
@@ -139,9 +162,10 @@ so a withheld reason cannot inject markup.
   row was published with, which is MARK-4's C5 verdict frozen into the row. It
   does not re-score C5, and it does not turn a later scorecard into a later
   display: a published row keeps the verdict it was read with.
-- **No hosting.** The page is written into the same gitignored `output/`
-  directory as the files, on the machine that runs the job (scope spec §6 Q5).
-  Serving it to a team is a decision nobody has made yet.
+- **No hosting of its own.** The page is written into the same gitignored
+  `output/` directory as the files, on the machine that runs the job (scope
+  spec §6 Q5). Publication to the public Pages site is a separate, marker-gated
+  step (`market-regime-publish-site`); see "Publishing to the site" above.
 - **No history of views.** A night's page is replaced by the next night's. The
   record of what was shown is `history.csv`, not the old HTML; `--as-of` rebuilds
   a past session from it.

@@ -12,6 +12,9 @@ __pycache__/
 # Generated MkDocs site (see mkdocs.yml). Built in CI, never committed.
 /site/
 
+# Checkout of the published dashboard branch used by the Pages build and tests.
+/site-data/
+
 # Generated reports. Commit one only when the issue asks, with `git add -f` (see reports/README.md).
 /reports/*
 !/reports/README.md

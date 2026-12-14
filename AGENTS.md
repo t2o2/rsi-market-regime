@@ -72,7 +72,7 @@ The project workflow "Market Regime: review and auto-merge" drives the handoffs:
 | `cancelled` | — |
 
 - **Handing off for review:** `git fetch origin`, then `git merge origin/main` (never rebase), and check that `git merge-base --is-ancestor origin/main HEAD` succeeds. Run `uv run pytest -q`. Push the branch to `agent/<agent>/<issue>` and check `git ls-remote` against `HEAD`. Comment with the branch, the tip SHA and the test summary line, then move the issue to `in_review`. Don't mention the Reviewer: the status change already starts its run.
-- **Reviewer:** tests the branch tip. If it passes, fast-forwards `main` on GitHub by pushing the tip to `refs/heads/main` (never force), deletes `agent/<agent>/<issue>` on GitHub and sets the issue to `done`. The project owner's Mac copy follows with `git pull`. Otherwise the Reviewer comments what must change and sends the issue back to the author in `todo`.
+- **Reviewer:** tests the branch tip. If it passes, fast-forwards `main` on GitHub by pushing the tip to `refs/heads/main` (never force), deletes `agent/<agent>/<issue>` on GitHub and sets the issue to `done`. The long-lived `site-data` branch that carries the published dashboard is never deleted. The project owner's Mac copy follows with `git pull`. Otherwise the Reviewer comments what must change and sends the issue back to the author in `todo`.
 - **Quant Researcher → Engineer:** commit the design note on your branch, push it, comment with the branch and tip SHA, and reassign the issue to the Engineer in `todo`. The Engineer starts by merging that tip.
 - Only the Reviewer sets `done`. To reach the project owner, for example when `blocked`, mention the project owner as your instructions describe.
 

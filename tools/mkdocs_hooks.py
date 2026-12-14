@@ -6,6 +6,13 @@ page is `README.md`, the goal page is `GOAL.md`, and the reports page is
 place in the repo, with no copy to drift, and a missing source fails the build
 instead of publishing an empty page.
 
+The live dashboard page (`dashboard.html`) is generated here from the long-lived
+`site-data` branch, after the site gate (`market_regime.site`) confirms the
+verification marker is on `main`. Without a valid marker the build fails and
+names the marker file; without a published dashboard the page carries a notice
+instead of data. The generated page is checked for restricted verification
+fields and marker values before it enters the site.
+
 Those files are written for the repository, where a spec link looks like
 `docs/specs/<slug>.md`, so two link rules keep the published page working:
 
@@ -23,6 +30,21 @@ import re
 from pathlib import Path
 
 REPO = "t2o2/rsi-market-regime"
+DASHBOARD_PAGE = "dashboard.html"
+_NOT_PUBLISHED = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live dashboard — not published yet</title>
+</head>
+<body>
+<h1>Live dashboard</h1>
+<p>The daily dashboard has not been published yet. It appears here after the
+daily run on the maintainer's machine publishes it.</p>
+</body>
+</html>
+"""
 
 # Site page (relative to docs_dir) -> the repo file it renders.
 PAGES = {
@@ -65,6 +87,34 @@ def render_repo_page(text, *, docs_dir, repo_root):
     """Return one repo-root page as site markdown."""
     text = _REPO_ROOT_DOC_LINK.sub(r"](\g<path>)", text)
     return _link_repo_files_to_github(text, docs_dir=docs_dir, repo_root=repo_root)
+
+
+def dashboard_page(repo_root):
+    """The live dashboard HTML, gated on the verification marker."""
+    from market_regime import site
+
+    repo_root = Path(repo_root)
+    marker = site.require_marker(repo_root)
+    source = repo_root / site.SITE_DATA_DIR / site.DASHBOARD_FILE
+    if not source.is_file():
+        return _NOT_PUBLISHED
+    text = source.read_text(encoding="utf-8")
+    site.check_site_payload(
+        text,
+        marker=marker,
+        where=f"{site.SITE_DATA_DIR.as_posix()}/{site.DASHBOARD_FILE}",
+    )
+    return text
+
+
+def on_files(files, config, **kwargs):
+    """Add the generated live dashboard page once the marker gate passes."""
+    from mkdocs.structure.files import File
+
+    repo_root = Path(__file__).resolve().parents[1]
+    content = dashboard_page(repo_root)
+    files.append(File.generated(config, DASHBOARD_PAGE, content=content))
+    return files
 
 
 def on_page_markdown(markdown, *, page, config, files):

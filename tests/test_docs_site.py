@@ -1,9 +1,12 @@
 """Guards for the GitHub Pages site.
 
-The site publishes an explicit list of pages: a page appears only when
-someone adds it to the nav, so a new report cannot reach the public site by
-being written into `reports/`. The repo is public, so that list is also how
-the sealed verification window stays off the site.
+The site publishes an explicit list of pages: a page appears only when someone
+adds it to the nav, so a new report cannot reach the public site by being
+written into `reports/`. The sealed verification window (2021-01-04 to
+2026-12-11) is published once its verification marker is on `main`;
+verification results never appear. The live dashboard page is generated from
+the long-lived `site-data` branch only while that marker is valid, so its nav
+entry does not commit a rendered page to `main`.
 
 The tests read `mkdocs.yml` as data, so a nav that turns into a glob, a page
 that leaves the nav, or a workflow that stops deploying is caught here.
@@ -32,6 +35,7 @@ EXPECTED_NAV = [
     "ingestion.md",
     "classification.md",
     "dashboard.md",
+    "dashboard.html",
     "reports.md",
 ]
 
@@ -70,7 +74,9 @@ def test_nav_is_an_explicit_list_of_pages(config):
         assert not any(mark in path for mark in "*?[]"), (
             f"nav entry {path!r} is a pattern, not one page; the nav is an explicit list"
         )
-        assert path.endswith(".md"), f"nav entry {path!r} is not a markdown page"
+        assert path.endswith(".md") or path == "dashboard.html", (
+            f"nav entry {path!r} is not a markdown page or the published dashboard"
+        )
 
 
 def test_nav_publishes_the_agreed_first_version(config):
@@ -82,13 +88,18 @@ def test_every_nav_page_exists_and_every_page_is_listed(config):
     assert docs_dir.is_dir(), f"docs_dir {docs_dir} does not exist"
 
     listed = set(nav_paths(config["nav"]))
+    listed_pages = {path for path in listed if path.endswith(".md")}
     on_disk = {path.relative_to(docs_dir).as_posix() for path in docs_dir.rglob("*.md")}
 
-    assert sorted(on_disk) == sorted(listed), (
-        "every page under docs/ must be in the nav and every nav page must exist; "
-        f"on disk but not listed: {sorted(on_disk - listed)}; "
-        f"listed but missing: {sorted(listed - on_disk)}"
+    assert sorted(on_disk) == sorted(listed_pages), (
+        "every markdown page under docs/ must be in the nav and every nav page must exist; "
+        f"on disk but not listed: {sorted(on_disk - listed_pages)}; "
+        f"listed but missing: {sorted(listed_pages - on_disk)}"
     )
+    # The live dashboard is generated from site-data by the hook, never
+    # committed as a rendered page to main.
+    assert "dashboard.html" in listed
+    assert not (docs_dir / "dashboard.html").exists()
 
 
 def hook_module():
@@ -188,10 +199,23 @@ def triggers(workflow):
     return workflow.get("on", workflow.get(True))
 
 
-def test_pages_workflow_runs_on_main_and_by_hand(workflow):
+def test_pages_workflow_runs_on_main_site_data_and_by_hand(workflow):
     config = triggers(workflow)
-    assert config["push"]["branches"] == ["main"], "the site must redeploy when main changes"
+    assert config["push"]["branches"] == ["main", "site-data"], (
+        "the site must redeploy when main changes or the daily dashboard is published"
+    )
     assert "workflow_dispatch" in config, "the site must be publishable by hand"
+
+
+def test_mkdocs_rule_comment_allows_publication_after_the_marker():
+    text = " ".join(
+        line.lstrip("#").strip() for line in MKDOCS.read_text(encoding="utf-8").splitlines()
+    )
+    assert (
+        "published once its verification marker is on `main`; verification results never appear"
+        in text
+    )
+    assert "must never appear on the site" not in text
 
 
 def test_pages_workflow_has_the_permissions_and_concurrency_pages_needs(workflow):
@@ -205,6 +229,14 @@ def test_pages_workflow_builds_strict_and_deploys_the_artifact():
     assert "uv run --frozen mkdocs build --strict" in text
     assert "actions/upload-pages-artifact" in text
     assert "actions/deploy-pages" in text
+
+
+def test_pages_workflow_builds_main_docs_plus_the_site_data_dashboard():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "ref: main" in text, "the docs always come from main, even on a site-data push"
+    assert "site-data" in text
+    # The build hook, not a copied file, generates the dashboard page after the marker gate.
+    assert "require_marker" in (ROOT / "tools" / "mkdocs_hooks.py").read_text(encoding="utf-8")
 
 
 def test_every_action_is_pinned_to_a_commit_sha():

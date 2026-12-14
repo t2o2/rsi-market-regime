@@ -2,10 +2,10 @@
 #
 # The nav is an explicit list: a page reaches the public site only when someone
 # adds it here, and only a Reviewer-approved change can do that. Do not replace
-# it with a glob over reports/. The repo is public, so the sealed verification
-# window (2021-01-04 to 2026-12-11, see docs/specs/self-improvement-metrics-and-evaluation-loop.md
-# §2.5) must never appear on the site; a report carrying those values stays out
-# of this list.
+# it with a glob over reports/. The sealed verification window (2021-01-04 to
+# 2026-12-11, see docs/specs/self-improvement-metrics-and-evaluation-loop.md
+# §2.5) is published once its verification marker is on `main`; verification
+# results never appear. A report carrying those results stays out of this list.
 
 site_name: Market Regime
 site_url: https://t2o2.github.io/rsi-market-regime/
@@ -19,8 +19,9 @@ docs_dir: docs
 site_dir: site
 
 # Renders the three pages that live elsewhere in the repo (README.md, GOAL.md,
-# reports/README.md) and maps their repo-relative links onto the site.
-# See tools/mkdocs_hooks.py.
+# reports/README.md), maps their repo-relative links onto the site, and
+# generates the live dashboard page from the `site-data` branch after the
+# verification marker gate. See tools/mkdocs_hooks.py.
 hooks:
   - tools/mkdocs_hooks.py
 
@@ -76,4 +77,5 @@ nav:
   - Ingestion: ingestion.md
   - Classification: classification.md
   - Dashboard: dashboard.md
+  - Live dashboard: dashboard.html
   - Reports: reports.md

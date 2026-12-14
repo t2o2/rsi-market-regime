@@ -37,6 +37,7 @@ market-regime-ingest = "market_regime.cli:main"
 market-regime-classify = "market_regime.classify:main"
 market-regime-signal = "market_regime.signal:main"
 market-regime-dashboard = "market_regime.dashboard:main"
+market-regime-publish-site = "market_regime.publish_site:main"
 market-regime-harness = "market_regime.harness.cli:main"
 
 [tool.setuptools.packages.find]

@@ -1,8 +1,16 @@
 name: Pages
 
-# Rebuilds https://t2o2.github.io/rsi-market-regime/ on every push to main, and
-# on demand from the Actions tab. The page list is the explicit nav in
+# Rebuilds https://t2o2.github.io/rsi-market-regime/ on every push to main or
+# to the long-lived `site-data` branch, and on demand from the Actions tab. The
+# site is main's docs plus the dashboard published to `site-data` by the daily
+# run on the maintainer's machine. The page list is the explicit nav in
 # mkdocs.yml; there is no glob over reports/.
+#
+# The build hook (tools/mkdocs_hooks.py) checks the verification marker on main
+# and refuses to build without it; it also generates the live dashboard page
+# from `site-data/dashboard.html` after checking it carries no verification
+# result. Without a valid marker or published dashboard the build fails and
+# nothing is deployed.
 #
 # Every action is pinned to the commit SHA of the release named in the comment
 # beside it. A floating major tag is not safe here: astral-sh/setup-uv stopped
@@ -12,7 +20,7 @@ name: Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, site-data]
   workflow_dispatch:
 
 permissions:
@@ -28,12 +36,24 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
 
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
+
+      - name: Check out the published dashboard data
+        run: |
+          if git ls-remote --exit-code --heads origin site-data >/dev/null 2>&1; then
+            git fetch --no-tags origin refs/heads/site-data:refs/remotes/origin/site-data
+            git worktree add --detach site-data refs/remotes/origin/site-data
+          else
+            echo "site-data branch has not been published yet; building without the dashboard" >&2
+          fi
 
       - name: Build the site
         run: uv run --frozen mkdocs build --strict
