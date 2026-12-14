@@ -128,7 +128,10 @@ def default_policy():
 def test_reserve_freezes_the_block_the_policy_the_artifact_and_the_benchmark(tmp_path):
     commit = "a" * 40
     reservation = verification.reserve(
-        tmp_path / "state", policy=default_policy(), commit=commit
+        tmp_path / "state",
+        policy=default_policy(),
+        commit=commit,
+        marker_dir=tmp_path / "markers",
     )
 
     stored = json.loads((tmp_path / "state" / f"{reservation.identifier}.json").read_text())
@@ -156,19 +159,21 @@ def test_reserve_freezes_the_block_the_policy_the_artifact_and_the_benchmark(tmp
 
 def test_a_reservation_is_deterministic_and_so_is_a_retry(tmp_path):
     state = tmp_path / "state"
+    markers = tmp_path / "markers"
     commit = "b" * 40
-    first = verification.reserve(state, policy=default_policy(), commit=commit)
+    first = verification.reserve(state, policy=default_policy(), commit=commit, marker_dir=markers)
     before = (state / f"{first.identifier}.json").read_bytes()
-    second = verification.reserve(state, policy=default_policy(), commit=commit)
+    second = verification.reserve(state, policy=default_policy(), commit=commit, marker_dir=markers)
     assert second.identifier == first.identifier
     assert (state / f"{first.identifier}.json").read_bytes() == before
 
 
 def test_a_different_reservation_for_the_same_block_is_refused(tmp_path):
     state = tmp_path / "state"
-    verification.reserve(state, policy=default_policy(), commit="c" * 40)
+    markers = tmp_path / "markers"
+    verification.reserve(state, policy=default_policy(), commit="c" * 40, marker_dir=markers)
     with pytest.raises(verification.VerificationError) as error:
-        verification.reserve(state, policy=default_policy(), commit="d" * 40)
+        verification.reserve(state, policy=default_policy(), commit="d" * 40, marker_dir=markers)
     assert "already claims" in str(error.value)
     assert len(list(state.glob("*.json"))) == 1, "the first reservation must stand"
 
@@ -667,8 +672,15 @@ def test_the_default_marker_directory_is_the_committed_verification_folder():
 
 
 def test_the_cli_reserve_defaults_to_the_policy_block(tmp_path, capsys):
+    # An explicit marker directory: the repository's own verification/ folder
+    # holds the committed marker, and reserve must not depend on that.
     code = cli.main(
-        ["reserve", "--state-dir", str(tmp_path / "state"), "--commit", "4" * 40],
+        [
+            "reserve",
+            "--state-dir", str(tmp_path / "state"),
+            "--commit", "4" * 40,
+            "--marker-dir", str(tmp_path / "markers"),
+        ],
     )
     assert code == 0
     output = capsys.readouterr().out
