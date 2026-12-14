@@ -399,10 +399,10 @@ uv run market-regime-harness verify \
     --commit "$(git rev-parse HEAD)" \
     --workers 8
 
-# 5. Commit the marker and nothing else: no report, no data, no state.
-git add verification/block-20210104-20261211.json
-git diff --cached --stat
-git commit -m "Add the sealed-window verification completion marker"
+# 5. Do not commit the marker. Leave it untracked in the clone and paste its
+#    contents on the issue: the Engineer commits
+#    verification/block-20210104-20261211.json unchanged, and the Reviewer checks
+#    it before it reaches main.
 ```
 
 What each command guarantees, and what the run prints:
@@ -410,9 +410,9 @@ What each command guarantees, and what the run prints:
 - `reserve` prints the reservation path and id, the block's two dates, the policy digest and the artifact hash. Re-running it with the same commit is a byte-identical no-op; a different commit for the same block is refused, because a block is reserved once.
 - `verify` refuses before reading anything when the reservation is missing, drifted from this checkout, already marked complete, or contradicted by another reservation. The store must hold no row after the block's last session: ingest with `--as-of 2026-12-11`, not with "today".
 - On success `verify` prints exactly three lines — the report path, the marker path and the block's two dates — and exits 0 whether the check passed or failed. Exit 2 is a refusal; exit 1 means the run could not complete (the reason is in `<report-dir>/failure.txt`, which is private like the report).
-- The private report (`report.json` and `report.md`) stays on the owner's machine. Only the marker is committed, and it is committed unchanged. The Reviewer checks that the marker holds no result field.
+- The private report (`report.json` and `report.md`) stays on the owner's machine and is never pasted or committed. The marker's JSON is pasted on the issue; the Engineer commits `verification/block-20210104-20261211.json` unchanged, and the Reviewer checks that it holds no result field before merging it to `main`.
 
-After the marker is on `main`, the private report stays wherever the owner keeps it, the marker JSON is pasted on the issue, and MARK-26 may publish the window's labels and prices. No result, score or in-window number goes into the repo, the site or an issue comment.
+After the marker is on `main`, the private report stays wherever the owner keeps it, and MARK-26 may publish the window's labels and prices. No result, score or in-window number goes into the repo, the site or an issue comment.
 
 ## Handoff
 
