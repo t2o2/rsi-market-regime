@@ -1,0 +1,11 @@
+{
+  "artifact_hash": "761df9ff85200349dfd01027b8bb77a61d6c72d67d0fb6481668a49cfc5ffd69",
+  "block_end": "2026-12-11",
+  "block_id": "block-20210104-20261211",
+  "block_start": "2021-01-04",
+  "completed_at": "2026-12-14T17:10:09+00:00",
+  "policy_hash": "fe1a4a762427a2a1152f38c40694d09a19d2acc4d95b7970535acb17a33f0717",
+  "report_sha256": "c4d489de008afdea321505b45b47986067acae40f6befdafcafbd66ea2cd7474",
+  "reservation_id": "res-9a3c23e673574966",
+  "status": "complete"
+}
